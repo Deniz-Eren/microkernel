@@ -36,10 +36,11 @@ those entries through two separate paths:
 - **Ring 3 VFS tree:** `servers/vfsserv/main.c` mounts flat `boot.tar` entries
   in `/boot` and hierarchical entries (such as `usr/share/zoneinfo/...`) from
   `/`. It makes `/tmp`, `/dev`, `/mnt`, `/etc/ld.so.conf`, `/etc/nsswitch.conf`,
-  `/usr/bin/{ldd,getent,zdump,tzselect}`, `/usr/sbin/{ldconfig,zic}`, and `/bin`
-  as a symlink to `/boot`. Set `ro_data` (not `data`) on static read-only tmpfs
-  files in `vfsserv`. `libc` `execve()` resolves symlinked binaries with
-  `readlink()` on `-ENOENT`.
+  `/usr/bin/` symlinks (for example `ldd`, `getent`, `zdump`, `tzselect`, and
+  Group A ports), `/usr/sbin/{ldconfig,zic}`, and `/bin` as a symlink to
+  `/boot`. Set `ro_data` (not `data`) on static read-only tmpfs files in
+  `vfsserv`. `libc` `execve()` resolves symlinked binaries with `readlink()` on
+  `-ENOENT`.
 
 ```mermaid
 flowchart TD
@@ -124,5 +125,30 @@ When you add a native Ring 3 utility in `bin/` or a new QEMU test in `tests/`:
 5. Start `./scripts/env.sh next-ids` to get the next `SWR_`, `COMP_`, and `VER_`
    IDs before you edit `docs/20-system/`, `docs/50-components/`, and
    `docs/60-verification/`.
-6. Start `./scripts/formatter-agent.sh --fix` and `./scripts/build-agent.sh`
-   before you commit.
+6. Start `./scripts/formatter-agent.sh --fix`, then `./scripts/env.sh
+   check-fast` until clean, then `./scripts/build-agent.sh` before you commit.
+
+## Checklist: Add a Group A CMake Port
+
+When you add an out-of-tree Ring 3 port in `cmake/<pkg>.cmake` (`WDR_0012`):
+
+1. Use `cmake/tzcode.cmake` (simple) or `cmake/openssh.cmake` (custom
+   `config.h`) as the model. Pin the release archive with `SHA256` through
+   `FetchContent`, and do not keep upstream source in git.
+2. Examine upstream sources in `build/_deps/<pkg>-src` after configure. Do not
+   extract scratch tarballs into `build/` as container root (or use
+   `--no-same-owner` and remove them with `./scripts/env.sh rm -rf`).
+3. Start `./scripts/env.sh libc-exports` to list exported `libc.so` symbols
+   before you write `cmake/<pkg>_config.h`. Make sure that every undefined
+   dynamic symbol resolves in `libc.so` and `DT_NEEDED` libraries.
+4. Add `include(cmake/<pkg>.cmake)`, `add_subdirectory(tests/<pkg>test)`, and
+   CTest `libc.<pkg>` (`tests/boot/test_<pkg>.py`) in `CMakeLists.txt` inside
+   `x86-64 AND NOT MICROKERNEL_COVERAGE`. Add the `/usr/bin/<name>` symlink in
+   `servers/vfsserv/main.c`, start the test in `kernel/core/proc.c`, and change
+   `scripts/qemu-expects.txt` and `tests/test_runner.py`.
+5. Keep the same upstream URL in `cmake/<pkg>.cmake` and
+   `docs/THIRD-PARTY-NOTICES.md` (use a canonical URL up to 78 characters for
+   the 80-column text check). Write a short Section 2 summary (`Function`,
+   `Source`, and `License`) with no `License Notice` block.
+6. Start `./scripts/formatter-agent.sh --fix`, then `./scripts/env.sh
+   check-fast` until clean, then `./scripts/build-agent.sh` before you commit.

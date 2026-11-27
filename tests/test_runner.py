@@ -267,6 +267,7 @@ def main() -> int:
     )
 
     matched = [False] * len(patterns)
+    matched_lines: list[str | None] = [None] * len(patterns)
     success = threading.Event()
     fatal_event = threading.Event()
     halt_seen = threading.Event()
@@ -312,6 +313,7 @@ def main() -> int:
                         line_expected = True
                         if not matched[i]:
                             matched[i] = True
+                            matched_lines[i] = line.strip()
                 if all(matched) and (
                     not args.wait_cov
                     or (decoder is not None and decoder.complete)
@@ -406,6 +408,9 @@ def main() -> int:
             )
             return 1
     if success.is_set():
+        if len(patterns) <= 5:
+            for pat_str, mline in zip(expects, matched_lines):
+                print(f"[test_runner] MATCH ({pat_str}): {mline}")
         print(f"[test_runner] PASS: all {len(patterns)} expectations matched")
         return 0
     print(f"[test_runner] {result}")

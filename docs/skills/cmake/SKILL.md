@@ -22,6 +22,9 @@ with warnings as errors. All build output goes to `build/` and `sysroot/`.
 | `./scripts/env.sh build` | Incremental build of all targets |
 | `./scripts/env.sh build-code` | Fast C and ISO build (skips Sphinx docs) |
 | `./scripts/env.sh test` | Start the QEMU test harness |
+| `./scripts/env.sh test-fast '<re>'` | Fast QEMU test (`--fail-on-fail`) |
+| `./scripts/env.sh check-fast` | All format, text, STE, and unit checks |
+| `./scripts/env.sh libc-exports [re]` | List exported `libc.so` symbols |
 | `./scripts/env.sh coverage` | Make `build-cov/` and write HTML/LCOV coverage |
 | `./scripts/env.sh clean` | Remove `build/`, `build-cov/`, and `sysroot/` |
 
@@ -35,10 +38,13 @@ Each step gives its output to the next step:
 1. **Headers.** CMake puts copies of the public headers from `libc/include/` and
    the Clang freestanding headers into `sysroot/usr/include`.
 2. **C library.** Clang compiles `libc` into `sysroot/usr/lib/libc.a` and
-   compiles `crt0.S` into `sysroot/usr/lib/crt0.o`.
-3. **User executables.** Each executable links statically with `libc` and
-   `sysroot`. `scripts/mk_boot_tar.py` puts the executables from `servers/` and
-   `tests/` into `build/boot.tar` (ustar).
+   `build/libc.so`, compiles `crt0.S` into `sysroot/usr/lib/crt0.o`, and
+   compiles `/boot/ld.so`.
+3. **User executables.** Ring 3 utilities and dynamic tests link dynamically to
+   `libc.so` through `microkernel_add_user_dynamic_executable` and `/boot/ld.so`
+   (early Ring 3 servers link statically with
+   `microkernel_add_user_executable`). `scripts/mk_boot_tar.py` puts the
+   binaries and libraries into `build/boot.tar` (ustar).
 4. **Kernel and ISO.** The linker links the kernel at `0xFFFFFFFF80000000` with
    `kernel/arch/x86-64/linker.ld`. `grub-mkrescue` makes `build/microkernel.iso`
    with `iso/boot/grub/grub.cfg`.

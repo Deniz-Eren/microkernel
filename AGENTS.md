@@ -18,22 +18,28 @@ Obey these rules on each task before you examine files or start commands:
   paths, `boot.tar` and VFS rules, FD startup, syscall headers, and virtual
   memory constants.
 - **Keep context small:** Use `read` with `offset` and `limit` as an alternative
-  to `bash` `cat`, `head`, `tail`, or `sed`. Batch independent `read` calls in
-  one turn and keep plans short. Do not read full large files (`ldso.c`,
-  `proc.c`, `servers/vfsserv/main.c`) in one call. To examine one task without
-  all of `docs/records/TASKS.md`, start `./scripts/env.sh task TSK_NNNN`.
+  to `bash` `cat`, `head`, `tail`, or `sed`. Batch independent `read` calls and
+  independent document or state edits in one turn, and keep plans short. Do not
+  read full large files (`ldso.c`, `proc.c`, `servers/vfsserv/main.c`) in one
+  call. To examine one task without all of `docs/records/TASKS.md`, start
+  `./scripts/env.sh task TSK_NNNN`.
 - **Container commands:** Start toolchain and LLVM commands with
   `./scripts/env.sh <cmd...>` (for example `./scripts/env.sh llvm-readelf -d
   build/ld.so`). Do not give commands to `./scripts/env.sh shell`. Do not pipe
   input to `./scripts/env.sh run` (interactive TTY only, use `./scripts/env.sh
   test-fast`). Do not give host `/tmp/...` paths to container commands. Do not
-  use `nohup ... &` with `sleep`. Do not write custom Python ELF parsers.
+  extract scratch tarballs into `build/` as container root (examine
+  `FetchContent` trees in `build/_deps/`, or remove container files with
+  `./scripts/env.sh rm -rf`). Do not use `nohup ... &` with `sleep`. Do not
+  write custom Python ELF parsers.
 - **Fast iteration and pre-commit checks:** Use `./scripts/env.sh build-code`
   for fast C and ISO builds (skips Sphinx docs), `./scripts/env.sh test-fast
-  '<regex>'` for fast QEMU debug tests (`--fail-on-fail`), and `./scripts/env.sh
-  check-fast` for fast format, text, STE, and symbol checks. Use
-  `./scripts/formatter-agent.sh --fix` for C format (do not wrap C lines by
-  hand). Start `./scripts/env.sh next-ids` for traceability IDs. Start
+  '<unique-phrase>'` for fast QEMU debug tests (`--fail-on-fail`, give a unique
+  phrase from the new `[OK]` line), and `./scripts/env.sh libc-exports [regex]`
+  to list exported `libc.so` symbols. Use `./scripts/formatter-agent.sh --fix`
+  for C format (do not wrap C lines by hand). Start `./scripts/env.sh next-ids`
+  for traceability IDs. Start `./scripts/env.sh check-fast` (collects all
+  format, text, STE, and unit errors in one pass) until clean, then start
   `./scripts/build-agent.sh` before each commit.
 - **Debug procedure (no loops):** On a QEMU error, timeout, or incorrect output:
   (1) read [docs/skills/qemu-debug/SKILL.md](docs/skills/qemu-debug/SKILL.md),

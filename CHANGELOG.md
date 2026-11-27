@@ -50,6 +50,15 @@ a Changelog](https://keepachangelog.com).
 
 ### Changed
 
+- Updated `./scripts/env.sh` so `check-fast` collects all format, text, STE, and
+  fast CTest errors in one pass, `clean` removes container-created `build/`
+  trees inside the container, and `libc-exports` lists exported `libc.so`
+  symbols. Updated `tests/test_runner.py` to print matched serial lines for
+  small `--expect` sets (`test-fast`), added a Group A CMake port checklist to
+  `docs/00-overview/codebase-map.md`, clarified short Section 2 summaries in
+  `docs/THIRD-PARTY-NOTICES.md` and `docs/skills/state-management/SKILL.md`, and
+  refreshed `AGENTS.md`, `docs/skills/dev-environment/SKILL.md`, and
+  `docs/skills/cmake/SKILL.md`.
 - Updated `./scripts/env.sh test-fast` to anchor expectation patterns to `[OK]`
   lines automatically so test names cannot false-match `[proc] spawned` boot
   messages, and documented Ring 3 `MAIN_STACK_TOP`/`MAIN_STACK_SIZE` (64 KiB)

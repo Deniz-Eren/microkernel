@@ -55,10 +55,14 @@ The [keepachangelog skill](../keepachangelog/SKILL.md) gives the procedure for
 
 ## THIRD-PARTY-NOTICES.md
 
-- For a **copied file or snippet**, add a Template A entry to Section 1 of
-  [docs/THIRD-PARTY-NOTICES.md](../../THIRD-PARTY-NOTICES.md).
-- For a **package dependency**, add a Template B entry to Section 2.
-- Include the source URL and the full license text.
+- For a **copied file or snippet**, add an entry to Section 1 of
+  [docs/THIRD-PARTY-NOTICES.md](../../THIRD-PARTY-NOTICES.md). Put a `License
+  Notice` block only when the license must stay in full beside the copied file.
+- For a **package dependency or `FetchContent` port**, add a short summary
+  (`Function`, `Source`, and `License`) to Section 2 with no `License Notice`
+  block.
+- Keep the exact same upstream URL in the CMake file and
+  `docs/THIRD-PARTY-NOTICES.md`.
 
 ## Before each commit
 

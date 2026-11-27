@@ -37,9 +37,10 @@ container.
 | `./scripts/env.sh test-fast '<re>'` | Fast QEMU test (`--fail-on-fail`) |
 | `./scripts/env.sh next-ids` | Write next free traceability IDs |
 | `./scripts/env.sh task TSK_NNNN` | Write one task from `TASKS.md` |
+| `./scripts/env.sh libc-exports [re]` | List exported `libc.so` symbols |
 | `./scripts/env.sh check-text` | Start `check_text.py --root .` |
 | `./scripts/env.sh check-ste` | Start `tools/check_ste.py --root .` |
-| `./scripts/env.sh check-fast` | Fast format, text, STE, and unit checks |
+| `./scripts/env.sh check-fast` | All format, text, STE, and unit checks |
 | `./scripts/env.sh clean` | Remove `build/` and `sysroot/` |
 | `./scripts/env.sh shell` | Interactive shell (no arguments) |
 | `./scripts/enter-dev.sh` | Same as `env.sh shell` |
@@ -48,7 +49,9 @@ container.
 Give commands directly to `./scripts/env.sh <cmd...>` (for example
 `./scripts/env.sh llvm-readelf -d build/ld.so`). Do not give commands to
 `./scripts/env.sh shell`, and do not give host `/tmp/...` paths to container
-commands (Podman mounts only the repository root at `/workspace`).
+commands (Podman mounts only the repository root at `/workspace`). Remove
+container-created directories under `build/` with `./scripts/env.sh rm -rf` or
+`./scripts/env.sh clean`.
 
 For build, test, and lint procedures, start `scripts/build-agent.sh` (refer to
 the [cmake skill](../cmake/SKILL.md)).

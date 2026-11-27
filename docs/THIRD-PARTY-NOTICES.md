@@ -10,7 +10,11 @@ the license, and the function of the component in the project.
 
 ## Format Rules
 
-- Give the license text or a link to it.
+- For Section 2 dependencies, build tools, and `FetchContent` ports, write a
+  short summary (`Function`, `Source`, and `License`) with no `License Notice`
+  block.
+- Put a `License Notice` block only in Section 1 when a copied file or snippet
+  must keep the full license text.
 - Keep these entries accurate. Add an entry when you add a third-party
   component.
 

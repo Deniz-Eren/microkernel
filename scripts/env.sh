@@ -11,8 +11,8 @@
 # Microkernel Podman environment wrapper.
 #
 # Usage: ./scripts/env.sh <configure|build|build-code|test|test-fast|run|
-#                          coverage|clean|next-ids|task|check-text|check-ste|
-#                          check-fast|shell|cmd...>
+#                          coverage|clean|next-ids|task|libc-exports|
+#                          check-text|check-ste|check-fast|shell|cmd...>
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -183,7 +183,27 @@ EOF
         ' -- "$ARCH" "$@"
         ;;
     clean)
-        rm -rf "$ROOT/build" "$ROOT/build-cov" "$ROOT/sysroot"
+        if podman image exists "$IMAGE"; then
+            crun rm -rf build build-cov sysroot
+        else
+            rm -rf "$ROOT/build" "$ROOT/build-cov" "$ROOT/sysroot"
+        fi
+        ;;
+    libc-exports)
+        shift
+        if [ ! -f "$ROOT/build/libc.so" ]; then
+            echo "[env.sh] missing build/libc.so; run" \
+                "'./scripts/env.sh build-code' first." >&2
+            exit 1
+        fi
+        ensure_image
+        if [ "$#" -gt 0 ]; then
+            crun llvm-nm -D --defined-only -g --format=just-symbols \
+                build/libc.so | sort -u | grep -E "$1"
+        else
+            crun llvm-nm -D --defined-only -g --format=just-symbols \
+                build/libc.so | sort -u
+        fi
         ;;
     next-ids)
         python3 - "$ROOT" << 'PY'
@@ -260,15 +280,18 @@ PY
         ;;
     check-fast)
         shift
-        "$ROOT/scripts/formatter-agent.sh"
-        "$ROOT/scripts/env.sh" check-text
-        "$ROOT/scripts/env.sh" check-ste
+        rc=0
+        "$ROOT/scripts/formatter-agent.sh" || rc=1
+        "$ROOT/scripts/env.sh" check-text || rc=1
+        "$ROOT/scripts/env.sh" check-ste || rc=1
         if [ -d "$ROOT/build" ]; then
             FAST_RE='^(posix\.symbol_diff|arch\.microkernel_boundary'
             FAST_RE="${FAST_RE}|traceability\\.unit)$"
             ensure_image
-            crun ctest --test-dir build --output-on-failure -R "$FAST_RE"
+            crun ctest --test-dir build --output-on-failure -R "$FAST_RE" \
+                || rc=1
         fi
+        exit "$rc"
         ;;
     shell)
         shift
