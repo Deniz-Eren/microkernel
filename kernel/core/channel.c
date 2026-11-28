@@ -14,7 +14,7 @@
 #include <kernel/string.h>
 #include <kernel/sched.h>
 
-/* need:: COMP_IPC_0001 COMP_PROC_0008 */
+/* need:: COMP_IPC_0001 COMP_IPC_0022 COMP_PROC_0008 */
 
 spinlock_t g_ipc_lock = SPINLOCK_INIT;
 static channel_t g_channels[MAX_CHANNELS];

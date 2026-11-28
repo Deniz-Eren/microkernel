@@ -10,7 +10,7 @@ ENTRY(_start)
 
 /* QEMU -M raspi4b loads the AArch64 kernel image at 0x80000 (kernel8.img
  * convention) and starts the cores there. The kernel runs identity-mapped
- * until the MMU bring-up (TSK_0068). */
+ * from the first instruction through the MMU bring-up. */
 KERNEL_LOAD = 0x80000;
 STACK_SIZE = 0x10000; /* 64 KiB boot stack */
 
@@ -20,6 +20,8 @@ SECTIONS
 
     .text : {
         KEEP(*(.text.boot))
+        . = ALIGN(2048);
+        KEEP(*(.vectors))
         *(.text .text.*)
     }
 

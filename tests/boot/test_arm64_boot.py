@@ -14,7 +14,7 @@ PL011 serial output (-serial stdio), and matches an ordered list of anchored
 expectations. It fails on QEMU errors, timeouts, or missing lines.
 """
 
-# need:: VER_BOOT_0005
+# need:: VER_BOOT_0005 VER_BOOT_0006
 
 from __future__ import annotations
 
@@ -28,7 +28,9 @@ from pathlib import Path
 # Ordered regex expectations anchored to [OK] lines and boot banners.
 EXPECTATIONS = (
     r"\[microkernel\] Microkernel \(arm64, ARM64\) booting",
-    r"\[OK\] arm64 raspi4b PL011 console verified",
+    r"\[OK\] arm64 IPC channel round trip verified",
+    r"\[microkernel\] arm64 timer tick 3 delivered",
+    r"\[OK\] arm64 raspi4b GIC timer MMU IPC verified",
 )
 
 _FATAL = re.compile(r"!!! kernel exception|!!! system halted|\bPANIC:")

@@ -93,3 +93,29 @@ clears the BSS at `0x80000`. `kernel/arch/arm64/pl011.c` gives the
 `scripts/build-arm64.sh` produces `build/arm64/kernel.elf` for the raspi4b QEMU
 boot test ({need}`ICD_BOOT_0002`, {need}`ICD_BOOT_0003`, {need}`SWR_BOOT_0006`).
 ```
+
+```{comp} arm64 EL3 and EL2 boot drop and EL1 exception vectors
+:id: COMP_BOOT_0008
+:status: active
+:refines: ARC_BOOT_0001
+:satisfies: SWR_BOOT_0007
+
+`kernel/arch/arm64/boot.S` drops from `EL3` or `EL2` to `EL1`, parks the
+secondary cores, sets the boot stack, and clears the BSS at `0x80000`. It sets
+`SCR_EL3.RW` and `HCR_EL2.RW` so the `EL1` register width stays `AArch64`.
+`kernel/arch/arm64/vectors.S` gives the `EL1` vector table with the IRQ entry
+and the fatal exception entries ({need}`ARC_BOOT_0001`, {need}`SWR_BOOT_0007`).
+```
+
+```{comp} arm64 GIC-400 interrupt controller and generic timer
+:id: COMP_BOOT_0009
+:status: active
+:refines: ARC_BOOT_0001
+:satisfies: SWR_BOOT_0007
+
+`kernel/arch/arm64/gic.c` initializes the BCM2711 `GIC-400` distributor and CPU
+interface, and gives the acknowledge and end-of-interrupt primitives.
+`kernel/arch/arm64/timer.c` programs the `CNTP` physical timer from `CNTFRQ_EL0`
+and re-arms the down-counter in the tick handler ({need}`ARC_BOOT_0001`,
+{need}`SWR_BOOT_0007`).
+```

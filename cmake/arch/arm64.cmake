@@ -46,8 +46,11 @@ set(MICROKERNEL_KERNEL_LINKER_SCRIPT
 # join the arm64 kernel as the architecture port grows; libc, Ring 3 servers,
 # and the QEMU test suite stay x86-64 targets until the Ring 3 arm64 port
 # operates.
-set(MICROKERNEL_KERNEL_CORE_SRCS "")
+set(MICROKERNEL_KERNEL_CORE_SRCS
+    ${CMAKE_SOURCE_DIR}/kernel/core/channel.c
+)
 
 set(MICROKERNEL_KERNEL_ASM_SRCS
     ${CMAKE_SOURCE_DIR}/kernel/arch/arm64/boot.S
+    ${CMAKE_SOURCE_DIR}/kernel/arch/arm64/vectors.S
 )

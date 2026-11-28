@@ -21,21 +21,6 @@ connects to the normative model through `:traces:`.
 :columns: id; title; status; traces as "Traces to"; traces_back as "Traced by"
 ```
 
-### TSK_0068 — Add primary ARM64 BCM2711 architecture operation
-
-```{task} Add primary ARM64 BCM2711 architecture operation
-:id: TSK_0068
-:status: open
-:traces: ADR_0024, WDR_0011, SYS_BOOT_0001, SYS_MEM_0001, SYS_PROC_0001,
-    SYS_IPC_0001
-
-Add primary ARM64 (BCM2711) architecture code. Include the `EL2` to `EL1` mode
-change, MMU page tables, GIC-400 interrupt dispatch, generic timers, the
-scheduler, and IPC paths. Do the test suite in QEMU `-M raspi4b`
-({need}`ADR_0024`, {need}`WDR_0011`, {need}`SYS_BOOT_0001`,
-{need}`SYS_MEM_0001`, {need}`SYS_PROC_0001`, {need}`SYS_IPC_0001`).
-```
-
 ### TSK_0069 — Add platform-agnostic USB CDC-ACM protocol state machine
 
 ```{task} Add platform-agnostic USB CDC-ACM protocol state machine

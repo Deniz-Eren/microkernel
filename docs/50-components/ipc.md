@@ -280,3 +280,15 @@ keys, and starts `/boot/sshd` with `Compression delayed` on the `init=sh`
 interactive boot process ({need}`ICD_IPC_0017`, {need}`ICD_IPC_0018`,
 {need}`SWR_IPC_0016`).
 ```
+
+```{comp} arm64 kernel-only IPC channel transport build
+:id: COMP_IPC_0022
+:status: active
+:refines: ARC_IPC_0001, ICD_IPC_0001
+:satisfies: SWR_IPC_0017
+
+`kernel/core/channel.c` joins the `arm64` kernel-only build through
+`cmake/arch/arm64.cmake`. The channel create, pulse enqueue, dequeue, and
+destroy paths operate with the arm64 spinlock and console HAL only
+({need}`ARC_IPC_0001`, {need}`ICD_IPC_0001`, {need}`SWR_IPC_0017`).
+```

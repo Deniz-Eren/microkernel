@@ -209,6 +209,17 @@ Ed25519, compressed (`zlib@openssh.com`), password, and PTY sessions
 ({need}`SYS_IPC_0001`).
 ```
 
+```{swr} Keep the IPC channel transport portable for arm64
+:id: SWR_IPC_0017
+:status: active
+:derives: SYS_IPC_0001
+:traces: ADR_0024, WDR_0011
+
+The `kernel/core/channel.c` channel transport must stay architecture-independent
+and join the `arm64` kernel-only build. The channel create, pulse enqueue, and
+dequeue paths must operate without architecture services ({need}`SYS_IPC_0001`).
+```
+
 [fn-pipe2]:
   https://pubs.opengroup.org/onlinepubs/9799919799/functions/pipe2.html
 [fn-ppoll]:

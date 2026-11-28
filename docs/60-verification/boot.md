@@ -64,3 +64,15 @@ from the kernel-only build tree in QEMU `-M raspi4b` over `-serial stdio`. It
 matches the boot banner and the PL011 console marker on the serial line and
 fails on kernel faults or timeouts ({need}`SWR_BOOT_0006`).
 ```
+
+```{ver} Test of the arm64 EL1 boot, MMU, GIC-400, and timer tick
+:id: VER_BOOT_0006
+:status: active
+:tags: integration
+:verifies: SWR_BOOT_0007, SWR_MEM_0007, SWR_IPC_0017
+
+CTest `boot.arm64` (`tests/boot/test_arm64_boot.py`) boots the arm64 kernel in
+QEMU `-M raspi4b` over `-serial stdio`. It matches the IPC channel round trip,
+the third timer tick, and the final serial marker, and fails on kernel faults or
+timeouts ({need}`SWR_BOOT_0007`).
+```

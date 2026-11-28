@@ -80,6 +80,18 @@ blocks through `free` and `munmap`, and lock access for concurrent threads
 safely ({need}`SYS_MEM_0001`).
 ```
 
+```{swr} Map arm64 identity page tables for the kernel-only build
+:id: SWR_MEM_0007
+:status: active
+:derives: SYS_MEM_0001
+:traces: ADR_0024
+
+The `arm64` kernel must identity map its text, data, stack, and BSS with 2 MiB
+normal write-back blocks. It must map the BCM2711 device window with Device
+memory blocks and enable the MMU after the tables are complete
+({need}`SYS_MEM_0001`).
+```
+
 [hdr-mman]:
   https://pubs.opengroup.org/onlinepubs/9799919799/basedefs/sys_mman.h.html
 [fn-mmap]:

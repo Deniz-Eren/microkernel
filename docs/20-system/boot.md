@@ -85,3 +85,15 @@ backend, and the `arm64` build must select the BCM2711 `PL011` UART backend
 must boot the `arm64` kernel in `QEMU -M raspi4b` and do a check of the serial
 output ({need}`SYS_BOOT_0001`).
 ```
+
+```{swr} Bring up the arm64 BCM2711 kernel core at EL1
+:id: SWR_BOOT_0007
+:status: active
+:derives: SYS_BOOT_0001
+:traces: ADR_0024, WDR_0011
+
+The `arm64` boot path must drop from `EL3` or `EL2` to `EL1` and park the
+secondary cores. The kernel must install the `EL1` exception vector table,
+dispatch interrupts through the BCM2711 `GIC-400`, and drive the ARM generic
+timer tick at `EL1` ({need}`SYS_BOOT_0001`).
+```

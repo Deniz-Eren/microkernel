@@ -63,3 +63,16 @@ merged slabs, and large page regions, and `free` keeps `errno` unchanged
 `kernel/core/vmm.c` obeys `VMM_SHARED` across `fork()` and `VMM_LOCKED` for
 `SYS_VM_MLOCK` ({need}`ICD_MEM_0003`, {need}`SWR_MEM_0005`).
 ```
+
+```{comp} arm64 identity MMU page tables and MMU enable
+:id: COMP_MEM_0006
+:status: active
+:refines: ARC_MEM_0001
+:satisfies: SWR_MEM_0007
+
+`kernel/arch/arm64/mmu.c` fills the identity page tables and maps the kernel
+image as normal write-back memory and the BCM2711 device window as Device
+memory. `vectors.S` gives the `arm64_mmu_enable` primitive that installs `TTBR`,
+`TCR`, and `MAIR` and turns on the MMU with the caches ({need}`ARC_MEM_0001`,
+{need}`SWR_MEM_0007`).
+```

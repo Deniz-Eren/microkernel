@@ -22,6 +22,11 @@ a Changelog](https://keepachangelog.com).
 
 ### Added
 
+- Added the primary `arm64` (BCM2711) architecture operation: the `EL3` and
+  `EL2` boot drop to `EL1`, identity MMU page tables with the MMU and caches,
+  `GIC-400` interrupt dispatch, the `CNTP` generic timer tick, the `EL1`
+  exception vector table, and the portable IPC channel transport in the
+  kernel-only build (ADR_0024).
 - Added the compile-time kernel `ConsoleBackend` interface with the `x86-64`
   16550 backend and the new `arm64` (BCM2711) QEMU `-M raspi4b` boot path with
   the `PL011` UART (`0xFE201000`) backend. The container image now builds a
