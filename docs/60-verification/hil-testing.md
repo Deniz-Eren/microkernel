@@ -119,6 +119,13 @@ board parameters, and pluggable backends do the hardware operations:
 - **Telemetry collectors:** These collectors record host messages, USB bus
   captures, USB descriptor dumps, and the console device stream.
 
+The runner entry point is `tools/hil/hil.py`. The configuration loader is
+`tools/hil/config.py`, the backends are `tools/hil/backends.py`, and the
+milestone loop is `tools/hil/runner.py`. The board configuration for the
+Raspberry Pi 400 is `boards/rpi400.yaml`. CTest `hil.runner`
+(`tests/hil/test_hil.py`) checks the runner with fake backends on the host
+({need}`VER_BOOT_0007`).
+
 A future board adds a configuration file and console code without runner
 changes. Each HIL milestone must give an automatic `PASS` or error signal to
 keep the loop automatic.

@@ -21,6 +21,19 @@ initial IDs or links.
 :columns: id; title; status; traces as "Traces to"; traces_back as "Traced by"
 ```
 
+### TSK_0071 — Make board-configurable host HIL runner in tools/hil/
+
+```{task} Make board-configurable host HIL runner in tools/hil/
+:id: TSK_0071
+:status: done
+:traces: WDR_0011, ADR_0061
+
+Make the board-configurable host HIL test runner in `tools/hil/`. Add modular
+power backends (`uhubctl`), image loaders (`rpiboot`), and telemetry collectors
+(`usbmon`, `lsusb`, and the console device). Add the `boards/rpi400.yaml` board
+configuration ({need}`WDR_0011`, {need}`ADR_0061`).
+```
+
 ### TSK_0070 — Add the Ring 3 DWC2 PIO core driver and BCM2711 board code
 
 ```{task} Add the Ring 3 DWC2 PIO core driver and BCM2711 board code

@@ -76,3 +76,16 @@ QEMU `-M raspi4b` over `-serial stdio`. It matches the IPC channel round trip,
 the third timer tick, and the final serial marker, and fails on kernel faults or
 timeouts ({need}`SWR_BOOT_0007`).
 ```
+
+```{ver} Test of the host HIL runner with fake hardware backends
+:id: VER_BOOT_0007
+:status: active
+:tags: integration
+:verifies: SWR_BOOT_0008
+
+CTest `hil.runner` (`tests/hil/test_hil.py`) loads `boards/rpi400.yaml` and
+validates the configuration rules. Fake backends record the `uhubctl` and
+`rpiboot` commands, and canned outputs drive the `dmesg`, `usbmon`, `lsusb -v`,
+and console collectors. The test checks the boot package assembly, the milestone
+evaluation, the failure reports, and the `tools/hil/hil.py` exit codes
+({need}`SWR_BOOT_0008`). ```

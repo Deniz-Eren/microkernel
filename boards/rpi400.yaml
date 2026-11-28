@@ -1,0 +1,47 @@
+##
+# @file     rpi400.yaml
+# @brief    Board configuration for the Raspberry Pi 400 HIL runner
+#
+# @details  This file gives the board parameters for the board-neutral runner
+# in `tools/hil/` per WDR_0011. The supply backend switches one powered hub
+# port with `uhubctl`. The deployer loads the boot package into RAM with
+# `rpiboot`. The telemetry collectors read `dmesg`, `usbmon`, `lsusb -v`, and
+# the CDC-ACM console device.
+#
+# @copyright
+# Copyright (c) 2026 Deniz Eren <deniz.eren@outlook.com>
+# SPDX-License-Identifier: MIT
+#
+
+board: rpi400
+soc: bcm2711
+
+power:
+  backend: uhubctl
+  hub_location: "1-1.2"
+  port: 2
+  off_seconds: 3.0
+  settle_seconds: 2.0
+
+deploy:
+  backend: rpiboot
+  firmware_dir: firmware/rpi400
+  kernel_image: kernel8.img
+  package:
+    - bootcode.bin
+    - start4.elf
+    - fixup4.dat
+    - bcm2711-rpi-400.dtb
+    - config.txt
+
+telemetry:
+  console_device: /dev/ttyACM0
+  usbmon_bus: "1"
+  lsusb:
+    vendor_id: "1234"
+    product_id: "5678"
+
+milestones:
+  dmesg_pattern: "new high-speed USB device"
+  usbmon_setup_count: 4
+  console_pattern: "[OK]"

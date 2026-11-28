@@ -21,6 +21,11 @@ a Changelog](https://keepachangelog.com).
 ## [Unreleased]
 
 ### Added
+- - Added the board-neutral host HIL runner in `tools/hil/` with modular
+  `uhubctl` power backends, `rpiboot` image loaders, `dmesg`, `usbmon`, and
+  `lsusb` telemetry collectors, the console collector, the `boards/rpi400.yaml`
+  board configuration, and the `hil.runner` CTest with fake hardware backends
+  (WDR_0011).
 - Added the Ring 3 DWC2 device-mode PIO core with the BCM2711 board adapter and
   the `usbserv` server entry point, with mock-register core checks in `usb.host`
   and `usbtest` (ADR_0061).
