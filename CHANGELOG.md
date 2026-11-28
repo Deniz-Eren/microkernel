@@ -22,6 +22,12 @@ a Changelog](https://keepachangelog.com).
 
 ### Added
 
+- - Added the Ring 3 USB 2.0 and CDC-ACM protocol engine in `servers/usbserv`
+  with the descriptor tables, the `EP0` `SETUP` state machine, the enumeration
+  state changes, and TX/RX ring buffers, with the `usbtest` QEMU test and the
+  `usb.host` host CTest (ADR_0061).
+- - Superseded ADR_0058 with ADR_0061: the USB stack operates in Ring 3, the
+  kernel carries no USB code, and the console keeps the UART backends.
 - Added the primary `arm64` (BCM2711) architecture operation: the `EL3` and
   `EL2` boot drop to `EL1`, identity MMU page tables with the MMU and caches,
   `GIC-400` interrupt dispatch, the `CNTP` generic timer tick, the `EL1`

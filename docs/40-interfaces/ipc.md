@@ -223,3 +223,16 @@ FIFOs, offset I/O, `posix_getdents`, `statvfs`, and temporary file APIs
 and `FIONBIO` through Ring 3 `ttyserv` and `fcntl` ({need}`ARC_IPC_0001`,
 {need}`SWR_IPC_0015`).
 ```
+
+```{icd} Ring 3 USB protocol engine interface
+:id: ICD_IPC_0019
+:status: active
+:refines: ARC_IPC_0001
+:satisfies: SWR_IPC_0018
+
+`servers/usbserv/usb.h` gives the platform-agnostic USB 2.0 and CDC-ACM protocol
+interface. It gives the descriptor tables, the `usb_ep0_on_setup`,
+`usb_ep0_on_data_out`, and `usb_ep0_on_status` state machine events, the device
+state query, and the `usb_ring` TX/RX ring buffer operations
+({need}`ARC_IPC_0001`, {need}`SWR_IPC_0018`).
+```

@@ -1,6 +1,6 @@
 /**
  * @file     console.h
- * @brief    Compile-time kernel console backend interface (ADR_0058)
+ * @brief    Compile-time kernel console backend interface (ADR_0061)
  *
  * @copyright
  * Copyright (c) 2026 Deniz Eren <deniz.eren@outlook.com>
@@ -17,9 +17,8 @@
 
 /* The active console backend is a compile-time selection. Each architecture
  * build sets MICROKERNEL_CONSOLE_BACKEND to the console_backend_t symbol that
- * cmake/arch/<arch>.cmake provides. QEMU builds select the debug UART backend.
- * Hardware builds for boards without a debug UART can select the USB CDC
- * console backend (EARLY_USB_CDC_CONSOLE, ADR_0058).
+ * cmake/arch/<arch>.cmake provides. Each build selects its board debug UART
+ * backend: 16550 for x86-64 and PL011 for arm64 (ADR_0061).
  */
 struct console_backend {
     const char *name;

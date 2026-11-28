@@ -1816,6 +1816,8 @@ void proc_spawn_init(void) {
     spawn_image(tar_phys, tar_size, "lddtest", 95, 0);
     /* Ring 3 sysroot libarchive bsdtar (.tar and .tar.gz round trips) test. */
     spawn_image(tar_phys, tar_size, "tartest", 95, 0);
+    /* Ring 3 USB 2.0 and CDC-ACM protocol state machine verification test. */
+    spawn_image(tar_phys, tar_size, "usbtest", 95, 0);
     /* Multi-core SMP concurrency (parallelism, futex, PMM/VMM/COW, IPC) test.
      */
     spawn_image(tar_phys, tar_size, "smptest", 94, 0);

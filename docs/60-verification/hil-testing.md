@@ -5,8 +5,7 @@ initial port of `microkernel` to new boards and SoCs. It operates with the
 QEMU-first loop that does a check of each change. The concrete setup for the
 Raspberry Pi 400 (BCM2711) is in the [Raspberry Pi 400 document](hil-rpi400.md).
 [WDR_0011](../00-overview/wdr/WDR_0011.md) records the workflow decision, and
-[ADR_0058](../30-architecture/adr/ADR_0058.md) records the initial console
-architecture.
+[ADR_0061](../30-architecture/adr/ADR_0061.md) records the USB architecture.
 
 ## Principles
 
@@ -144,5 +143,5 @@ three isolated layers:
 3. **Board and SoC code (approximately 15 lines for each board):** This layer
    sets the controller MMIO base address and PHY parameters.
 
-Refer to [ADR_0058](../30-architecture/adr/ADR_0058.md) for the Ring 0 placement
-decision and the microkernel allowlist requirement.
+Refer to [ADR_0061](../30-architecture/adr/ADR_0061.md) for the Ring 3 USB
+placement decision.

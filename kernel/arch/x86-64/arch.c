@@ -477,7 +477,7 @@ void arch_smp_send_tlb_shootdown_ipi(void) {
 }
 
 /* arch_console_putc/write/write_raw dispatch to the compile-time console
- * backend through kernel/lib/console.c (ADR_0058). */
+ * backend through kernel/lib/console.c (ADR_0061). */
 
 void arch_set_kernel_stack(uint64_t kstack_top) {
     tss_set_rsp0(kstack_top);

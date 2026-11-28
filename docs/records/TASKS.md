@@ -21,46 +21,31 @@ connects to the normative model through `:traces:`.
 :columns: id; title; status; traces as "Traces to"; traces_back as "Traced by"
 ```
 
-### TSK_0069 — Add platform-agnostic USB CDC-ACM protocol state machine
+### TSK_0070 — Add the Ring 3 DWC2 PIO core driver and BCM2711 board code
 
-```{task} Add platform-agnostic USB CDC-ACM protocol state machine
-:id: TSK_0069
-:status: open
-:traces: ADR_0058, WDR_0011
-
-Add the platform-agnostic USB 2.0 and CDC-ACM protocol state machine. Include
-device, configuration, and string descriptors, the `EP0` `SETUP` state machine,
-and TX/RX ring buffers. Add host and QEMU unit tests for enumeration state
-changes. Add USB code for `x86-64` and `arm64`. These two architectures have no
-USB driver at this time ({need}`ADR_0058`, {need}`WDR_0011`).
-```
-
-### TSK_0070 — Add shared DWC2 PIO core driver and BCM2711 board code
-
-```{task} Add shared DWC2 PIO core driver and BCM2711 board code
+```{task} Add the Ring 3 DWC2 PIO core driver and BCM2711 board code
 :id: TSK_0070
 :status: open
-:traces: ADR_0058, WDR_0011, ADR_0024
+:traces: ADR_0061, WDR_0011, ADR_0024
 
-Add the shared Synopsys DWC2 core register driver in device/PIO mode. Include
+Add the Synopsys DWC2 core register driver in device/PIO mode as a Ring 3
+process. The driver uses the `CAP_SYS_INTR` MMIO and IRQ mechanisms. Include
 core initialization, FIFO partitions, interrupt dispatch, and PIO packet input
-and output. Add the BCM2711 MMIO board interface at `0xFE980000` behind
-`EARLY_USB_CDC_CONSOLE`. Record the new Ring 0 console modules in
-`tests/arch/microkernel_allowlist.json` with `ADR_0058` ({need}`ADR_0058`,
-{need}`WDR_0011`, {need}`ADR_0024`).
-```
+and output. Add the BCM2711 MMIO board interface at `0xFE980000`. The kernel
+carries no USB code and records no allowlist entries ({need}`ADR_0061`,
+{need}`WDR_0011`, {need}`ADR_0024`). ```
 
 ### TSK_0071 — Make board-configurable host HIL runner in tools/hil/
 
 ```{task} Make board-configurable host HIL runner in tools/hil/
 :id: TSK_0071
 :status: open
-:traces: WDR_0011, ADR_0058
+:traces: WDR_0011, ADR_0061
 
 Make the board-configurable host HIL test runner in `tools/hil/`. Add modular
 power backends (`uhubctl`), image loaders (`rpiboot`), and telemetry collectors
 (`usbmon`, `lsusb`, and the console device). Add the `boards/rpi400.yaml` board
-configuration ({need}`WDR_0011`, {need}`ADR_0058`).
+configuration ({need}`WDR_0011`, {need}`ADR_0061`).
 ```
 
 ### TSK_0072 — Do one-time Pi 400 setup through SSH
@@ -83,12 +68,12 @@ and remove the flash disk. The workflow does not use SSH or the SD card again
 ```{task} Do tests of DWC2 EP0 enumeration and descriptor markers
 :id: TSK_0073
 :status: open
-:traces: ADR_0058, WDR_0011
+:traces: ADR_0061, WDR_0011
 
 Do tests of DWC2 peripheral `EP0` enumeration on the physical Pi 400 through the
 `tools/hil/` loop. Make sure that the PHY and initialization handshake show in
 host `dmesg`. Record raw `EP0` `SETUP` traffic with `usbmon`. Examine
-`bcdDevice` and string descriptor markers with `lsusb -v` ({need}`ADR_0058`,
+`bcdDevice` and string descriptor markers with `lsusb -v` ({need}`ADR_0061`,
 {need}`WDR_0011`).
 ```
 
@@ -97,13 +82,13 @@ host `dmesg`. Record raw `EP0` `SETUP` traffic with `usbmon`. Examine
 ```{task} Do tests of CDC-ACM console and start hardware driver work
 :id: TSK_0074
 :status: open
-:traces: ADR_0058, WDR_0011, ADR_0024
+:traces: ADR_0061, WDR_0011, ADR_0024
 
 After `SET_CONFIGURATION` completes, do tests of the CDC-ACM `/dev/ttyACM0`
 input and output console on the physical Pi 400. Include the CDC communication
 and data interfaces. Start automatic hardware driver development through the
 active console. Start with the VideoCore Mailbox HDMI framebuffer, the PCIe root
-complex, and the VL805 xHCI host controller ({need}`ADR_0058`, {need}`WDR_0011`,
+complex, and the VL805 xHCI host controller ({need}`ADR_0061`, {need}`WDR_0011`,
 {need}`ADR_0024`).
 ```
 

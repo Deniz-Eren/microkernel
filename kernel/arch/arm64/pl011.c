@@ -72,7 +72,7 @@ static void pl011_write_raw(const char *s, size_t n) {
 }
 
 /* Compile-time console backend for arm64 QEMU raspi4b builds
- * (cmake/arch/arm64.cmake, ADR_0058).
+ * (cmake/arch/arm64.cmake, ADR_0061).
  */
 const console_backend_t console_backend_pl011 = {
     .name = "pl011",

@@ -220,6 +220,19 @@ and join the `arm64` kernel-only build. The channel create, pulse enqueue, and
 dequeue paths must operate without architecture services ({need}`SYS_IPC_0001`).
 ```
 
+```{swr} Give the Ring 3 USB 2.0 and CDC-ACM protocol state machine
+:id: SWR_IPC_0018
+:status: active
+:derives: SYS_IPC_0001
+:traces: ADR_0061, WDR_0011
+
+The USB 2.0 and CDC-ACM protocol engine must operate as Ring 3 code in
+`servers/usbserv/` with no kernel USB module. The engine must give the device,
+configuration, and string descriptors, the `EP0` `SETUP` state machine with the
+enumeration state changes, and TX/RX ring buffers. It must perform no hardware
+access ({need}`SYS_IPC_0001`).
+```
+
 [fn-pipe2]:
   https://pubs.opengroup.org/onlinepubs/9799919799/functions/pipe2.html
 [fn-ppoll]:

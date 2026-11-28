@@ -411,6 +411,7 @@ add_subdirectory(tests/zlibtest)
 add_subdirectory(tests/openssltest)
 add_subdirectory(tests/tztest)
 add_subdirectory(tests/tartest)
+add_subdirectory(tests/usbtest)
 add_subdirectory(tests/dlsoctest)
 add_subdirectory(tests/dynlibctest)
 add_subdirectory(tests/lddtest)
@@ -653,6 +654,40 @@ add_test(
 set_tests_properties(
     arch.microkernel_boundary
     PROPERTIES LABELS "arch;docs"
+)
+
+#------------------------------------------------------------------------------
+# Host-side USB protocol unit test over the Ring 3 module. The clang driver
+# links the hosted CRT and libc that the bare ld.lld rule omits. A freestanding
+# arm64 syntax check proves that the module compiles for both architectures.
+#------------------------------------------------------------------------------
+set(USB_HOST_TEST_BIN ${CMAKE_BINARY_DIR}/usb_host_test.bin)
+add_custom_command(
+    OUTPUT ${USB_HOST_TEST_BIN}
+    COMMAND ${CMAKE_C_COMPILER} -target aarch64-unknown-none-elf -ffreestanding
+            -nostdinc -isystem ${CLANG_RESOURCE_DIR}/include -Wall -Wextra
+            -Werror -fsyntax-only
+            ${CMAKE_SOURCE_DIR}/servers/usbserv/usb_ch9.c
+            ${CMAKE_SOURCE_DIR}/servers/usbserv/usb_cdc.c
+            ${CMAKE_SOURCE_DIR}/servers/usbserv/usb_ring.c
+    COMMAND ${CMAKE_C_COMPILER} -target x86_64-pc-linux-gnu -O2 -Wall -Wextra
+            -Werror -I${CMAKE_SOURCE_DIR}/servers/usbserv
+            ${CMAKE_SOURCE_DIR}/tests/usbtest/test_usb.c
+            ${CMAKE_SOURCE_DIR}/servers/usbserv/usb_ch9.c
+            ${CMAKE_SOURCE_DIR}/servers/usbserv/usb_cdc.c
+            ${CMAKE_SOURCE_DIR}/servers/usbserv/usb_ring.c
+            -o ${USB_HOST_TEST_BIN}
+    DEPENDS tests/usbtest/test_usb.c servers/usbserv/usb_ch9.c
+            servers/usbserv/usb_cdc.c servers/usbserv/usb_ring.c
+            servers/usbserv/usb.h
+    COMMENT "Building the host-side USB protocol unit test"
+    VERBATIM
+)
+add_custom_target(usb_host_test ALL DEPENDS ${USB_HOST_TEST_BIN})
+add_test(NAME usb.host COMMAND ${USB_HOST_TEST_BIN})
+set_tests_properties(
+    usb.host
+    PROPERTIES LABELS "usb"
 )
 
 if(MICROKERNEL_ARCH STREQUAL "x86-64" AND NOT MICROKERNEL_COVERAGE)

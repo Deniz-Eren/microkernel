@@ -59,7 +59,7 @@ void serial_write_raw(const char *s, size_t n) {
 }
 
 /* Compile-time console backend for x86-64 QEMU and hardware builds
- * (cmake/arch/x86-64.cmake, ADR_0058). */
+ * (cmake/arch/x86-64.cmake, ADR_0061). */
 const console_backend_t console_backend_serial16550 = {
     .name = "serial16550",
     .init = serial_init,

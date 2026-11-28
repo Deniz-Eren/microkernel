@@ -292,3 +292,18 @@ interactive boot process ({need}`ICD_IPC_0017`, {need}`ICD_IPC_0018`,
 destroy paths operate with the arm64 spinlock and console HAL only
 ({need}`ARC_IPC_0001`, {need}`ICD_IPC_0001`, {need}`SWR_IPC_0017`).
 ```
+
+```{comp} Ring 3 USB 2.0 and CDC-ACM protocol engine
+:id: COMP_IPC_0023
+:status: active
+:refines: ARC_IPC_0001, ICD_IPC_0019
+:satisfies: SWR_IPC_0018
+
+`servers/usbserv/usb_ch9.c` gives the descriptor tables and the `EP0` `SETUP`
+state machine with the `USB_EP0_DEFAULT`, `USB_EP0_ADDRESSED`, and
+`USB_EP0_CONFIGURED` device states. `servers/usbserv/usb_cdc.c` handles the
+CDC-ACM line coding and control line requests. `servers/usbserv/usb_ring.c`
+gives the TX/RX ring buffers. The module compiles for `x86-64` and `arm64` and
+performs no hardware access ({need}`ICD_IPC_0019`, {need}`ARC_IPC_0001`,
+{need}`SWR_IPC_0018`).
+```

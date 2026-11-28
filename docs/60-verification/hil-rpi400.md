@@ -17,7 +17,7 @@ flowchart TD
     ROM["Boot ROM (USB-C RPIBOOT device mode)"]
     ELF["start4.elf in RAM (DWC2 PHY setup)"]
     IMG["microkernel8.img at 0x80000"]
-    CDC["EARLY_USB_CDC_CONSOLE to host"]
+    CDC["Ring 3 USB CDC-ACM server to host"]
     ROM --> ELF
     ELF --> IMG
     IMG --> CDC
@@ -64,7 +64,8 @@ Each cycle of the host loop does these steps:
    `fixup4.dat`, and device tree blobs.
 3. **Deploy:** `sudo rpiboot -d <boot_dir>` loads the package into target RAM.
 
-The kernel starts at `0x80000` with the DWC2 controller in peripheral mode and
+The kernel starts at `0x80000`. The Ring 3 USB server drives the DWC2
+   controller in peripheral mode and
 starts USB enumeration to the host.
 
 ## Step-by-step feedback milestones
@@ -73,21 +74,21 @@ Four host-side milestones do checks of the BCM2711 DWC2 MMIO code
 (`0xFE980000`). Each milestone does a test of one layer of the console stack
 without a debug UART or display.
 
-1. **PHY and `USBRST` handshake (`dmesg`):** When the kernel sets
+1. **PHY and `USBRST` handshake (`dmesg`):** When the USB server sets
    `DCTL.SftDiscon` to 0, it pulls the `D+` line high. The host kernel output
    then shows `new high-speed USB device`, which shows `USBRST`, High-Speed
    chirp negotiation, and `ENUMDONE`.
 2. **Raw `EP0` control capture (`usbmon`):** The host capture file in
    `/sys/kernel/debug/usb/usbmon/` records accurate `SETUP` packets and the
    `DIEP0` responses to find descriptor, stall, or FIFO problems.
-3. **Checkpoint breadcrumbs (`lsusb -v`):** The kernel puts initial boot
-   checkpoints and `GINTSTS` or error codes into `bcdDevice` and the ASCII
-   string descriptors (`iProduct`, `iSerialNumber`). The host reads these values
-   with `lsusb -d <vid>:<pid> -v` at all times, before the console operates.
+3. **Checkpoint breadcrumbs (`lsusb -v`):** The USB server puts boot checkpoints
+   and `GINTSTS` or error codes into `bcdDevice` and the ASCII string
+   descriptors (`iProduct`, `iSerialNumber`). The host reads these values with
+   `lsusb -d <vid>:<pid> -v` at all times, before the console operates.
 4. **Bidirectional serial console (`/dev/ttyACM0`):** After `SET_CONFIGURATION`
    succeeds, the CDC communication interface (`0x02`) and data interface
    (`0x0A`) activate. The Linux `cdc_acm` host driver then makes `/dev/ttyACM0`
-   for live kernel output and test commands.
+   for live console output and test commands.
 
 ## Step 4: Automatic driver development
 

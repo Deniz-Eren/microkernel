@@ -118,14 +118,14 @@ MMIO `PL011` UART) with no 32-bit `x86` ({need}`ADR_0024`).
 id: RDM_0010
 status: open
 traces: >
-  ADR_0024, ADR_0058, WDR_0011, SYS_BOOT_0001, SYS_MEM_0001, SYS_PROC_0001,
+  ADR_0024, ADR_0061, WDR_0011, SYS_BOOT_0001, SYS_MEM_0001, SYS_PROC_0001,
   SYS_IPC_0001
 ---
 
 Start the ARM64 (BCM2711) port in QEMU `-M raspi4b` behind a selectable
 `ConsoleBackend` with the PL011 UART as the first backend. Add the USB 2.0 and
-CDC-ACM protocol module, the Synopsys DWC2 core driver, and the BCM2711 adapter
-behind `EARLY_USB_CDC_CONSOLE` ({need}`ADR_0058`). Make the board-neutral
+CDC-ACM protocol module in Ring 3 ({need}`ADR_0061`). Add the Synopsys DWC2 core
+driver and the BCM2711 adapter as Ring 3 processes. Make the board-neutral
 `tools/hil/` host tool with one configuration file for each board. Configure the
 Pi 400 one time through SSH, then do the automatic one-cable HIL loop and make
 bare-metal drivers (VideoCore Mailbox HDMI framebuffer, PCIe root complex, and

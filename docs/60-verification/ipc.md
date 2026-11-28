@@ -193,3 +193,16 @@ P-256 (`ecdh-sha2-nistp256`) authentication sessions. It also does a check of
 `zlib@openssh.com` compression (`-C`), password login, and an interactive `-tt`
 PTY session on `/dev/pts/` ({need}`SWR_IPC_0016`).
 ```
+
+```{ver} Test of the USB protocol engine on the host and in QEMU
+:id: VER_IPC_0015
+:status: active
+:tags: integration
+:verifies: SWR_IPC_0018
+
+CTest `usb.host` (`tests/usbtest/test_usb.c`) compiles the engine for the
+`aarch64-unknown-none-elf` freestanding target and runs the enumeration,
+CDC-ACM, and ring buffer checks on the host. The Ring 3 `usbtest` QEMU test runs
+the same checks in the booted system and prints the serial marker
+({need}`SWR_IPC_0018`).
+```

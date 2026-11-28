@@ -21,6 +21,20 @@ initial IDs or links.
 :columns: id; title; status; traces as "Traces to"; traces_back as "Traced by"
 ```
 
+### TSK_0069 — Add platform-agnostic USB CDC-ACM protocol state machine
+
+```{task} Add platform-agnostic USB CDC-ACM protocol state machine
+:id: TSK_0069
+:status: done
+:traces: ADR_0061, WDR_0011
+
+Add the platform-agnostic USB 2.0 and CDC-ACM protocol state machine in Ring 3.
+Include device, configuration, and string descriptors, the `EP0` `SETUP` state
+machine, and TX/RX ring buffers. Add host and QEMU unit tests for enumeration
+state changes. Add USB code for `x86-64` and `arm64`. These two architectures
+have no USB driver at this time ({need}`ADR_0061`, {need}`WDR_0011`).
+```
+
 ### TSK_0067 — Add ConsoleBackend and QEMU raspi4b ARM64 boot harness
 
 ```{task} Add ConsoleBackend and QEMU raspi4b ARM64 boot harness

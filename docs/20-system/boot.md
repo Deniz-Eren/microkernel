@@ -75,7 +75,7 @@ SIMD instructions ({need}`SYS_BOOT_0001`).
 :id: SWR_BOOT_0006
 :status: active
 :derives: SYS_BOOT_0001
-:traces: ADR_0058, ADR_0024, WDR_0011
+:traces: ADR_0061, ADR_0024, WDR_0011
 
 The kernel must send initial console output through a compile-time
 `ConsoleBackend` interface. Each build must select one backend with
