@@ -203,6 +203,20 @@ PTY session on `/dev/pts/` ({need}`SWR_IPC_0016`).
 CTest `usb.host` (`tests/usbtest/test_usb.c`) compiles the engine for the
 `aarch64-unknown-none-elf` freestanding target and runs the enumeration,
 CDC-ACM, and ring buffer checks on the host. The Ring 3 `usbtest` QEMU test runs
-the same checks in the booted system and prints the serial marker
-({need}`SWR_IPC_0018`).
+the same checks with the DWC2 core checks in the booted system and prints the
+serial marker ({need}`SWR_IPC_0018`).
 ```
+
+```{ver} Test of the DWC2 PIO core with a mock register backend
+:id: VER_IPC_0016
+:status: active
+:tags: integration
+:verifies: SWR_IPC_0019
+
+CTest `usb.host` and the Ring 3 `usbtest` QEMU test run
+`tests/usbtest/test_usb.c` with a mock register backend. The test checks the
+core initialization writes, the FIFO partition values, and the bus reset
+behavior. It checks the `SET_ADDRESS` and `SET_CONFIGURATION` enumeration. It
+checks the descriptor TX through the FIFO, the CDC-ACM OUT data stage, and the
+EP0 stall path. The board adapter and the server entry point compile into the
+`usbserv` executable ({need}`SWR_IPC_0019`). ```

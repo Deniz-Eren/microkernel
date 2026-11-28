@@ -381,6 +381,7 @@ add_subdirectory(servers/ipcserv)
 add_subdirectory(servers/rtcdrv)
 add_subdirectory(servers/blkdrv)
 add_subdirectory(servers/netserv)
+add_subdirectory(servers/usbserv)
 add_subdirectory(bin)
 include(cmake/openssh.cmake)
 add_subdirectory(tests/ipccli)
@@ -666,20 +667,23 @@ add_custom_command(
     OUTPUT ${USB_HOST_TEST_BIN}
     COMMAND ${CMAKE_C_COMPILER} -target aarch64-unknown-none-elf -ffreestanding
             -nostdinc -isystem ${CLANG_RESOURCE_DIR}/include -Wall -Wextra
-            -Werror -fsyntax-only
+            -Werror -fsyntax-only -I${CMAKE_SOURCE_DIR}/servers/usbserv
             ${CMAKE_SOURCE_DIR}/servers/usbserv/usb_ch9.c
             ${CMAKE_SOURCE_DIR}/servers/usbserv/usb_cdc.c
             ${CMAKE_SOURCE_DIR}/servers/usbserv/usb_ring.c
+            ${CMAKE_SOURCE_DIR}/servers/usbserv/dwc2.c
     COMMAND ${CMAKE_C_COMPILER} -target x86_64-pc-linux-gnu -O2 -Wall -Wextra
             -Werror -I${CMAKE_SOURCE_DIR}/servers/usbserv
             ${CMAKE_SOURCE_DIR}/tests/usbtest/test_usb.c
             ${CMAKE_SOURCE_DIR}/servers/usbserv/usb_ch9.c
             ${CMAKE_SOURCE_DIR}/servers/usbserv/usb_cdc.c
             ${CMAKE_SOURCE_DIR}/servers/usbserv/usb_ring.c
+            ${CMAKE_SOURCE_DIR}/servers/usbserv/dwc2.c
             -o ${USB_HOST_TEST_BIN}
     DEPENDS tests/usbtest/test_usb.c servers/usbserv/usb_ch9.c
             servers/usbserv/usb_cdc.c servers/usbserv/usb_ring.c
-            servers/usbserv/usb.h
+            servers/usbserv/dwc2.c servers/usbserv/dwc2.h
+            servers/usbserv/dwc2_regs.h servers/usbserv/usb.h
     COMMENT "Building the host-side USB protocol unit test"
     VERBATIM
 )

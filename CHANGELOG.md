@@ -21,12 +21,14 @@ a Changelog](https://keepachangelog.com).
 ## [Unreleased]
 
 ### Added
-
-- - Added the Ring 3 USB 2.0 and CDC-ACM protocol engine in `servers/usbserv`
-  with the descriptor tables, the `EP0` `SETUP` state machine, the enumeration
-  state changes, and TX/RX ring buffers, with the `usbtest` QEMU test and the
+- Added the Ring 3 DWC2 device-mode PIO core with the BCM2711 board adapter and
+  the `usbserv` server entry point, with mock-register core checks in `usb.host`
+  and `usbtest` (ADR_0061).
+- Added the Ring 3 USB 2.0 and CDC-ACM protocol engine in `servers/usbserv` with
+  the descriptor tables, the `EP0` `SETUP` state machine, the enumeration state
+  changes, and TX/RX ring buffers, with the `usbtest` QEMU test and the
   `usb.host` host CTest (ADR_0061).
-- - Superseded ADR_0058 with ADR_0061: the USB stack operates in Ring 3, the
+- Superseded ADR_0058 with ADR_0061: the USB stack operates in Ring 3, the
   kernel carries no USB code, and the console keeps the UART backends.
 - Added the primary `arm64` (BCM2711) architecture operation: the `EL3` and
   `EL2` boot drop to `EL1`, identity MMU page tables with the MMU and caches,
@@ -39,6 +41,7 @@ a Changelog](https://keepachangelog.com).
   minimal upstream QEMU `aarch64-softmmu` for the new CTest `boot.arm64` harness
   check, which boots `build/arm64/kernel.elf` and verifies serial output
   (ADR_0058, ADR_0024).
+
 
 ### Changed
 

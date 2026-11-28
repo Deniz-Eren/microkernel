@@ -180,4 +180,4 @@ dynlibc SIGUSR1 handler with errno preserved
 dynlibc fork, execve re-exec, and waitpid
 dynlibctest shared libc\.so stdio, malloc, pthreads, TLS errno, signals, fork/execve, and dlopen verified
 dynlibctest driver verified dynamic libc\.so handoff
-usb descriptors, EP0 enumeration, CDC, and ring buffers verified
+usb descriptors, EP0 enumeration, CDC, ring buffers, and DWC2 core verified

@@ -233,6 +233,21 @@ enumeration state changes, and TX/RX ring buffers. It must perform no hardware
 access ({need}`SYS_IPC_0001`).
 ```
 
+```{swr} Give the Ring 3 DWC2 PIO core with the BCM2711 board adapter
+:id: SWR_IPC_0019
+:status: active
+:derives: SYS_IPC_0001
+:traces: ADR_0061, ADR_0024, WDR_0011
+
+The DWC2 PIO core must operate as Ring 3 code in `servers/usbserv/`. The core
+must perform initialization, FIFO partitions, interrupt dispatch, and PIO packet
+input and output. The core must drive the controller through an injectable
+register access interface. The BCM2711 board adapter must map the controller
+window at `0xFE980000` with the `CAP_SYS_INTR` MMIO mechanism. The board adapter
+must name the controller interrupt line. The kernel must carry no DWC2 code and
+must record no allowlist entries ({need}`SYS_IPC_0001`).
+```
+
 [fn-pipe2]:
   https://pubs.opengroup.org/onlinepubs/9799919799/functions/pipe2.html
 [fn-ppoll]:

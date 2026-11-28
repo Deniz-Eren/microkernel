@@ -307,3 +307,18 @@ gives the TX/RX ring buffers. The module compiles for `x86-64` and `arm64` and
 performs no hardware access ({need}`ICD_IPC_0019`, {need}`ARC_IPC_0001`,
 {need}`SWR_IPC_0018`).
 ```
+
+```{comp} Ring 3 DWC2 device-mode PIO core and BCM2711 board adapter
+:id: COMP_IPC_0024
+:status: active
+:refines: ARC_IPC_0001, ICD_IPC_0019
+:satisfies: SWR_IPC_0019
+
+`servers/usbserv/dwc2.c` initializes the controller for device-mode PIO
+operation. It partitions the RX and EP0 TX FIFOs. It dispatches interrupts and
+moves EP0 packets through the FIFO in 32-bit words. It forwards protocol events
+to the USB protocol engine. `servers/usbserv/board_bcm2711.c` maps the
+`0xFE980000` MMIO window with `VMMapMMIO` and names the controller interrupt
+line. `servers/usbserv/main.c` runs the server event loop over IRQ pulses
+({need}`ICD_IPC_0019`, {need}`ARC_IPC_0001`, {need}`SWR_IPC_0019`).
+```
