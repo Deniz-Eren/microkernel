@@ -25,6 +25,21 @@ It gives `bootfs`, ACPI, and CPU flag metadata to Ring 3 ({need}`ARC_BOOT_0001`,
 standard kernel HAL functions (dynamic `XSAVE`/`XRSTOR` state length and CPU
 flag queries) and trapframe accessors.
 `libc/arch/x86-64/include/sys/arch/{syscall,cpu}.h` gives architecture syscall,
-TLS, relax, and port I/O primitives ({need}`ARC_BOOT_0001`,
+TLS, relax, and port I/O primitives. `libc/arch/arm64/include/sys/arch/cpu.h`
+gives the arm64 TLS and relax primitives ({need}`ARC_BOOT_0001`,
 {need}`SWR_BOOT_0004`, {need}`SWR_BOOT_0005`).
+```
+
+```{icd} Kernel console backend interface
+:id: ICD_BOOT_0003
+:status: active
+:refines: ARC_BOOT_0001
+:satisfies: SWR_BOOT_0006
+
+`kernel/include/kernel/console.h` gives the `console_backend_t` interface with
+`init`, `putc`, `write`, and `write_raw` operations and the compile-time
+`MICROKERNEL_CONSOLE_BACKEND` selection. `kernel/lib/console.c` binds the
+selected backend to the `arch_console_*` HAL entry points. Each
+`cmake/arch/<arch>.cmake` sets the backend symbol ({need}`ARC_BOOT_0001`,
+{need}`SWR_BOOT_0006`).
 ```

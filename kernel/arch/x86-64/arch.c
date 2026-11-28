@@ -10,6 +10,7 @@
 
 #include <kernel/acpi.h>
 #include <kernel/arch.h>
+#include <kernel/console.h>
 #include <kernel/kheap.h>
 #include <kernel/pmm.h>
 #include <kernel/printk.h>
@@ -245,7 +246,7 @@ static void init_syscall_msrs(void) {
 }
 
 ARCH_EARLY_FN void arch_early_init(void) {
-    serial_init();
+    console_backend_init();
     verify_x86_64_v3_baseline();
 }
 
@@ -475,17 +476,8 @@ void arch_smp_send_tlb_shootdown_ipi(void) {
     apic_send_ipi_others((uint8_t)IPI_TLB_VECTOR);
 }
 
-void arch_console_putc(char c) {
-    serial_putc(c);
-}
-
-void arch_console_write(const char *s, size_t n) {
-    serial_write(s, n);
-}
-
-void arch_console_write_raw(const char *s, size_t n) {
-    serial_write_raw(s, n);
-}
+/* arch_console_putc/write/write_raw dispatch to the compile-time console
+ * backend through kernel/lib/console.c (ADR_0058). */
 
 void arch_set_kernel_stack(uint64_t kstack_top) {
     tss_set_rsp0(kstack_top);

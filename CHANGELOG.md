@@ -22,11 +22,12 @@ a Changelog](https://keepachangelog.com).
 
 ### Added
 
-- Added `cmake/tar.cmake`, which downloads and cross-compiles `libarchive`
-  `bsdtar` 3.8.2 as the Ring 3 `/usr/bin/tar` linked dynamically to `libc.so`
-  and `libz.so.1`. Added the QEMU `tartest` round-trip test and the CTest
-  `libc.tar` packaging check, and recorded the libarchive license notice in
-  `docs/THIRD-PARTY-NOTICES.md`.
+- Added the compile-time kernel `ConsoleBackend` interface with the `x86-64`
+  16550 backend and the new `arm64` (BCM2711) QEMU `-M raspi4b` boot path with
+  the `PL011` UART (`0xFE201000`) backend. The container image now builds a
+  minimal upstream QEMU `aarch64-softmmu` for the new CTest `boot.arm64` harness
+  check, which boots `build/arm64/kernel.elf` and verifies serial output
+  (ADR_0058, ADR_0024).
 
 ### Changed
 

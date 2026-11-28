@@ -113,3 +113,13 @@ When the serial output alone does not show the cause of an error, the
 procedure. That skill shows how to examine live CPU registers through a QEMU
 Unix monitor socket. It also shows how to map kernel addresses and ticket
 spinlocks to `build/kernel.elf` and add temporary rule traps safely.
+
+## arm64 Boot Test Harness
+
+CTest `boot.arm64` (`tests/boot/test_arm64_boot.py`) boots the arm64 kernel from
+the kernel-only build tree (`build/arm64/kernel.elf`, made by
+`scripts/build-arm64.sh`). The container image builds a minimal upstream QEMU
+`aarch64-softmmu` because the Debian `qemu-system-x86` package lacks the raspi4b
+machine. The test starts `qemu-system-aarch64` with `-M raspi4b` and `-serial
+stdio`, matches an ordered list of anchored serial expectations, and fails on
+kernel faults or timeouts.

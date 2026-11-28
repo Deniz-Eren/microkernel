@@ -10,8 +10,9 @@
 
 #include "serial.h"
 #include "io.h"
+#include <kernel/console.h>
 
-/* need:: COMP_BOOT_0001 */
+/* need:: COMP_BOOT_0001 COMP_BOOT_0006 */
 
 #define COM1 0x3F8
 
@@ -56,3 +57,13 @@ void serial_write_raw(const char *s, size_t n) {
         outb(COM1, (uint8_t)s[i]);
     }
 }
+
+/* Compile-time console backend for x86-64 QEMU and hardware builds
+ * (cmake/arch/x86-64.cmake, ADR_0058). */
+const console_backend_t console_backend_serial16550 = {
+    .name = "serial16550",
+    .init = serial_init,
+    .putc = serial_putc,
+    .write = serial_write,
+    .write_raw = serial_write_raw,
+};

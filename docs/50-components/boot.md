@@ -64,3 +64,32 @@ and `kernel/core/sched.c` change 64-byte-aligned `XSAVE` areas. Ring 3 compiles
 with `-march=x86-64-v3`, but Ring 0 does not use SIMD instructions
 ({need}`ICD_BOOT_0001`, {need}`ICD_BOOT_0002`, {need}`SWR_BOOT_0005`).
 ```
+
+```{comp} Compile-time ConsoleBackend interface and 16550 backend
+:id: COMP_BOOT_0006
+:status: active
+:refines: ARC_BOOT_0001, ICD_BOOT_0003
+:satisfies: SWR_BOOT_0006
+
+`kernel/lib/console.c` binds the compile-time `MICROKERNEL_CONSOLE_BACKEND`
+symbol to the `arch_console_*` HAL entry points that `printk`, coverage, and
+`SYS_DEBUG_LOG` use. `kernel/arch/x86-64/serial.c` gives the
+`console_backend_serial16550` backend for `x86-64` builds. The backend selection
+stays baseline-safe before the `x86-64-v3` CPUID gate ({need}`ICD_BOOT_0003`,
+{need}`SWR_BOOT_0006`).
+```
+
+```{comp} arm64 BCM2711 QEMU boot path with PL011 console
+:id: COMP_BOOT_0007
+:status: active
+:refines: ARC_BOOT_0001, ICD_BOOT_0002, ICD_BOOT_0003
+:satisfies: SWR_BOOT_0006
+
+`cmake/arch/arm64.cmake` and `cmake/clang-arm64.cmake` build the Ring 0 `arm64`
+kernel with the `aarch64-unknown-none-elf` triple as a kernel-only build tree.
+`kernel/arch/arm64/boot.S` parks secondary cores, sets the boot stack, and
+clears the BSS at `0x80000`. `kernel/arch/arm64/pl011.c` gives the
+`console_backend_pl011` backend for the BCM2711 `PL011` UART at `0xFE201000`.
+`scripts/build-arm64.sh` produces `build/arm64/kernel.elf` for the raspi4b QEMU
+boot test ({need}`ICD_BOOT_0002`, {need}`ICD_BOOT_0003`, {need}`SWR_BOOT_0006`).
+```

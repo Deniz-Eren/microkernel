@@ -70,3 +70,18 @@ older CPUs. The kernel must set `CR4.OSXSAVE` and `XCR0`, include optional
 `XRSTOR`. Ring 3 must compile with `-march=x86-64-v3`, but Ring 0 must not use
 SIMD instructions ({need}`SYS_BOOT_0001`).
 ```
+
+```{swr} Select the console backend at compile time and boot arm64 in QEMU
+:id: SWR_BOOT_0006
+:status: active
+:derives: SYS_BOOT_0001
+:traces: ADR_0058, ADR_0024, WDR_0011
+
+The kernel must send initial console output through a compile-time
+`ConsoleBackend` interface. Each build must select one backend with
+`cmake/arch/<arch>.cmake`. The `x86-64` build must select the 16550 UART
+backend, and the `arm64` build must select the BCM2711 `PL011` UART backend
+(`0xFE201000`, QEMU `-serial stdio`) as the first backend. The QEMU test harness
+must boot the `arm64` kernel in `QEMU -M raspi4b` and do a check of the serial
+output ({need}`SYS_BOOT_0001`).
+```

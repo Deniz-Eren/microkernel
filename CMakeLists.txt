@@ -26,6 +26,15 @@ if(NOT EXISTS "${CMAKE_SOURCE_DIR}/cmake/arch/${MICROKERNEL_ARCH}.cmake")
 endif()
 include("${CMAKE_SOURCE_DIR}/cmake/arch/${MICROKERNEL_ARCH}.cmake")
 
+# The arm64 (BCM2711) build compiles the Ring 0 kernel only for now. libc, Ring
+# 3 servers, boot.tar, and the QEMU test suite stay x86-64 targets until the
+# Ring 3 arm64 port operates (ADR_0024). The x86-64 build produces the arm64
+# kernel as an extra artifact through scripts/build-arm64.sh for the boot.arm64
+# QEMU test.
+if(MICROKERNEL_ARCH STREQUAL "arm64")
+    set(MICROKERNEL_KERNEL_ONLY ON)
+endif()
+
 option(MICROKERNEL_COVERAGE "Enable LLVM source-based code coverage" OFF)
 if(MICROKERNEL_COVERAGE)
     set(SYSROOT_DIR ${CMAKE_BINARY_DIR}/sysroot)
@@ -34,6 +43,11 @@ if(MICROKERNEL_COVERAGE)
         -fcoverage-mapping
         -DMICROKERNEL_COVERAGE=1
     )
+elseif(MICROKERNEL_KERNEL_ONLY)
+    # Kernel-only builds keep a private sysroot. The shared source-tree sysroot
+    # stays bound to the primary architecture headers (ADR_0024).
+    set(SYSROOT_DIR ${CMAKE_BINARY_DIR}/sysroot)
+    set(COV_INSTR_FLAGS "")
 else()
     set(SYSROOT_DIR ${CMAKE_SOURCE_DIR}/sysroot)
     set(COV_INSTR_FLAGS "")
@@ -78,6 +92,7 @@ add_custom_target(install_headers
 #------------------------------------------------------------------------------
 # Stage 2: cross-compile libc + crt0 against the sysroot
 #------------------------------------------------------------------------------
+if(NOT MICROKERNEL_KERNEL_ONLY)
 set(USER_CFLAGS
     -ffreestanding
     -nostdlib
@@ -405,6 +420,8 @@ add_subdirectory(tests/stresstest)
 #------------------------------------------------------------------------------
 # boot.tar (ustar archive of Ring 3 servers/apps)
 #------------------------------------------------------------------------------
+endif() # NOT MICROKERNEL_KERNEL_ONLY
+
 get_property(MICROKERNEL_BOOT_MODULES GLOBAL PROPERTY MICROKERNEL_BOOT_MODULES)
 get_property(MICROKERNEL_BOOT_DEPS GLOBAL PROPERTY MICROKERNEL_BOOT_DEPS)
 add_custom_command(
@@ -437,11 +454,20 @@ set(KERNEL_CFLAGS
 )
 
 file(GLOB KERNEL_CORE_SRCS CONFIGURE_DEPENDS
-    ${CMAKE_SOURCE_DIR}/kernel/main.c
-    ${CMAKE_SOURCE_DIR}/kernel/core/*.c
     ${CMAKE_SOURCE_DIR}/kernel/lib/*.c
     ${CMAKE_SOURCE_DIR}/kernel/arch/${MICROKERNEL_ARCH}/*.c
 )
+if(MICROKERNEL_KERNEL_ONLY)
+    # The arm64 kernel links only the portable core modules listed in
+    # cmake/arch/arm64.cmake; the arch main (kmain_arm64) replaces kernel/main.c
+    # until the Ring 3 arm64 port operates.
+    list(APPEND KERNEL_CORE_SRCS ${MICROKERNEL_KERNEL_CORE_SRCS})
+else()
+    list(APPEND KERNEL_CORE_SRCS ${CMAKE_SOURCE_DIR}/kernel/main.c)
+    file(GLOB KERNEL_CORE_GLOB CONFIGURE_DEPENDS
+        ${CMAKE_SOURCE_DIR}/kernel/core/*.c)
+    list(APPEND KERNEL_CORE_SRCS ${KERNEL_CORE_GLOB})
+endif()
 if(MICROKERNEL_COVERAGE)
     foreach(src IN LISTS KERNEL_CORE_SRCS)
         get_filename_component(fname "${src}" NAME)
@@ -483,6 +509,7 @@ add_dependencies(kernel.elf install_headers)
 #------------------------------------------------------------------------------
 # Stage 4: bootable ISO via grub-mkrescue
 #------------------------------------------------------------------------------
+if(NOT MICROKERNEL_KERNEL_ONLY)
 add_custom_target(iso ALL
     COMMAND ${CMAKE_COMMAND} -E make_directory ${CMAKE_BINARY_DIR}/iso/boot/grub
     COMMAND ${CMAKE_COMMAND} -E copy ${CMAKE_SOURCE_DIR}/iso/boot/grub/grub.cfg
@@ -497,10 +524,42 @@ add_custom_target(iso ALL
     COMMENT "Stage 4: building bootable ISO"
     VERBATIM
 )
+endif() # NOT MICROKERNEL_KERNEL_ONLY
+
+#------------------------------------------------------------------------------
+# arm64 kernel artifact for the boot.arm64 QEMU test. The x86-64 build drives a
+# separate kernel-only arm64 build tree through scripts/build-arm64.sh
+# (ADR_0024).
+#------------------------------------------------------------------------------
+option(MICROKERNEL_BUILD_ARM64
+    "Build the arm64 kernel artifact and the boot.arm64 QEMU test" ON)
+if(MICROKERNEL_ARCH STREQUAL "x86-64" AND MICROKERNEL_BUILD_ARM64)
+    file(GLOB ARM64_KERNEL_DEPS CONFIGURE_DEPENDS
+        ${CMAKE_SOURCE_DIR}/kernel/arch/arm64/*
+        ${CMAKE_SOURCE_DIR}/kernel/lib/*.c
+        ${CMAKE_SOURCE_DIR}/kernel/include/kernel/*.h
+        ${CMAKE_SOURCE_DIR}/cmake/arch/arm64.cmake
+        ${CMAKE_SOURCE_DIR}/cmake/clang-arm64.cmake
+        ${CMAKE_SOURCE_DIR}/libc/arch/arm64/include/sys/arch/cpu.h
+        ${CMAKE_SOURCE_DIR}/scripts/build-arm64.sh)
+    add_custom_command(
+        OUTPUT ${CMAKE_BINARY_DIR}/arm64/kernel.elf
+        COMMAND ${CMAKE_SOURCE_DIR}/scripts/build-arm64.sh
+        DEPENDS ${ARM64_KERNEL_DEPS}
+        COMMENT "Stage 4: building arm64 kernel (kernel-only build tree)"
+        VERBATIM
+    )
+    add_custom_target(kernel_arm64 ALL
+        DEPENDS ${CMAKE_BINARY_DIR}/arm64/kernel.elf)
+endif()
 
 #------------------------------------------------------------------------------
 # Documentation and traceability (Sphinx, MyST-Parser, Sphinx-Needs, CTest)
 #------------------------------------------------------------------------------
+if(MICROKERNEL_KERNEL_ONLY)
+    # Kernel-only arm64 builds produce no documentation and no tests.
+    return()
+endif()
 if(NOT MICROKERNEL_COVERAGE)
     add_subdirectory(docs)
 endif()
@@ -703,6 +762,21 @@ if(MICROKERNEL_ARCH STREQUAL "x86-64" AND NOT MICROKERNEL_COVERAGE)
         set_tests_properties(
             libc.tar
             PROPERTIES LABELS "libc"
+        )
+    endif()
+    if(MICROKERNEL_BUILD_ARM64)
+        add_test(
+            NAME boot.arm64
+            COMMAND
+                "${Python3_EXECUTABLE}"
+                "${CMAKE_SOURCE_DIR}/tests/boot/test_arm64_boot.py"
+                --kernel "${CMAKE_BINARY_DIR}/arm64/kernel.elf"
+                --qemu qemu-system-aarch64
+            WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}"
+        )
+        set_tests_properties(
+            boot.arm64
+            PROPERTIES LABELS "boot;arch"
         )
     endif()
 endif()

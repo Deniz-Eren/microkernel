@@ -1,0 +1,54 @@
+/* Microkernel arm64 (BCM2711) kernel linker script.
+ * Copyright (c) 2026 Deniz Eren <deniz.eren@outlook.com>
+ * SPDX-License-Identifier: MIT
+ *
+ * need:: COMP_BOOT_0007
+ */
+
+OUTPUT_ARCH(aarch64)
+ENTRY(_start)
+
+/* QEMU -M raspi4b loads the AArch64 kernel image at 0x80000 (kernel8.img
+ * convention) and starts the cores there. The kernel runs identity-mapped
+ * until the MMU bring-up (TSK_0068). */
+KERNEL_LOAD = 0x80000;
+STACK_SIZE = 0x10000; /* 64 KiB boot stack */
+
+SECTIONS
+{
+    . = KERNEL_LOAD;
+
+    .text : {
+        KEEP(*(.text.boot))
+        *(.text .text.*)
+    }
+
+    .rodata : ALIGN(8) {
+        *(.rodata .rodata.*)
+    }
+
+    .data : ALIGN(8) {
+        *(.data .data.*)
+    }
+
+    . = ALIGN(16);
+    __bss_start = .;
+    .bss (NOLOAD) : {
+        *(.bss .bss.*)
+        *(COMMON)
+    }
+    . = ALIGN(16);
+    __bss_end = .;
+
+    . = ALIGN(16);
+    . += STACK_SIZE;
+    __stack_top = .;
+
+    __kernel_end = .;
+
+    /DISCARD/ : {
+        *(.comment)
+        *(.note*)
+        *(.eh_frame*)
+    }
+}

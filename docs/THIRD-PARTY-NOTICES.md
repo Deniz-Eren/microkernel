@@ -97,7 +97,9 @@ SOFTWARE.
 
 ### QEMU
 * **Function:** Machine emulator. The test harness boots the ISO headless in
-  QEMU and examines the serial output.
+  QEMU and examines the serial output. The container image also builds a minimal
+  upstream `aarch64-softmmu` QEMU (version `9.2.4`) for the arm64 `raspi4b` boot
+  tests because the Debian package has no `raspi4b` machine.
 * **Source:** [qemu.org](https://www.qemu.org)
 * **License:** `GPL-2.0-or-later`. Used as a test tool at development time.
 

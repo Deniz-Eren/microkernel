@@ -52,3 +52,15 @@ it across `fork`. CTest `boot.x86_64_v3` (`tests/boot/test_x86_64_v3.py`) does a
 check of older CPU boot stop, scalar Ring 0 code, and Ring 3 `AVX2` and `FMA`
 instructions ({need}`SWR_BOOT_0005`).
 ```
+
+```{ver} Test of arm64 raspi4b boot and PL011 serial output
+:id: VER_BOOT_0005
+:status: active
+:tags: integration
+:verifies: SWR_BOOT_0006
+
+CTest `boot.arm64` (`tests/boot/test_arm64_boot.py`) boots the arm64 kernel ELF
+from the kernel-only build tree in QEMU `-M raspi4b` over `-serial stdio`. It
+matches the boot banner and the PL011 console marker on the serial line and
+fails on kernel faults or timeouts ({need}`SWR_BOOT_0006`).
+```
