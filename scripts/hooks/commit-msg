@@ -1,0 +1,311 @@
+#!/usr/bin/env bash
+##
+# @file     commit-msg
+# @brief    Git commit-msg hook validating Conventional Commits and repo rules
+#
+# @copyright
+# Copyright (c) 2026 Deniz Eren <deniz.eren@outlook.com>
+# SPDX-License-Identifier: MIT
+#
+
+# Git commit-msg hook for microkernel. Checks Conventional Commits headers,
+# blank-line separation, uppercase BREAKING CHANGE tokens, Assisted-by footer
+# (override with ALLOW_NO_ASSISTED_BY=1 for commits with no AI help),
+# docs-traceability-setup line width and greedy prose packing, home-path rules,
+# and BDR_0003 POSIX phrasing rules.
+set -euo pipefail
+
+if [ $# -lt 1 ] || [ ! -f "$1" ]; then
+    echo "error: commit-msg hook requires a commit message file path" >&2
+    exit 1
+fi
+
+MSG_FILE="$1"
+ROOT="$(git rev-parse --show-toplevel)"
+
+CLEAN_MSG=$(awk '
+    { sub(/\r$/, "") }
+    /^# -+ >8 -+$/ { exit }
+    /^#/ { next }
+    { lines[++n] = $0 }
+    END {
+        while (n > 0 && lines[n] ~ /^[[:space:]]*$/) { n-- }
+        for (i = 1; i <= n; i++) { print lines[i] }
+    }
+' "$MSG_FILE")
+
+if [ -z "$CLEAN_MSG" ]; then
+    echo "FAIL  commit-msg: commit message is empty" >&2
+    exit 1
+fi
+
+SUBJECT=$(printf '%s\n' "$CLEAN_MSG" | sed -n '1p')
+
+MERGE_HEAD_PATH=$(git rev-parse --git-path MERGE_HEAD 2>/dev/null || true)
+if [[ "$SUBJECT" =~ ^Merge\  ]] ||
+   { [ -n "$MERGE_HEAD_PATH" ] && [ -f "$MERGE_HEAD_PATH" ]; }; then
+    exit 0
+fi
+
+errors=()
+
+# 1. Conventional Commits subject line and allowed types.
+TYPES='feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert|scaffold'
+HEADER_RE="^(${TYPES})(\\([a-zA-Z0-9._/-]+\\))?!?: [^[:space:]].*$"
+if ! printf '%s\n' "$SUBJECT" | grep -qE "$HEADER_RE"; then
+    errors+=(
+        "subject does not match '<type>[(scope)][!]: <description>'"
+    )
+fi
+
+# 2. Blank line between subject and body or footers.
+LINE_COUNT=$(printf '%s\n' "$CLEAN_MSG" | wc -l | tr -d ' ')
+if [ "$LINE_COUNT" -ge 2 ]; then
+    LINE2=$(printf '%s\n' "$CLEAN_MSG" | sed -n '2p')
+    if printf '%s\n' "$LINE2" | grep -q '[^[:space:]]'; then
+        errors+=(
+            "line 2 must be blank between subject and body or footers"
+        )
+    fi
+fi
+
+# 3. Uppercase BREAKING CHANGE / BREAKING-CHANGE footer token.
+while IFS= read -r line; do
+    if printf '%s\n' "$line" |
+       grep -qiE '^[[:space:]]*breaking[[:space:]-]change:' &&
+       ! printf '%s\n' "$line" |
+       grep -qE '^(BREAKING CHANGE|BREAKING-CHANGE): '; then
+        errors+=(
+            "breaking change footer must use uppercase BREAKING CHANGE:"
+        )
+        break
+    fi
+done <<<"$CLEAN_MSG"
+
+# 4. Exact casing for Assisted-by footer token.
+while IFS= read -r line; do
+    if printf '%s\n' "$line" | grep -qiE '^[[:space:]]*assisted-by:' &&
+       ! printf '%s\n' "$line" | grep -qE '^Assisted-by: '; then
+        errors+=(
+            "Assisted-by footer must start with 'Assisted-by: '"
+        )
+        break
+    fi
+done <<<"$CLEAN_MSG"
+
+# 5. Extract final paragraph (trailer block) and check Assisted-by footer.
+FINAL_PARA=$(printf '%s\n' "$CLEAN_MSG" | awk '
+    { lines[++n] = $0 }
+    END {
+        start = 1
+        for (i = n; i >= 1; i--) {
+            if (lines[i] ~ /^[[:space:]]*$/) { start = i + 1; break }
+        }
+        for (i = start; i <= n; i++) { print lines[i] }
+    }
+')
+
+HAS_ASSISTED_ANY=0
+if printf '%s\n' "$CLEAN_MSG" | grep -qE '^Assisted-by: '; then
+    HAS_ASSISTED_ANY=1
+fi
+
+HAS_ASSISTED_FINAL=0
+if printf '%s\n' "$FINAL_PARA" | grep -qE '^Assisted-by: '; then
+    HAS_ASSISTED_FINAL=1
+fi
+
+TRAILER_RE='^([A-Za-z0-9-]+: |[A-Za-z0-9-]+ #[0-9]|BREAKING CHANGE: )'
+PLACEHOLDER_RE='<AgentName>|<Model>|<agent-name>|<model>|agent-name:model-name'
+
+if [ "$HAS_ASSISTED_ANY" -eq 1 ]; then
+    if [ "$HAS_ASSISTED_FINAL" -eq 0 ]; then
+        errors+=(
+            "'Assisted-by:' must stay in the final trailer block"
+        )
+    else
+        if [ "$FINAL_PARA" = "$CLEAN_MSG" ]; then
+            errors+=(
+                "separate trailer block from subject with a blank line"
+            )
+        else
+            FIRST_TRAILER=$(printf '%s\n' "$FINAL_PARA" | sed -n '1p')
+            if ! printf '%s\n' "$FIRST_TRAILER" | grep -qE "$TRAILER_RE"; then
+                errors+=(
+                    "separate trailer block from body with a blank line"
+                )
+            fi
+        fi
+    fi
+
+    while IFS= read -r line; do
+        if ! printf '%s\n' "$line" |
+           grep -qE '^Assisted-by: [^[:space:]:]+:[^[:space:]].*$'; then
+            errors+=(
+                "invalid Assisted-by format; use '<AgentName>:<Model>'"
+            )
+        fi
+        if printf '%s\n' "$line" | grep -qiE "$PLACEHOLDER_RE"; then
+            errors+=(
+                "replace placeholder text in Assisted-by footer"
+            )
+        fi
+    done < <(printf '%s\n' "$CLEAN_MSG" | grep -E '^Assisted-by: ')
+elif [ "${ALLOW_NO_ASSISTED_BY:-0}" != "1" ]; then
+    errors+=(
+        "missing 'Assisted-by: <AgentName>:<Model>' footer"
+    )
+fi
+
+# 6. Microkernel rules: docs-traceability-setup line width and greedy prose
+# packing (.editorconfig + .docs-traceability-setup.yml), home-path guard, and
+# BDR_0003 POSIX phrasing rules.
+DEFAULT_TRACE_DIR="$HOME/.agents/skills/docs-traceability-setup"
+TRACE_SKILL_DIR="${DOCS_TRACEABILITY_SKILL:-$DEFAULT_TRACE_DIR}"
+
+while IFS= read -r text_err; do
+    [ -n "$text_err" ] && errors+=("$text_err")
+done < <(
+    CLEAN_MSG="$CLEAN_MSG" python3 - "$ROOT" "$TRACE_SKILL_DIR" <<'PY'
+import os
+import re
+import sys
+import tempfile
+from pathlib import Path
+
+root = Path(sys.argv[1]).resolve()
+skill_scripts = Path(sys.argv[2]) / "scripts"
+lines = os.environ.get("CLEAN_MSG", "").splitlines()
+if not lines:
+    sys.exit(0)
+
+trailer_re = re.compile(
+    r"^([A-Za-z0-9-]+: |[A-Za-z0-9-]+ #[0-9]|BREAKING CHANGE: )"
+)
+# Exclude the final trailer paragraph from Markdown prose-packing checks so
+# consecutive trailer lines (e.g. Co-authored-by + Assisted-by) stay distinct.
+body_end = len(lines)
+last_start = 0
+for idx in range(len(lines) - 1, -1, -1):
+    if not lines[idx].strip():
+        last_start = idx + 1
+        break
+if last_start > 0:
+    final_para = lines[last_start:]
+    if final_para and all(trailer_re.match(ln) for ln in final_para):
+        body_end = last_start
+
+limit = 80
+prose_packing = True
+check_file_lines = None
+kind_md = None
+
+if (skill_scripts / "check_line_length.py").is_file():
+    sys.path.insert(0, str(skill_scripts))
+    from check_line_length import check_file_lines as _cfl
+    from editorconfig import load_editorconfig
+    from file_kinds import KIND_MARKDOWN
+    from project_config import load_project_config
+
+    proj_cfg, _ = load_project_config(root, allow_missing=True)
+    ec, _ = load_editorconfig(root)
+    limit = ec.max_line_length_for(Path("COMMIT_EDITMSG.md")) or 80
+    prose_packing = bool(proj_cfg["checks"]["prose_packing"])
+    check_file_lines = _cfl
+    kind_md = KIND_MARKDOWN
+else:
+    ec_file = root / ".editorconfig"
+    if ec_file.is_file():
+        in_star = False
+        for raw in ec_file.read_text(encoding="utf-8").splitlines():
+            s = raw.strip()
+            if s.startswith("["):
+                in_star = s == "[*]"
+            elif in_star and s.startswith("max_line_length"):
+                val = s.split("=", 1)[1].strip()
+                if val.isdigit():
+                    limit = int(val)
+
+# Check subject line (line 1) against .editorconfig max_line_length.
+if len(lines[0]) > limit:
+    print(
+        f"line 1: subject length {len(lines[0])} exceeds maximum {limit} "
+        "(.editorconfig)"
+    )
+
+# Check commit body lines for max_line_length and greedy prose packing.
+if body_end > 2:
+    body_lines = ["", ""] + lines[2:body_end]
+    if check_file_lines is not None and kind_md is not None:
+        with tempfile.TemporaryDirectory() as td:
+            td_path = Path(td)
+            rel = Path("commit-msg.md")
+            (td_path / rel).write_text(
+                "\n".join(body_lines) + "\n", encoding="utf-8"
+            )
+            findings = check_file_lines(
+                td_path,
+                rel,
+                kind_md,
+                limit,
+                prose_packing=prose_packing,
+            )
+            for f in findings:
+                print(f"line {f.line}: {f.message}")
+    else:
+        for idx in range(2, body_end):
+            ln = lines[idx]
+            if len(ln) > limit:
+                print(
+                    f"line {idx + 1}: line length {len(ln)} exceeds "
+                    f"maximum {limit}"
+                )
+        if prose_packing:
+            for idx in range(2, body_end - 1):
+                a, b = lines[idx].rstrip(), lines[idx + 1].strip()
+                if not a.strip() or not b:
+                    continue
+                if b.startswith(("-", "*", "+", "#")):
+                    continue
+                first_w = b.split()[0]
+                if len(a) + 1 + len(first_w) <= limit:
+                    print(
+                        f"line {idx + 1}: prose line is not greedily packed "
+                        f"('{first_w}' fits within {limit} columns)"
+                    )
+PY
+)
+
+if printf '%s\n' "$CLEAN_MSG" |
+   grep -qE '/home/[a-z_][a-z0-9_-]*/|/Users/[A-Za-z]'; then
+    errors+=(
+        "commit message contains an absolute home path (use ~ or \$HOME)"
+    )
+fi
+
+POSIX_BAD_RE='POSIX[[:space:]]+(certified|conformant|compliant)'
+POSIX_BAD_RE="${POSIX_BAD_RE}|implements[[:space:]]+POSIX"
+if printf '%s\n' "$CLEAN_MSG" | grep -qiE "$POSIX_BAD_RE"; then
+    errors+=(
+        "prohibited POSIX compliance claim in commit message (BDR_0003)"
+    )
+fi
+
+if [ "${#errors[@]}" -gt 0 ]; then
+    echo "FAIL  commit-msg validation failed:" >&2
+    for err in "${errors[@]}"; do
+        echo "  - $err" >&2
+    done
+    cat >&2 <<'EOF'
+
+Expected format (see docs/skills/git/SKILL.md):
+  <type>[(scope)][!]: <description>
+
+  [optional body wrapped and greedily packed to 80 columns]
+
+  Assisted-by: <AgentName>:<Model> [+ <Tool> ...]
+EOF
+    exit 1
+fi
+
+exit 0

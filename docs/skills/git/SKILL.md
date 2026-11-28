@@ -2,9 +2,9 @@
 name: git
 description: >-
   Git conventions for this project, with commit identity, Conventional Commits
-  messages, the Assisted-by footer, commit modes, and branch rules. Use this
-  skill when you make commits, write commit messages, tag releases, or manage
-  branches.
+  messages, the Assisted-by footer, commit modes, git hooks (pre-commit and
+  commit-msg), and branch rules. Use this skill when you install git hooks,
+  make commits, write commit messages, tag releases, or manage branches.
 ---
 
 # Git
@@ -62,15 +62,46 @@ feat(parser): support nested tables
 Assisted-by: agent-name:model-name
 ```
 
+## Git hooks
+
+This repository keeps tracked `pre-commit` and `commit-msg` hooks in
+`scripts/hooks/`. Start `./scripts/install-git-hooks.sh` one time on each
+repository instance. Do a check first to see if the hooks are already installed:
+
+```bash
+./scripts/install-git-hooks.sh --check || ./scripts/install-git-hooks.sh
+```
+
+The installer links (or copies) each file in `scripts/hooks/` into the local git
+hooks directory. It skips hooks that are already installed.
+
+- **`scripts/hooks/pre-commit`:** Starts `formatter-agent.sh`, full-repo
+  `check_text.py --root .`, optional `tools/check_ste.py --root .`, staged doc
+  hygiene checks (home paths, template markers, backtick links, relative links,
+  and state headers), doctree cleanup, and full CTest.
+- **`scripts/hooks/commit-msg`:** Does a check of Conventional Commits headers,
+  blank-line separation, uppercase `BREAKING CHANGE:` tokens, and the
+  `Assisted-by:` footer in the last trailer block. It also checks
+  `docs-traceability-setup` 80-column line width and greedy prose packing, no
+  absolute home paths, and `BDR_0003` POSIX phrasing rules. For commits with no
+  AI help, set `ALLOW_NO_ASSISTED_BY=1`.
+
+Do not use `--no-verify` to bypass the git hooks. If a hook stops with an error,
+repair the problem and commit again.
+
 ## Workflow
 
-1. Start `git status`, and put only the files for this change in the git index.
-2. Examine the staged diff with `git diff --staged`.
-3. Complete the pre-commit checklist in [AGENTS.md](../../../AGENTS.md). For
+1. Make sure that the git hooks are installed on this repository instance
+   (`./scripts/install-git-hooks.sh --check`). If they are not installed, start
+   `./scripts/install-git-hooks.sh`.
+2. Start `git status`, and put only the files for this change in the git index.
+3. Examine the staged diff with `git diff --staged`.
+4. Complete the pre-commit checklist in [AGENTS.md](../../../AGENTS.md). For
    state documents, refer to the [state-management
    skill](../state-management/SKILL.md).
-4. Make a commit with the identity command in the Identity section.
-5. Do not push without clear approval from the human.
+5. Make a commit with the identity command in the Identity section. The
+   `pre-commit` and `commit-msg` hooks start automatically.
+6. Do not push without clear approval from the human.
 
 ## Versions and releases
 

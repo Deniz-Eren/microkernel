@@ -92,8 +92,9 @@ skill](docs/skills/git/SKILL.md) gives each mode and its workflow.
 If a check stops with an error, go back to Do, repair each error, and start
 `./scripts/build-agent.sh` again until it writes `BUILD: PASS`. Do not start
 `git commit` before `./scripts/build-agent.sh` succeeds on the last source tree.
-Also keep the local git `pre-commit` script installed through
-`./scripts/install-hooks.sh`. Do not use `--no-verify`.
+Also keep the local git `pre-commit` and `commit-msg` hooks installed through
+`./scripts/install-git-hooks.sh --check || ./scripts/install-git-hooks.sh`. Do
+not use `--no-verify`.
 
 ---
 
@@ -115,7 +116,7 @@ Also keep the local git `pre-commit` script installed through
 | Command | Permitted | Approval |
 | --- | --- | --- |
 | Read files and `--version` checks | Yes | No |
-| Start build, test, format, and lint scripts | Yes | No |
+| Start build, test, format, lint, and hook scripts | Yes | No |
 | Make a commit | Refer to `commit_mode` in `.agent-scaffolding.yml` | No |
 | Install project dependencies in dev container | Yes | No |
 | Install system packages | No | Yes |
@@ -159,7 +160,11 @@ Each commit message obeys Conventional Commits with an empty line and an
 Assisted-by: <AgentName>:<Model> [+ <Tool> ...]
 ```
 
-For the full procedure, refer to the [git skill](docs/skills/git/SKILL.md).
+Start `./scripts/install-git-hooks.sh` one time on each repository instance to
+install the `pre-commit` and `commit-msg` hooks. Make sure that the hooks are
+not installed before you install them (`./scripts/install-git-hooks.sh
+--check`). Do not bypass the hooks with `--no-verify`. For the full procedure,
+refer to the [git skill](docs/skills/git/SKILL.md).
 
 ---
 
@@ -168,7 +173,11 @@ For the full procedure, refer to the [git skill](docs/skills/git/SKILL.md).
 Before each `git commit`, you MUST start `./scripts/build-agent.sh` on the last
 source tree (with new files added through `git add -N`) and make sure that it
 writes `BUILD: PASS`. Do not skip checks, do not examine a subset of files, and
-do not use `--no-verify` to bypass `.git/hooks/pre-commit`.
+do not use `--no-verify` to bypass `.git/hooks/pre-commit` or
+`.git/hooks/commit-msg`.
+
+- [ ] Git hooks (`pre-commit` and `commit-msg`) are installed
+  (`./scripts/install-git-hooks.sh --check`) and succeed
 
 - [ ] `./scripts/build-agent.sh` operated on the last source tree and gave exit
   code 0 (`FORMAT: PASS`, full-repo `check_text.py --root .`, optional

@@ -2,7 +2,7 @@
 # Written by the agent-scaffolding agent skill. Commit this file.
 # After you change this file, apply the skill again in "apply" mode.
 
-skill_version: "0.2.0"
+skill_version: "0.3.0"
 
 project:
   name: "microkernel"

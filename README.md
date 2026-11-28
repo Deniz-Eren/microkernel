@@ -103,8 +103,8 @@ markers.
 
 AI agents obey the **Plan -> Do -> Check** workflow in [AGENTS.md](AGENTS.md)
 and refer to tool procedures in `docs/skills/`. Before each commit,
-`./scripts/build-agent.sh` (and `.git/hooks/pre-commit`, installed with
-`./scripts/install-hooks.sh`) does seven repository-wide checks:
+`./scripts/build-agent.sh` (and tracked hooks in `scripts/hooks/`, installed
+with `./scripts/install-git-hooks.sh`) does seven repository-wide checks:
 
 1. **Format:** `clang-format` across `kernel/`, `libc/`, `servers/`, and
    `tests/` (`./scripts/formatter-agent.sh`).
@@ -128,7 +128,7 @@ and refer to tool procedures in `docs/skills/`. Before each commit,
    `traceability.unit`, `docs.html`, `docs.needs`, and `docs.audit` complete the
    suite.
 
-## Container workflow and commands
+## Development Environment
 
 Your host must have only Podman. The first `./scripts/env.sh` command makes the
 pinned `microkernel-dev` image from `Containerfile`.
@@ -504,11 +504,13 @@ have `x86-64-v3` with `XSAVE`/`XRSTOR`, add `<fenv.h>` and `<math.h>` with
   - [keepachangelog](docs/skills/keepachangelog/SKILL.md) — the changelog format
   - [create-skill](docs/skills/create-skill/SKILL.md) — new agent skills
 
-## License and trademarks
+## License
 
 The MIT License controls this project. Refer to [LICENSE.md](LICENSE.md).
 
 Copyright (c) 2026 Deniz Eren <deniz.eren@outlook.com>
+
+### Trademarks
 
 POSIX® is a registered trademark of the Institute of Electrical and Electronic
 Engineers, Inc.

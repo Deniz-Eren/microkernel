@@ -21,6 +21,13 @@ a Changelog](https://keepachangelog.com).
 ## [Unreleased]
 
 ### Added
+
+- Added tracked git hooks `scripts/hooks/pre-commit` and
+  `scripts/hooks/commit-msg` plus check-before-install
+  `scripts/install-git-hooks.sh` (`--check`), recorded `WDR_0014`, bumped
+  `.agent-scaffolding.yml` to `skill_version: "0.3.0"`, and aligned `AGENTS.md`,
+  `docs/skills/git/SKILL.md`, `README.md`, and `docs/00-overview/context.md`
+  with `agent-scaffolding` `0.3.0`.
 - - Added the board-neutral host HIL runner in `tools/hil/` with modular
   `uhubctl` power backends, `rpiboot` image loaders, `dmesg`, `usbmon`, and
   `lsusb` telemetry collectors, the console collector, the `boards/rpi400.yaml`
@@ -46,7 +53,16 @@ a Changelog](https://keepachangelog.com).
   minimal upstream QEMU `aarch64-softmmu` for the new CTest `boot.arm64` harness
   check, which boots `build/arm64/kernel.elf` and verifies serial output
   (ADR_0058, ADR_0024).
+- Added `cmake/tar.cmake`, which downloads and cross-compiles `libarchive`
+  `bsdtar` 3.8.2 as the Ring 3 `/usr/bin/tar` linked dynamically to `libc.so`
+  and `libz.so.1`. Added the QEMU `tartest` round-trip test and the CTest
+  `libc.tar` packaging check, and recorded the libarchive license notice in
+  `docs/THIRD-PARTY-NOTICES.md`.
 
+### Removed
+
+- Removed `scripts/install-hooks.sh` in favor of `scripts/install-git-hooks.sh`
+  (`WDR_0014`).
 
 ### Changed
 

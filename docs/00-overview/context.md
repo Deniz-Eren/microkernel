@@ -174,7 +174,8 @@ flowchart TD
   `check_ste.py`.
 - `scripts/`: `env.sh` (Podman workflow), `enter-dev.sh` (interactive shell),
   `mk_boot_tar.py` (ustar packer), `build-agent.sh` (all pre-commit checks),
-  `formatter-agent.sh`, and `install-hooks.sh`.
+  `formatter-agent.sh`, `install-git-hooks.sh`, and tracked `hooks/`
+  (`pre-commit` and `commit-msg`).
 - `cmake/clang-x86-64.cmake`, `cmake/arch/x86-64.cmake`: Clang target toolchain
   and platform build options (`-DMICROKERNEL_ARCH=x86-64`, LLD, LLVM binutils).
 - `Containerfile`: Debian container with Clang, LLD, CMake, Ninja, GRUB tools,
@@ -194,8 +195,9 @@ flowchart TD
 - `build/boot.tar`: Keeps Ring 3 servers and test executables for the kernel ELF
   loader.
 - `build/compile_commands.json`: Exported at configure time for `clang-tidy`.
-- `scripts/build-agent.sh` and `scripts/install-hooks.sh`: Start format checks,
-  `check_text.py --root .`, `tools/check_ste.py --root .`, build with Sphinx
-  `-W`, headless QEMU tests, `clang-tidy`, and full CTest.
+- `scripts/build-agent.sh`, `scripts/install-git-hooks.sh`, and
+  `scripts/hooks/`: Start format checks, `check_text.py --root .`,
+  `tools/check_ste.py --root .`, build with Sphinx `-W`, headless QEMU tests,
+  `clang-tidy`, full CTest, and `commit-msg` validation.
 - `technical_terms.txt` and `allowed_phrases.txt`: Project term files that
   optional `tools/check_ste.py` (`ste-writing-skill`) uses.

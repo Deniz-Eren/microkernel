@@ -1,0 +1,157 @@
+#!/usr/bin/env bash
+##
+# @file     pre-commit
+# @brief    Git pre-commit hook for format, text, STE, docs, and CTest checks
+#
+# @copyright
+# Copyright (c) 2026 Deniz Eren <deniz.eren@outlook.com>
+# SPDX-License-Identifier: MIT
+#
+
+# Git pre-commit hook for microkernel. Runs clang-format, full-repo source text
+# checks (docs-traceability-setup), optional STE checks (ste-writing-skill),
+# staged doc hygiene checks, doctree cleanup, and full CTest.
+# shellcheck disable=SC2016
+set -euo pipefail
+
+ROOT="$(git rev-parse --show-toplevel)"
+cd "$ROOT"
+
+strip_fences() { awk '/^[[:space:]]*(```|~~~)/ {f = !f; next} !f' "$1"; }
+strip_code() { sed -E 's/``[^`]*``//g; s/`[^`]*`//g'; }
+
+EXCLUDES=()
+if [ -f .agent-scaffolding.yml ]; then
+    raw_excludes=$(
+        sed -n 's/^exclude_paths:[[:space:]]*\[\(.*\)\].*/\1/p' \
+            .agent-scaffolding.yml | tr -d ' "'"'"''
+    )
+    if [ -n "$raw_excludes" ]; then
+        IFS=',' read -r -a EXCLUDES <<<"$raw_excludes"
+    fi
+fi
+
+is_excluded() {
+    local path="$1"
+    case "$path" in
+        docs/skills/*/references/*) return 0 ;;
+    esac
+    if [ "${#EXCLUDES[@]}" -gt 0 ]; then
+        local e
+        for e in "${EXCLUDES[@]}"; do
+            [ -n "$e" ] || continue
+            e="${e%/}"
+            case "$path" in
+                "$e"|"$e"/*) return 0 ;;
+            esac
+        done
+    fi
+    return 1
+}
+
+echo "==> pre-commit: formatter checks"
+./scripts/formatter-agent.sh
+
+echo "==> pre-commit: source text checks (docs-traceability-setup)"
+DEFAULT_TRACE_DIR="$HOME/.agents/skills/docs-traceability-setup"
+SKILL_DIR="${DOCS_TRACEABILITY_SKILL:-$DEFAULT_TRACE_DIR}"
+CHECK_TEXT="$SKILL_DIR/scripts/check_text.py"
+if [ ! -f "$CHECK_TEXT" ]; then
+    echo "pre-commit: missing check_text.py at $CHECK_TEXT" >&2
+    exit 1
+fi
+python3 "$CHECK_TEXT" --root .
+
+echo "==> pre-commit: technical English checks (ste-writing-skill)"
+DEFAULT_STE_DIR="$HOME/.agents/skills/ste-writing-skill"
+STE_SKILL_DIR="${STE_WRITING_SKILL:-$DEFAULT_STE_DIR}"
+if [ -f "$STE_SKILL_DIR/scripts/ste_check.py" ] &&
+   [ -f "$STE_SKILL_DIR/data/dict.json" ]; then
+    python3 tools/check_ste.py --root .
+else
+    echo "pre-commit: skipping optional STE check (ste-writing-skill absent)"
+fi
+
+echo "==> pre-commit: documentation hygiene checks"
+doc_fail=0
+
+for f in CHANGELOG.md docs/THIRD-PARTY-NOTICES.md; do
+    [ -f "$f" ] || continue
+    body=$(strip_fences "$f")
+    p=$(grep -c '^## Purpose$' <<<"$body" || true)
+    s=$(grep -c '^## Structure$' <<<"$body" || true)
+    r=$(grep -cE '^## (Format|Formatting) Rules$' <<<"$body" || true)
+    order=$(
+        grep -E '^## (Purpose|Structure|Format Rules|Formatting Rules)$' \
+            <<<"$body" | tr '\n' '|' || true
+    )
+    if [ "$p$s$r" != "111" ] ||
+       [[ "$order" != "## Purpose|## Structure|## Format"* ]]; then
+        echo "FAIL  $f: missing Purpose/Structure/Format Rules headings" >&2
+        doc_fail=1
+    fi
+done
+
+while IFS= read -r f; do
+    [ -n "$f" ] && [ -f "$f" ] || continue
+    is_excluded "$f" && continue
+
+    if grep -qE '/home/[a-z_][a-z0-9_-]*/|/Users/[A-Za-z]' "$f" 2>/dev/null; then
+        echo "FAIL  $f: contains an absolute home path (use ~ or \$HOME)" >&2
+        doc_fail=1
+    fi
+
+    case "$f" in
+        *.md)
+            body=$(strip_fences "$f")
+            dir=$(dirname "$f")
+            if strip_code <<<"$body" |
+               grep -qE '\{\{[A-Z_]+\}\}|<!-- */?module:'; then
+                echo "FAIL  $f: unresolved template placeholder or marker" >&2
+                doc_fail=1
+            fi
+            while IFS= read -r t; do
+                [ -n "$t" ] || continue
+                case "$t" in
+                    http://*|https://*)
+                        echo "FAIL  $f: backtick-wrapped link to $t" >&2
+                        doc_fail=1
+                        ;;
+                    *)
+                        if [ -e "$dir/${t%%#*}" ]; then
+                            echo "FAIL  $f: backtick-wrapped link to $t" >&2
+                            doc_fail=1
+                        fi
+                        ;;
+                esac
+            done < <(
+                grep -oE '`\[[^]]*\]\([^)]*\)`' <<<"$body" |
+                    sed -E 's/.*\]\(([^)]*)\)`$/\1/' || true
+            )
+            while IFS= read -r link; do
+                target=${link%%#*}
+                [ -z "$target" ] && continue
+                case "$target" in http://*|https://*|mailto:*|/*) continue ;; esac
+                if [ ! -e "$dir/$target" ]; then
+                    echo "FAIL  $f: broken relative link -> $target" >&2
+                    doc_fail=1
+                fi
+            done < <(
+                strip_code <<<"$body" |
+                    grep -oE '\]\([^) ]+\)' |
+                    sed -E 's/^\]\(//; s/\)$//' || true
+            )
+            ;;
+    esac
+done < <(git diff --cached --name-only --diff-filter=ACMR)
+
+if [ "$doc_fail" -ne 0 ]; then
+    echo "PRE-COMMIT: FAIL" >&2
+    exit 1
+fi
+
+echo "==> pre-commit: CTest suite (POSIX, boundary, traceability, docs)"
+rm -rf build/docs/doctrees
+./scripts/env.sh ctest --test-dir build --output-on-failure
+
+echo "PRE-COMMIT: PASS"
