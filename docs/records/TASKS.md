@@ -21,20 +21,6 @@ connects to the normative model through `:traces:`.
 :columns: id; title; status; traces as "Traces to"; traces_back as "Traced by"
 ```
 
-### TSK_0070 — Add the Ring 3 DWC2 PIO core driver and BCM2711 board code
-
-```{task} Add the Ring 3 DWC2 PIO core driver and BCM2711 board code
-:id: TSK_0070
-:status: open
-:traces: ADR_0061, WDR_0011, ADR_0024
-
-Add the Synopsys DWC2 core register driver in device/PIO mode as a Ring 3
-process. The driver uses the `CAP_SYS_INTR` MMIO and IRQ mechanisms. Include
-core initialization, FIFO partitions, interrupt dispatch, and PIO packet input
-and output. Add the BCM2711 MMIO board interface at `0xFE980000`. The kernel
-carries no USB code and records no allowlist entries ({need}`ADR_0061`,
-{need}`WDR_0011`, {need}`ADR_0024`). ```
-
 ### TSK_0071 — Make board-configurable host HIL runner in tools/hil/
 
 ```{task} Make board-configurable host HIL runner in tools/hil/
