@@ -4,9 +4,10 @@
  *
  * @details  The module initializes a DWC2 controller for device-mode PIO
  * operation, partitions the RX and EP0 TX FIFOs, and dispatches interrupts.
- * It moves EP0 packets through the FIFO in 32-bit words and forwards protocol
- * events to the USB chapter 9 and CDC-ACM engine. The module performs no
- * hardware access of its own and drives the controller through `dwc2_io`.
+ * It moves EP0 packets through the FIFO in 32-bit words (including multi-packet
+ * control IN transfers larger than 64 bytes) and forwards protocol events to
+ * the USB chapter 9 and CDC-ACM engine. The module performs no hardware access
+ * of its own and drives the controller through `dwc2_io`.
  *
  * @copyright
  * Copyright (c) 2026 Deniz Eren <deniz.eren@outlook.com>
@@ -53,17 +54,35 @@ static uint32_t fifo_read_word(struct dwc2_dev *dev) {
 
 static void core_soft_reset(struct dwc2_dev *dev) {
     wr(dev, DWC2_GRSTCTL, DWC2_GRSTCTL_CSFTRST);
+    while ((rd(dev, DWC2_GRSTCTL) & DWC2_GRSTCTL_CSFTRST) != 0u) {
+        /* Wait for core soft reset to self-clear. */
+    }
     while ((rd(dev, DWC2_GRSTCTL) & DWC2_GRSTCTL_AHBIDL) == 0u) {
         /* Wait until the AHB master idles after the core reset. */
     }
     wr(dev, DWC2_GRSTCTL,
        DWC2_GRSTCTL_RXFFLSH | DWC2_GRSTCTL_TXFFLSH | DWC2_GRSTCTL_TXFNUM_ALL);
+    while ((rd(dev, DWC2_GRSTCTL) &
+            (DWC2_GRSTCTL_RXFFLSH | DWC2_GRSTCTL_TXFFLSH)) != 0u) {
+        /* Wait for FIFO flushes to self-clear. */
+    }
 }
 
 static void fifo_partition(struct dwc2_dev *dev) {
     wr(dev, DWC2_GRXFSIZ, DWC2_RX_FIFO_WORDS);
     wr(dev, DWC2_GNPTXFSIZ,
        (DWC2_EP0_TX_FIFO_WORDS << 16) | DWC2_EP0_TX_FIFO_ADDR);
+}
+
+static void program_dev_addr(struct dwc2_dev *dev, uint8_t addr) {
+    if ((uint32_t)addr == dev->programmed_address) {
+        return;
+    }
+    uint32_t dcfg = rd(dev, DWC2_DCFG);
+    dcfg = (dcfg & ~DWC2_DCFG_DEVADDR_MASK) |
+           ((uint32_t)addr << DWC2_DCFG_DEVADDR_SHIFT);
+    wr(dev, DWC2_DCFG, dcfg);
+    dev->programmed_address = addr;
 }
 
 static void ep0_out_arm_setup(struct dwc2_dev *dev) {
@@ -94,6 +113,9 @@ static void ep0_in_arm(struct dwc2_dev *dev, size_t len) {
 static void ep0_in_send(struct dwc2_dev *dev, const uint8_t *data, size_t len) {
     uint32_t word = 0u;
     size_t i;
+    /* Synopsys DWC2 PIO requires DIEPTSIZ0 and DIEPCTL0.EPENA before pushing
+     * payload words into the TX FIFO. */
+    ep0_in_arm(dev, len);
     for (i = 0u; i < len; i++) {
         word |= (uint32_t)data[i] << (8u * (i & 3u));
         if ((i & 3u) == 3u || i + 1u == len) {
@@ -101,7 +123,14 @@ static void ep0_in_send(struct dwc2_dev *dev, const uint8_t *data, size_t len) {
             word = 0u;
         }
     }
-    ep0_in_arm(dev, len);
+}
+
+static void ep0_in_send_next(struct dwc2_dev *dev) {
+    size_t remain = dev->tx_len - dev->tx_sent;
+    size_t chunk =
+        (remain > DWC2_EP0_MAX_PACKET) ? DWC2_EP0_MAX_PACKET : remain;
+    ep0_in_send(dev, dev->tx_data + dev->tx_sent, chunk);
+    dev->tx_sent += chunk;
 }
 
 static void ep0_stall(struct dwc2_dev *dev) {
@@ -119,12 +148,14 @@ static void handle_setup(struct dwc2_dev *dev) {
     action = usb_ep0_on_setup(&dev->ep0, &req, &data, &len);
     switch (action) {
     case USB_EP0_TX:
-        if (len > DWC2_EP0_MAX_PACKET) {
-            len = DWC2_EP0_MAX_PACKET;
+        if (len > sizeof(dev->tx_data)) {
+            len = sizeof(dev->tx_data);
         }
         copy_bytes(dev->tx_data, data, len);
         dev->tx_len = len;
-        ep0_in_send(dev, dev->tx_data, dev->tx_len);
+        dev->tx_sent = 0u;
+        dev->tx_req_len = req.wLength;
+        ep0_in_send_next(dev);
         dev->stage = DWC2_STAGE_IN_DATA;
         break;
     case USB_EP0_RX:
@@ -134,6 +165,12 @@ static void handle_setup(struct dwc2_dev *dev) {
         dev->stage = DWC2_STAGE_OUT_DATA;
         break;
     case USB_EP0_STATUS:
+        if (dev->ep0.pending_address != 0u &&
+            dev->ep0.state == USB_EP0_DEFAULT) {
+            /* DWC2 hardware uses address 0 for the pending STATUS IN ZLP and
+             * activates the new DCFG.DevAddr upon handshake completion. */
+            program_dev_addr(dev, dev->ep0.pending_address);
+        }
         ep0_in_arm(dev, 0u);
         dev->stage = DWC2_STAGE_STATUS_IN;
         break;
@@ -147,7 +184,7 @@ static void handle_setup(struct dwc2_dev *dev) {
 }
 
 static void handle_rx_level(struct dwc2_dev *dev) {
-    for (;;) {
+    while ((rd(dev, DWC2_GINTSTS) & DWC2_GINTSTS_RXFLVL) != 0u) {
         uint32_t status = rd(dev, DWC2_GRXSTSP);
         uint32_t pktsts =
             (status & DWC2_GRXSTSP_PKTSTS_MASK) >> DWC2_GRXSTSP_PKTSTS_SHIFT;
@@ -191,20 +228,24 @@ static void handle_in_ep(struct dwc2_dev *dev) {
         return;
     }
     if (dev->stage == DWC2_STAGE_IN_DATA) {
+        if (dev->tx_sent < dev->tx_len) {
+            ep0_in_send_next(dev);
+            return;
+        }
+        if (dev->tx_len > 0u && (dev->tx_len % DWC2_EP0_MAX_PACKET) == 0u &&
+            dev->tx_len < dev->tx_req_len) {
+            dev->tx_req_len = dev->tx_len;
+            ep0_in_arm(dev, 0u);
+            return;
+        }
         (void)usb_ep0_on_status(&dev->ep0);
         /* The status stage of a control read runs in the OUT direction. */
         ep0_out_arm_status(dev);
         dev->stage = DWC2_STAGE_STATUS_OUT;
     } else if (dev->stage == DWC2_STAGE_STATUS_IN) {
-        /* The engine applies the pending address and configuration here. */
+        /* Commit the pending address and configuration state transition. */
         (void)usb_ep0_on_status(&dev->ep0);
-        if (dev->ep0.address != dev->programmed_address) {
-            uint32_t dcfg = rd(dev, DWC2_DCFG);
-            dcfg = (dcfg & ~DWC2_DCFG_DEVADDR_MASK) |
-                   ((uint32_t)dev->ep0.address << DWC2_DCFG_DEVADDR_SHIFT);
-            wr(dev, DWC2_DCFG, dcfg);
-            dev->programmed_address = dev->ep0.address;
-        }
+        program_dev_addr(dev, dev->ep0.address);
         ep0_out_arm_setup(dev);
         dev->stage = DWC2_STAGE_IDLE;
     }
@@ -242,7 +283,17 @@ static void handle_bus_reset(struct dwc2_dev *dev) {
     usb_ep0_init(&dev->ep0);
     dev->programmed_address = 0u;
     dev->stage = DWC2_STAGE_IDLE;
+    dev->tx_len = 0u;
+    dev->tx_sent = 0u;
+    dev->tx_req_len = 0u;
     wr(dev, DWC2_DCFG, 0u);
+    ep0_out_arm_setup(dev);
+}
+
+static void handle_enum_done(struct dwc2_dev *dev) {
+    (void)rd(dev, DWC2_DSTS);
+    /* EP0 MPS bits [1:0] = 0 selects 64-byte max packet size. */
+    wr(dev, DWC2_DIEPCTL0, DWC2_EPCTL_USBACTEP);
     ep0_out_arm_setup(dev);
 }
 
@@ -254,6 +305,7 @@ void dwc2_enable_interrupts(struct dwc2_dev *dev) {
     wr(dev, DWC2_GINTMSK,
        DWC2_GINTSTS_RXFLVL | DWC2_GINTSTS_USBRST | DWC2_GINTSTS_ENUMDONE |
            DWC2_GINTSTS_INEP | DWC2_GINTSTS_OEP);
+    wr(dev, DWC2_GAHBCFG, DWC2_GAHBCFG_GINTMSK);
     wr(dev, DWC2_DCFG, 0u);
     wr(dev, DWC2_DCTL, 0u);
     ep0_out_arm_setup(dev);
@@ -267,11 +319,11 @@ void dwc2_init(struct dwc2_dev *dev, const struct dwc2_io *io) {
     dev->programmed_address = 0u;
     dev->out_len = 0u;
     dev->tx_len = 0u;
-    wr(dev, DWC2_GUSBCFG,
-       DWC2_GUSBCFG_PHYSEL | DWC2_GUSBCFG_TRDT_FS | DWC2_GUSBCFG_FDMOD);
+    dev->tx_sent = 0u;
+    dev->tx_req_len = 0u;
+    wr(dev, DWC2_GUSBCFG, DWC2_GUSBCFG_TRDT_HS | DWC2_GUSBCFG_FDMOD);
     core_soft_reset(dev);
-    wr(dev, DWC2_GUSBCFG,
-       DWC2_GUSBCFG_PHYSEL | DWC2_GUSBCFG_TRDT_FS | DWC2_GUSBCFG_FDMOD);
+    wr(dev, DWC2_GUSBCFG, DWC2_GUSBCFG_TRDT_HS | DWC2_GUSBCFG_FDMOD);
     dwc2_enable_interrupts(dev);
 }
 
@@ -283,6 +335,10 @@ uint32_t dwc2_irq(struct dwc2_dev *dev) {
     if ((flags & DWC2_GINTSTS_USBRST) != 0u) {
         wr(dev, DWC2_GINTSTS, DWC2_GINTSTS_USBRST);
         handle_bus_reset(dev);
+    }
+    if ((flags & DWC2_GINTSTS_ENUMDONE) != 0u) {
+        wr(dev, DWC2_GINTSTS, DWC2_GINTSTS_ENUMDONE);
+        handle_enum_done(dev);
     }
     if ((flags & DWC2_GINTSTS_RXFLVL) != 0u) {
         handle_rx_level(dev);

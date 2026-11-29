@@ -2,9 +2,9 @@
  * @file     usb_cdc.c
  * @brief    CDC-ACM class request handling for the USB EP0 state machine
  *
- * @details  The module handles `SET_LINE_CODING`, `GET_LINE_CODING`, and *
+ * @details  The module handles `SET_LINE_CODING`, `GET_LINE_CODING`, and
  * `SET_CONTROL_LINE_STATE`. It serializes the line coding to the little-endian
- * * wire format and performs no hardware access (ADR_0061).
+ * wire format and performs no hardware access (ADR_0061).
  *
  * @copyright
  * Copyright (c) 2026 Deniz Eren <deniz.eren@outlook.com>
@@ -21,8 +21,6 @@
 
 #define USB_CDC_LINE_CODING_SIZE 7u
 
-static uint8_t usb_cdc_line_stage[USB_CDC_LINE_CODING_SIZE];
-
 static void usb_cdc_store_line(const struct usb_cdc_line_coding *line,
                                uint8_t *out) {
     out[0] = (uint8_t)(line->dwDTERate & 0xFFu);
@@ -37,8 +35,9 @@ static void usb_cdc_store_line(const struct usb_cdc_line_coding *line,
 enum usb_ep0_action usb_cdc_on_setup(struct usb_ep0_ctx *ctx,
                                      const struct usb_setup_packet *req,
                                      const uint8_t **data, size_t *len) {
+    uint8_t dir = (uint8_t)(req->bmRequestType & USB_DIR_IN);
     if (req->bRequest == USB_CDC_REQ_SET_LINE_CODING) {
-        if (req->wLength != USB_CDC_LINE_CODING_SIZE) {
+        if (dir != USB_DIR_OUT || req->wLength != USB_CDC_LINE_CODING_SIZE) {
             return USB_EP0_STALL;
         }
         ctx->rx_request = USB_CDC_REQ_SET_LINE_CODING;
@@ -47,15 +46,18 @@ enum usb_ep0_action usb_cdc_on_setup(struct usb_ep0_ctx *ctx,
         return USB_EP0_RX;
     }
     if (req->bRequest == USB_CDC_REQ_GET_LINE_CODING) {
-        if (req->wLength < USB_CDC_LINE_CODING_SIZE) {
+        if (dir != USB_DIR_IN || req->wLength < USB_CDC_LINE_CODING_SIZE) {
             return USB_EP0_STALL;
         }
-        usb_cdc_store_line(&ctx->line, usb_cdc_line_stage);
-        *data = usb_cdc_line_stage;
+        usb_cdc_store_line(&ctx->line, ctx->cdc_line_stage);
+        *data = ctx->cdc_line_stage;
         *len = USB_CDC_LINE_CODING_SIZE;
         return USB_EP0_TX;
     }
     if (req->bRequest == USB_CDC_REQ_SET_CONTROL_LINE_STATE) {
+        if (dir != USB_DIR_OUT) {
+            return USB_EP0_STALL;
+        }
         ctx->control_line = (uint8_t)(req->wValue & 0x03u);
         return USB_EP0_STATUS;
     }

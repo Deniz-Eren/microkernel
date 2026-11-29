@@ -55,8 +55,10 @@ struct dwc2_dev {
     uint8_t setup[8];
     uint8_t out_data[8];
     size_t out_len;
-    uint8_t tx_data[64];
+    uint8_t tx_data[128];
     size_t tx_len;
+    size_t tx_sent;
+    size_t tx_req_len;
 };
 
 /**

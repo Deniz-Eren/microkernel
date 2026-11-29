@@ -3,8 +3,8 @@
  * @brief    Platform-agnostic USB TX/RX ring buffers over caller storage
  *
  * @details  The ring buffers wrap around their storage and reject overflow.
- * Bulk * operations are all-or-nothing so a partial transfer never leaves a
- * torn * payload in the ring (ADR_0061).
+ * Bulk operations are all-or-nothing so a partial transfer never leaves a torn
+ * payload in the ring (ADR_0061).
  *
  * @copyright
  * Copyright (c) 2026 Deniz Eren <deniz.eren@outlook.com>

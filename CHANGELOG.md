@@ -99,6 +99,15 @@ a Changelog](https://keepachangelog.com).
 
 ### Fixed
 
+- Fixed Ring 3 USB and DWC2 PIO bugs in `servers/usbserv/`: added multi-packet
+  EP0 IN transfers (for the 67-byte CDC-ACM configuration descriptor), enabled
+  `GAHBCFG.GINTMSK`, fixed `DWC2_DOEPMSK_SETUP` to bit 3, handled and cleared
+  `GINTSTS.ENUMDONE`, armed `DIEPTSIZ0`/`DIEPCTL0` before writing `DFIFO0`,
+  checked `GINTSTS.RXFLVL` before reading `GRXSTSP`, waited for `GRSTCTL`
+  self-clear bits, removed forced `PHYSEL` for BCM2711 UTMI+ High-Speed, used
+  GIC INTID 105 (`32 + 73`) in `board_bcm2711.c`, validated `bmRequestType`
+  direction bits, moved EP0 staging buffers into `struct usb_ep0_ctx`, and set
+  `iSerialNumber = 3`.
 - Fixed critical `arm64` kernel, `libc`, and early console bugs: changed
   `__sys1` through `__sys6` in `libc/arch/arm64/include/sys/arch/syscall.h` to
   read-write `"+r"(_a0)`, fixed `PL011_CR_TXE`/`RXE` bitmasks and 115200 baud

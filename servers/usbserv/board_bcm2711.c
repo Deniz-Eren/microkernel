@@ -22,7 +22,8 @@
 
 #define DWC2_BCM2711_BASE 0xFE980000ull
 #define DWC2_BCM2711_SIZE 0x10000ull
-#define DWC2_BCM2711_GIC_SPI 73u
+/* BCM2711 USB DWC2 uses GIC-400 SPI 73 -> INTID 32 + 73 = 105. */
+#define DWC2_BCM2711_GIC_INTID (32u + 73u)
 
 static volatile uint32_t *g_dwc2_mmio;
 
@@ -48,5 +49,5 @@ int dwc2_bcm2711_attach(struct dwc2_dev *dev) {
 }
 
 uint32_t dwc2_bcm2711_irq(void) {
-    return DWC2_BCM2711_GIC_SPI;
+    return DWC2_BCM2711_GIC_INTID;
 }

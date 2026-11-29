@@ -33,10 +33,14 @@
 #define DWC2_GNPTXFSIZ 0x028u
 #define DWC2_GSNPSID 0x040u
 
+/* GAHBCFG bits. */
+#define DWC2_GAHBCFG_GINTMSK (1u << 0)
+
 /* GUSBCFG bits. */
 #define DWC2_GUSBCFG_PHYSEL (1u << 6)
 #define DWC2_GUSBCFG_TRDT_MASK (0xFu << 10)
 #define DWC2_GUSBCFG_TRDT_FS (5u << 10)
+#define DWC2_GUSBCFG_TRDT_HS (9u << 10)
 #define DWC2_GUSBCFG_FDMOD (1u << 30)
 
 /* GRSTCTL bits. */
@@ -84,7 +88,7 @@
 /* Device endpoint interrupt masks. */
 #define DWC2_DIEPMSK_XFERCOMPL (1u << 0)
 #define DWC2_DOEPMSK_XFERCOMPL (1u << 0)
-#define DWC2_DOEPMSK_SETUP (1u << 15)
+#define DWC2_DOEPMSK_SETUP (1u << 3)
 
 /* Endpoint 0 IN registers. */
 #define DWC2_DIEPCTL0 0x900u

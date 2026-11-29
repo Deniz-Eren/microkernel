@@ -137,6 +137,12 @@ static void test_enumeration(void) {
 
     CHECK(usb_ep0_on_setup(&ctx, &bogus, &data, &len) == USB_EP0_STALL);
     CHECK(ctx.state == USB_EP0_CONFIGURED);
+
+    /* Wrong bmRequestType direction must stall. */
+    const struct usb_setup_packet bad_dir = {
+        USB_DIR_OUT | USB_TYPE_STANDARD | USB_RECIP_DEVICE,
+        USB_REQ_GET_DESCRIPTOR, 0x0100u, 0u, USB_DEVICE_DESCRIPTOR_SIZE};
+    CHECK(usb_ep0_on_setup(&ctx, &bad_dir, &data, &len) == USB_EP0_STALL);
     printf("[usbtest] EP0 enumeration state changes verified\n");
 }
 
@@ -242,6 +248,7 @@ struct mock_dwc2 {
     uint32_t rxsts[8u];
     size_t rxsts_len;
     size_t rxsts_pos;
+    int fifo_written_before_arm;
 };
 
 static uint32_t mock_read(void *ctx, uint32_t offset) {
@@ -254,9 +261,13 @@ static uint32_t mock_read(void *ctx, uint32_t offset) {
     }
     if (offset == DWC2_GRXSTSP) {
         if (m->rxsts_pos < m->rxsts_len) {
-            return m->rxsts[m->rxsts_pos++];
+            uint32_t v = m->rxsts[m->rxsts_pos++];
+            if (m->rxsts_pos >= m->rxsts_len) {
+                m->regs[DWC2_GINTSTS >> 2] &= ~DWC2_GINTSTS_RXFLVL;
+            }
+            return v;
         }
-        return 0u; /* PKTSTS 0 ends the RX level loop */
+        return 0u;
     }
     return m->regs[offset >> 2];
 }
@@ -264,6 +275,9 @@ static uint32_t mock_read(void *ctx, uint32_t offset) {
 static void mock_write(void *ctx, uint32_t offset, uint32_t value) {
     struct mock_dwc2 *m = (struct mock_dwc2 *)ctx;
     if (offset == DWC2_DFIFO0) {
+        if ((m->regs[DWC2_DIEPCTL0 >> 2] & DWC2_EPCTL_EPENA) == 0u) {
+            m->fifo_written_before_arm++;
+        }
         if (m->fifo_out_len < MOCK_FIFO_WORDS) {
             m->fifo_out[m->fifo_out_len++] = value;
         }
@@ -275,7 +289,10 @@ static void mock_write(void *ctx, uint32_t offset, uint32_t value) {
         return;
     }
     m->regs[offset >> 2] = value;
-    if (offset == DWC2_GRSTCTL && (value & DWC2_GRSTCTL_CSFTRST) != 0u) {
+    if (offset == DWC2_GRSTCTL) {
+        /* Model hardware self-clear of reset and FIFO flush bits. */
+        m->regs[DWC2_GRSTCTL >> 2] &= ~(
+            DWC2_GRSTCTL_CSFTRST | DWC2_GRSTCTL_RXFFLSH | DWC2_GRSTCTL_TXFFLSH);
         m->regs[DWC2_GRSTCTL >> 2] |= DWC2_GRSTCTL_AHBIDL;
     }
 }
@@ -338,9 +355,10 @@ static void test_dwc2_core(void) {
     memset(&dev, 0, sizeof(dev));
     dwc2_init(&dev, &io);
 
-    /* Core init configures device mode, FIFOs, and the interrupt mask. */
+    /* Core init configures HS UTMI+ device mode, FIFOs, and global IRQ. */
     CHECK(m.regs[DWC2_GUSBCFG >> 2] ==
-          (DWC2_GUSBCFG_PHYSEL | DWC2_GUSBCFG_TRDT_FS | DWC2_GUSBCFG_FDMOD));
+          (DWC2_GUSBCFG_TRDT_HS | DWC2_GUSBCFG_FDMOD));
+    CHECK(m.regs[DWC2_GAHBCFG >> 2] == DWC2_GAHBCFG_GINTMSK);
     CHECK(m.regs[DWC2_GRXFSIZ >> 2] == 64u);
     CHECK(m.regs[DWC2_GNPTXFSIZ >> 2] == ((32u << 16) | 64u));
     CHECK(m.regs[DWC2_GINTMSK >> 2] == setup_mask);
@@ -351,18 +369,22 @@ static void test_dwc2_core(void) {
     CHECK((m.regs[DWC2_DOEPCTL0 >> 2] &
            (DWC2_EPCTL_EPENA | DWC2_EPCTL_CNAK | DWC2_EPCTL_USBACTEP)) != 0u);
 
-    /* A bus reset reinitializes the EP0 engine and re-arms SETUP. */
+    /* Bus reset + ENUMDONE clear GINTSTS and arm EP0 SETUP. */
     mock_fire(&m, &dev, DWC2_GINTSTS_USBRST);
     CHECK(dev.ep0.state == USB_EP0_DEFAULT);
     CHECK(m.regs[DWC2_DCFG >> 2] == 0u);
+    mock_fire(&m, &dev, DWC2_GINTSTS_ENUMDONE);
+    CHECK((m.regs[DWC2_GINTSTS >> 2] & DWC2_GINTSTS_ENUMDONE) == 0u);
+    CHECK((m.regs[DWC2_DIEPCTL0 >> 2] & DWC2_EPCTL_USBACTEP) != 0u);
 
-    /* SET_ADDRESS(5): no data stage, address applies on status complete. */
+    /* SET_ADDRESS(5): programs DCFG before STATUS IN ZLP, commits on ACK. */
     {
         const uint8_t setup[8] = {0x00u, 0x05u, 0x05u, 0x00u,
                                   0x00u, 0x00u, 0x00u, 0x00u};
         mock_inject_setup(&m, setup);
         mock_fire(&m, &dev, DWC2_GINTSTS_RXFLVL);
         CHECK(dev.stage == DWC2_STAGE_STATUS_IN);
+        CHECK(m.regs[DWC2_DCFG >> 2] == (5u << DWC2_DCFG_DEVADDR_SHIFT));
         CHECK(m.regs[DWC2_DIEPTSIZ0 >> 2] == DWC2_EPTSIZ_PKTCNT);
         CHECK(m.fifo_out_len == 0u);
 
@@ -380,8 +402,10 @@ static void test_dwc2_core(void) {
                                   0x00u, 0x00u, 0x40u, 0x00u};
         size_t len = 0u;
         const uint8_t *desc = usb_device_descriptor(&len);
+        m.regs[DWC2_DIEPCTL0 >> 2] = 0u;
         mock_inject_setup(&m, setup);
         mock_fire(&m, &dev, DWC2_GINTSTS_RXFLVL);
+        CHECK(m.fifo_written_before_arm == 0);
         CHECK(dev.stage == DWC2_STAGE_IN_DATA);
         CHECK(m.regs[DWC2_DIEPTSIZ0 >> 2] ==
               (DWC2_EPTSIZ_PKTCNT | USB_DEVICE_DESCRIPTOR_SIZE));
@@ -401,6 +425,47 @@ static void test_dwc2_core(void) {
         mock_fire(&m, &dev, DWC2_GINTSTS_OEP);
         CHECK(dev.stage == DWC2_STAGE_IDLE);
         CHECK(dev.ep0.state == USB_EP0_ADDRESSED);
+    }
+
+    /* GET_DESCRIPTOR(configuration): 67 bytes span two EP0 IN packets. */
+    {
+        const uint8_t setup[8] = {0x80u, 0x06u, 0x00u, 0x02u,
+                                  0x00u, 0x00u, 0xFFu, 0x00u};
+        size_t cfg_len = 0u;
+        const uint8_t *cfg = usb_configuration_descriptor(&cfg_len);
+        m.fifo_out_len = 0u;
+        m.regs[DWC2_DIEPCTL0 >> 2] = 0u;
+        mock_inject_setup(&m, setup);
+        mock_fire(&m, &dev, DWC2_GINTSTS_RXFLVL);
+        CHECK(m.fifo_written_before_arm == 0);
+        CHECK(dev.stage == DWC2_STAGE_IN_DATA);
+        CHECK(m.regs[DWC2_DIEPTSIZ0 >> 2] == (DWC2_EPTSIZ_PKTCNT | 64u));
+        CHECK(m.fifo_out_len == 16u); /* first 64 bytes = 16 words */
+
+        /* Completion of packet 1 triggers packet 2 (remaining 3 bytes). */
+        m.regs[DWC2_DIEPCTL0 >> 2] = 0u;
+        m.regs[DWC2_DIEPINT0 >> 2] = DWC2_DIEPMSK_XFERCOMPL;
+        mock_fire(&m, &dev, DWC2_GINTSTS_INEP);
+        CHECK(m.fifo_written_before_arm == 0);
+        CHECK(dev.stage == DWC2_STAGE_IN_DATA);
+        CHECK(m.regs[DWC2_DIEPTSIZ0 >> 2] ==
+              (DWC2_EPTSIZ_PKTCNT | (USB_CONFIG_TOTAL_LENGTH - 64u)));
+        CHECK(m.fifo_out_len == 17u);
+        if (cfg != NULL && cfg_len == USB_CONFIG_TOTAL_LENGTH &&
+            m.fifo_out_len == 17u) {
+            CHECK((m.fifo_out[16] & 0xFFu) == cfg[64]);
+            CHECK(((m.fifo_out[16] >> 8) & 0xFFu) == cfg[65]);
+            CHECK(((m.fifo_out[16] >> 16) & 0xFFu) == cfg[66]);
+        }
+
+        /* Completion of packet 2 moves to STATUS_OUT. */
+        m.regs[DWC2_DIEPINT0 >> 2] = DWC2_DIEPMSK_XFERCOMPL;
+        mock_fire(&m, &dev, DWC2_GINTSTS_INEP);
+        CHECK(dev.stage == DWC2_STAGE_STATUS_OUT);
+
+        m.regs[DWC2_DOEPINT0 >> 2] = DWC2_DOEPMSK_XFERCOMPL;
+        mock_fire(&m, &dev, DWC2_GINTSTS_OEP);
+        CHECK(dev.stage == DWC2_STAGE_IDLE);
     }
 
     /* SET_LINE_CODING: a 7-byte OUT data stage reaches the CDC engine. */

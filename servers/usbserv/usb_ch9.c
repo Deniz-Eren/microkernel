@@ -3,9 +3,9 @@
  * @brief    USB 2.0 chapter 9 descriptor tables and EP0 SETUP state machine
  *
  * @details  The descriptor tables are little-endian byte images ready for EP0
- * IN * transfers. The state machine tracks the USB 2.0 device states and
- * applies * `SET_ADDRESS` and `SET_CONFIGURATION` after the status stage. It
- * performs no * hardware access (ADR_0061).
+ * IN transfers. The state machine tracks the USB 2.0 device states and applies
+ * `SET_ADDRESS` and `SET_CONFIGURATION` after the status stage. It performs no
+ * hardware access (ADR_0061).
  *
  * @copyright
  * Copyright (c) 2026 Deniz Eren <deniz.eren@outlook.com>
@@ -39,7 +39,7 @@ static const uint8_t usb_device_descriptor_image[USB_DEVICE_DESCRIPTOR_SIZE] = {
     0x01, /* bcdDevice 1.00 */
     0x01,
     0x02,
-    0x00, /* iManufacturer, iProduct, iSerialNumber */
+    0x03, /* iManufacturer, iProduct, iSerialNumber */
     0x01  /* bNumConfigurations */
 };
 
@@ -90,21 +90,11 @@ static const char usb_string_manufacturer_text[] = "Microkernel";
 static const char usb_string_product_text[] = "USB CDC Console";
 static const char usb_string_serial_text[] = "mk-0001";
 
-/* Staging buffers for the single EP0 of the emulated device. */
-static uint8_t usb_status_stage[2];
-static uint8_t usb_string_stage[64];
+/* Fallback buffer for standalone usb_string_descriptor() calls. */
+static uint8_t usb_string_fallback[64];
 
-const uint8_t *usb_device_descriptor(size_t *len) {
-    *len = USB_DEVICE_DESCRIPTOR_SIZE;
-    return usb_device_descriptor_image;
-}
-
-const uint8_t *usb_configuration_descriptor(size_t *len) {
-    *len = USB_CONFIG_TOTAL_LENGTH;
-    return usb_configuration_descriptor_image;
-}
-
-const uint8_t *usb_string_descriptor(uint8_t index, size_t *len) {
+static const uint8_t *usb_encode_string(uint8_t index, uint8_t *buf,
+                                        size_t buf_cap, size_t *len) {
     const char *text = NULL;
     if (index == 0u) {
         *len = USB_STRING_LANGID_SIZE;
@@ -126,21 +116,37 @@ const uint8_t *usb_string_descriptor(uint8_t index, size_t *len) {
         n++;
     }
     size_t total = 2u + (n * 2u);
-    if (total > sizeof(usb_string_stage)) {
+    if (total > buf_cap) {
         *len = 0u;
         return NULL;
     }
-    usb_string_stage[0] = (uint8_t)total;
-    usb_string_stage[1] = USB_DESC_STRING;
+    buf[0] = (uint8_t)total;
+    buf[1] = USB_DESC_STRING;
     for (size_t i = 0u; i < n; i++) {
-        usb_string_stage[2u + (i * 2u)] = (uint8_t)text[i];
-        usb_string_stage[3u + (i * 2u)] = 0u;
+        buf[2u + (i * 2u)] = (uint8_t)text[i];
+        buf[3u + (i * 2u)] = 0u;
     }
     *len = total;
-    return usb_string_stage;
+    return buf;
 }
 
-static const uint8_t *usb_descriptor_lookup(uint8_t type, uint8_t index,
+const uint8_t *usb_device_descriptor(size_t *len) {
+    *len = USB_DEVICE_DESCRIPTOR_SIZE;
+    return usb_device_descriptor_image;
+}
+
+const uint8_t *usb_configuration_descriptor(size_t *len) {
+    *len = USB_CONFIG_TOTAL_LENGTH;
+    return usb_configuration_descriptor_image;
+}
+
+const uint8_t *usb_string_descriptor(uint8_t index, size_t *len) {
+    return usb_encode_string(index, usb_string_fallback,
+                             sizeof(usb_string_fallback), len);
+}
+
+static const uint8_t *usb_descriptor_lookup(struct usb_ep0_ctx *ctx,
+                                            uint8_t type, uint8_t index,
                                             size_t *len) {
     if (type == USB_DESC_DEVICE && index == 0u) {
         return usb_device_descriptor(len);
@@ -149,7 +155,8 @@ static const uint8_t *usb_descriptor_lookup(uint8_t type, uint8_t index,
         return usb_configuration_descriptor(len);
     }
     if (type == USB_DESC_STRING) {
-        return usb_string_descriptor(index, len);
+        return usb_encode_string(index, ctx->string_stage,
+                                 sizeof(ctx->string_stage), len);
     }
     *len = 0u;
     return NULL;
@@ -187,18 +194,22 @@ enum usb_ep0_action usb_ep0_on_setup(struct usb_ep0_ctx *ctx,
     if ((req->bmRequestType & 0x1Fu) != USB_RECIP_DEVICE) {
         return USB_EP0_STALL;
     }
+    uint8_t dir = (uint8_t)(req->bmRequestType & USB_DIR_IN);
     switch (req->bRequest) {
     case USB_REQ_GET_STATUS:
-        if (req->wLength < 2u) {
+        if (dir != USB_DIR_IN || req->wLength < 2u) {
             return USB_EP0_STALL;
         }
-        usb_status_stage[0] = 0u;
-        usb_status_stage[1] = 0u;
-        *data = usb_status_stage;
+        ctx->status_stage[0] = 0u;
+        ctx->status_stage[1] = 0u;
+        *data = ctx->status_stage;
         *len = 2u;
         return USB_EP0_TX;
     case USB_REQ_GET_DESCRIPTOR:
-        *data = usb_descriptor_lookup((uint8_t)(req->wValue >> 8),
+        if (dir != USB_DIR_IN) {
+            return USB_EP0_STALL;
+        }
+        *data = usb_descriptor_lookup(ctx, (uint8_t)(req->wValue >> 8),
                                       (uint8_t)(req->wValue & 0xFFu), len);
         if (*data == NULL) {
             return USB_EP0_STALL;
@@ -208,21 +219,21 @@ enum usb_ep0_action usb_ep0_on_setup(struct usb_ep0_ctx *ctx,
         }
         return USB_EP0_TX;
     case USB_REQ_SET_ADDRESS:
-        if (req->wValue > 127u) {
+        if (dir != USB_DIR_OUT || req->wValue > 127u) {
             return USB_EP0_STALL;
         }
         ctx->pending_address = (uint8_t)req->wValue;
         return USB_EP0_STATUS;
     case USB_REQ_GET_CONFIGURATION:
-        if (req->wLength < 1u) {
+        if (dir != USB_DIR_IN || req->wLength < 1u) {
             return USB_EP0_STALL;
         }
-        usb_status_stage[0] = ctx->configuration;
-        *data = usb_status_stage;
+        ctx->status_stage[0] = ctx->configuration;
+        *data = ctx->status_stage;
         *len = 1u;
         return USB_EP0_TX;
     case USB_REQ_SET_CONFIGURATION:
-        if (req->wValue > 1u) {
+        if (dir != USB_DIR_OUT || req->wValue > 1u) {
             return USB_EP0_STALL;
         }
         ctx->pending_configuration = (uint8_t)req->wValue;

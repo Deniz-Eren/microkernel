@@ -2,10 +2,10 @@
  * @file     usb.h
  * @brief    Platform-agnostic USB 2.0 and CDC-ACM protocol interface
  *
- * @details  This header gives the platform-agnostic USB 2.0 chapter 9 and *
- * CDC-ACM protocol interface: descriptor tables, the `EP0` `SETUP` state *
- * machine, and TX/RX ring buffers. The module runs in Ring 3 and performs no *
- * hardware access. A Ring 3 USB driver process performs the bus transfers and *
+ * @details  This header gives the platform-agnostic USB 2.0 chapter 9 and
+ * CDC-ACM protocol interface: descriptor tables, the `EP0` `SETUP` state
+ * machine, and TX/RX ring buffers. The module runs in Ring 3 and performs no
+ * hardware access. A Ring 3 USB driver process performs the bus transfers and
  * feeds the events to this interface (ADR_0061).
  *
  * @copyright
@@ -116,6 +116,9 @@ struct usb_ep0_ctx {
     uint8_t rx_request;
     uint8_t control_line;
     struct usb_cdc_line_coding line;
+    uint8_t status_stage[2];
+    uint8_t cdc_line_stage[7];
+    uint8_t string_stage[64];
 };
 
 /**
