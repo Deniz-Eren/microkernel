@@ -19,14 +19,15 @@ _start:
     /* All raspi4b cores enter here. Save the DTB pointer (x0 at entry) and
      * park every core except core 0 until the SMP bring-up releases them. */
     mov     x19, x0                     /* DTB pointer from the boot loader */
-    mrs     x20, mpidr_el1              /* affinity: Aff2=0 Aff1=0 Aff0=core */
-    ubfx    x20, x20, #0, #12           /* keep Aff0:Aff1:Aff2 */
+    mrs     x20, mpidr_el1              /* affinity: Aff3:Aff2:Aff1:Aff0 */
+    ldr     x21, =0xFF00FFFFFF
+    and     x20, x20, x21
     cbz     x20, 1f                     /* core 0 continues, others park */
 
 9:  wfe                                 /* secondary core park loop */
     b       9b
 
-1:  /* EL3: select AArch64 for the lower exception levels and drop to EL1. */
+1:  /* EL3: select AArch64 for lower ELs, enable EL1 timers, drop to EL1. */
     mrs     x0, CurrentEL
     cmp     x0, #0xc
     b.ne    2f
@@ -35,6 +36,11 @@ _start:
     msr     scr_el3, x0
     mov     x0, #(1 << 31)              /* HCR_EL2.RW: EL1 is AArch64 */
     msr     hcr_el2, x0
+    mrs     x0, cnthctl_el2
+    orr     x0, x0, #0x3                /* EL1PCTEN | EL1PCEN */
+    msr     cnthctl_el2, x0
+    msr     cntvoff_el2, xzr
+    msr     cnthp_ctl_el2, xzr          /* disable the EL2 hyp timer */
     mov     x0, #0x3c5                  /* SPSR: EL1h, DAIF masked */
     msr     spsr_el3, x0
     isb
@@ -50,6 +56,7 @@ _start:
     mrs     x0, cnthctl_el2
     orr     x0, x0, #0x3                /* EL1PCTEN | EL1PCEN */
     msr     cnthctl_el2, x0
+    msr     cntvoff_el2, xzr
     msr     cnthp_ctl_el2, xzr          /* disable the EL2 hyp timer */
     mov     x0, #0x3c5                  /* SPSR: EL1h, DAIF masked */
     msr     spsr_el2, x0

@@ -89,9 +89,11 @@ arm64_vectors:
 arm64_mmu_enable:
     msr     ttbr0_el1, x0
     msr     ttbr1_el1, x1
-    isb
     msr     tcr_el1, x2
     msr     mair_el1, x3
+    dsb     ish
+    tlbi    vmalle1
+    dsb     ish
     isb
     mrs     x4, sctlr_el1
     orr     x4, x4, #(1 << 12)      /* SCTLR_EL1.I: instruction cache */

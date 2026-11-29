@@ -15,6 +15,7 @@
 
 /* GIC-400 distributor registers (byte offsets from ARM64_GICD_BASE). */
 #define GICD_CTLR 0x000u
+#define GICD_TYPER 0x004u
 #define GICD_ISENABLER 0x100u
 #define GICD_ICENABLER 0x180u
 #define GICD_ICPENDR 0x280u
@@ -31,14 +32,22 @@
 void arm64_gic_init(void) {
     arm64_mmio_w32(ARM64_GICD_BASE + GICD_CTLR, 0u);
 
-    /* Disable and clear every interrupt line (32 lines per register). */
-    for (uint32_t i = 0; i < 32; i++) {
+    /* Query GICD_TYPER.ITLinesNumber (32 lines per bank, max 32 banks). */
+    uint32_t banks =
+        (arm64_mmio_r32(ARM64_GICD_BASE + GICD_TYPER) & 0x1Fu) + 1u;
+    if (banks > 32u) {
+        banks = 32u;
+    }
+    uint32_t num_irqs = banks * 32u;
+
+    /* Disable and clear pending for every implemented interrupt bank. */
+    for (uint32_t i = 0; i < banks; i++) {
         arm64_mmio_w32(ARM64_GICD_BASE + GICD_ICENABLER + 4u * i, ~0u);
         arm64_mmio_w32(ARM64_GICD_BASE + GICD_ICPENDR + 4u * i, ~0u);
     }
 
-    /* Route every shareable interrupt to core 0 and lower its priority. */
-    for (uint32_t i = 8; i < 32; i++) {
+    /* Route every shareable SPI (INTID 32..num_irqs-1) to core 0. */
+    for (uint32_t i = 8; i < num_irqs / 4u; i++) {
         arm64_mmio_w32(ARM64_GICD_BASE + GICD_ITARGETSR + 4u * i, 0x01010101u);
         arm64_mmio_w32(ARM64_GICD_BASE + GICD_IPRIORITYR + 4u * i, 0xA0A0A0A0u);
     }

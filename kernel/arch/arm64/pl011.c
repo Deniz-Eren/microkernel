@@ -25,27 +25,32 @@
 #define PL011_CR 0x30u   /* control */
 #define PL011_IMSC 0x38u /* interrupt mask */
 
+#define PL011_FR_BUSY 0x08u /* UART busy transmitting */
 #define PL011_FR_TXFF 0x20u /* transmit FIFO full */
-#define PL011_CR_UARTEN 0x01u
-#define PL011_CR_TXE 0x08u
-#define PL011_CR_RXE 0x10u
+#define PL011_CR_UARTEN 0x001u
+#define PL011_CR_TXE 0x100u
+#define PL011_CR_RXE 0x200u
 #define PL011_LCRH_FEN 0x10u
 #define PL011_LCRH_WLEN_8 0x60u
+
+/* 115200 baud divisors for the 48 MHz BCM2711 PL011 UART clock:
+ * 48,000,000 / (16 * 115200) = 26.04167 -> IBRD=26, FBRD=3. */
+#define PL011_IBRD_115200 26u
+#define PL011_FBRD_115200 3u
 
 static volatile uint32_t *pl011_reg(unsigned offset) {
     return (volatile uint32_t *)(PL011_BASE + offset);
 }
 
 static void pl011_init(void) {
-    /* QEMU raspi4b wires -serial stdio to this PL011. Program 8N1 with the FIFO
-     * on and enable the UART. The divisor stays at the QEMU reset value because
-     * the test harness reads the emulated UART data path only.
-     */
-    *pl011_reg(PL011_CR) = 0u; /* disable while programming */
-    (void)*pl011_reg(PL011_IBRD);
-    (void)*pl011_reg(PL011_FBRD);
-    (void)*pl011_reg(PL011_LCRH);
+    /* Wait for any in-flight transmit, disable the UART, program 115200 8N1
+     * with FIFOs enabled, and re-enable TX and RX. */
+    while ((*pl011_reg(PL011_FR) & PL011_FR_BUSY) != 0u) {
+    }
+    *pl011_reg(PL011_CR) = 0u;
     *pl011_reg(PL011_IMSC) = 0u;
+    *pl011_reg(PL011_IBRD) = PL011_IBRD_115200;
+    *pl011_reg(PL011_FBRD) = PL011_FBRD_115200;
     *pl011_reg(PL011_LCRH) = PL011_LCRH_FEN | PL011_LCRH_WLEN_8;
     *pl011_reg(PL011_CR) = PL011_CR_UARTEN | PL011_CR_TXE | PL011_CR_RXE;
 }

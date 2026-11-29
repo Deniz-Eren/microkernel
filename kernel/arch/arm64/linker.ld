@@ -25,21 +25,21 @@ SECTIONS
         *(.text .text.*)
     }
 
-    .rodata : ALIGN(8) {
+    .rodata : ALIGN(4096) {
         *(.rodata .rodata.*)
     }
 
-    .data : ALIGN(8) {
+    .data : ALIGN(4096) {
         *(.data .data.*)
     }
 
-    . = ALIGN(16);
+    . = ALIGN(4096);
     __bss_start = .;
     .bss (NOLOAD) : {
         *(.bss .bss.*)
         *(COMMON)
     }
-    . = ALIGN(16);
+    . = ALIGN(4096);
     __bss_end = .;
 
     . = ALIGN(16);

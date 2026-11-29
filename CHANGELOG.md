@@ -99,6 +99,15 @@ a Changelog](https://keepachangelog.com).
 
 ### Fixed
 
+- Fixed critical `arm64` kernel, `libc`, and early console bugs: changed
+  `__sys1` through `__sys6` in `libc/arch/arm64/include/sys/arch/syscall.h` to
+  read-write `"+r"(_a0)`, fixed `PL011_CR_TXE`/`RXE` bitmasks and 115200 baud
+  divisors in `kernel/arch/arm64/pl011.c`, fixed `TCR_EL1` `IRGN1`/`ORGN1`,
+  `EPD1`, `IPS`, `PXN`/`UXN`, `tlbi vmalle1`, and 4 KiB linker section alignment
+  in `mmu.c`/`vectors.S`/`linker.ld`, initialized `cnthctl_el2` and
+  `cntvoff_el2` in the `EL3` boot path and full `MPIDR` affinity masking in
+  `boot.S`, queried `GICD_TYPER` in `gic.c`, and added `CONSOLE_EARLY_FN` to
+  `arch_console_*` in `kernel/lib/console.c`.
 - Fixed `vfsserv` `handle_read()` to fall back from `ro_data` to `data` and
   stored static `/etc/ld.so.conf` directly in `ro_data` so read-only tmpfs files
   return their text instead of NUL bytes. Added an async-signal-safe `readlink`

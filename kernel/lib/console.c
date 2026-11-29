@@ -34,14 +34,14 @@ CONSOLE_EARLY_FN void console_backend_init(void) {
 
 /* The portable console HAL entry points. printk, coverage, and SYS_DEBUG_LOG
  * write through these functions (printk.c, cov.c, syscall.c). */
-void arch_console_putc(char c) {
+CONSOLE_EARLY_FN void arch_console_putc(char c) {
     MICROKERNEL_CONSOLE_BACKEND.putc(c);
 }
 
-void arch_console_write(const char *s, size_t n) {
+CONSOLE_EARLY_FN void arch_console_write(const char *s, size_t n) {
     MICROKERNEL_CONSOLE_BACKEND.write(s, n);
 }
 
-void arch_console_write_raw(const char *s, size_t n) {
+CONSOLE_EARLY_FN void arch_console_write_raw(const char *s, size_t n) {
     MICROKERNEL_CONSOLE_BACKEND.write_raw(s, n);
 }
