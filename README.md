@@ -510,6 +510,10 @@ have `x86-64-v3` with `XSAVE`/`XRSTOR`, add `<fenv.h>` and `<math.h>` with
     decisions, notices
   - [keepachangelog](docs/skills/keepachangelog/SKILL.md) — the changelog format
   - [create-skill](docs/skills/create-skill/SKILL.md) — new agent skills
+  - [arm64-bcm2711-hw](docs/skills/arm64-bcm2711-hw/SKILL.md) — Armv8-A and
+    BCM2711 hardware reference and manifest
+  - [usb-device-host](docs/skills/usb-device-host/SKILL.md) — USB 2.0, CDC-ACM,
+    DWC2, and xHCI reference and manifest
 
 ## License
 
@@ -520,7 +524,12 @@ Copyright (c) 2026 Deniz Eren <deniz.eren@outlook.com>
 ### Trademarks
 
 POSIX® is a registered trademark of the Institute of Electrical and Electronic
-Engineers, Inc.
+Engineers, Inc. Arm® and Cortex® are registered trademarks of Arm Limited.
+Raspberry Pi® is a registered trademark of Raspberry Pi Ltd. Broadcom® is a
+registered trademark of Broadcom Inc. PCIe® is a registered trademark of
+PCI-SIG. USB® is a registered trademark of USB Implementers Forum, Inc.
+Synopsys® and DesignWare® are registered trademarks of Synopsys, Inc. Intel® is
+a registered trademark of Intel Corporation.
 
 This project operates independently, targets interfaces from POSIX.1-2024 (IEEE
 Std 1003.1-2024 / ISO/IEC/IEEE 9945:2026), and is not officially certified.

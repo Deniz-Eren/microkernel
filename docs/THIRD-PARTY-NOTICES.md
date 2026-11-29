@@ -81,6 +81,17 @@ SOFTWARE.
 * **Remark:** The skill gives the Keep a Changelog format in new words. It
   contains no text copied from the source.
 
+### External hardware and bus specifications
+* **Component(s) Used:** `docs/skills/arm64-bcm2711-hw/` and
+  `docs/skills/usb-device-host/`
+* **Source:** External standards and hardware manuals published by Arm Limited,
+  Raspberry Pi Ltd, USB Implementers Forum, Inc., Synopsys, Inc., and Intel
+  Corporation.
+* **Remark:** These skills give original checklists, canonical URL maps, and
+  factual identifier indexes. They contain no text copied from the cited
+  specifications. All cited external specifications remain the copyrighted
+  property of their respective publishers under their own terms.
+
 ## 2. Dependencies and build tools
 
 ### LLVM and Clang
@@ -216,9 +227,17 @@ THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 * POSIX® is a registered trademark of the Institute of Electrical and Electronic
   Engineers, Inc.
+* Arm® and Cortex® are registered trademarks of Arm Limited (or its subsidiaries
+  or affiliates) in the US and/or elsewhere.
+* Raspberry Pi® is a registered trademark of Raspberry Pi Ltd.
+* Broadcom® is a registered trademark of Broadcom Inc.
+* PCIe® is a registered trademark of PCI-SIG.
+* USB® is a registered trademark of USB Implementers Forum, Inc.
+* Synopsys® and DesignWare® are registered trademarks of Synopsys, Inc.
+* Intel® is a registered trademark of Intel Corporation.
 * This project operates independently, targets interfaces from POSIX.1-2024
   (IEEE Std 1003.1-2024 / ISO/IEC/IEEE 9945:2026), and makes no claim of
-  official certification.
+  official certification or vendor endorsement.
 
 [cc-src]: https://www.conventionalcommits.org/en/v1.0.0/
 [agentskills-src]:

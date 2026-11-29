@@ -66,8 +66,8 @@
 #define DWC2_GRXSTSP_PKTSTS_SHIFT 17
 #define DWC2_PKTSTS_OUT_DATA 2u
 #define DWC2_PKTSTS_OUT_COMP 3u
+#define DWC2_PKTSTS_SETUP_COMP 4u
 #define DWC2_PKTSTS_SETUP_DATA 6u
-#define DWC2_PKTSTS_SETUP_COMP 7u
 
 /* Device global registers. */
 #define DWC2_DCFG 0x800u

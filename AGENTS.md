@@ -53,7 +53,8 @@ Obey these rules on each task before you examine files or start commands:
   first, and confirm `git diff --stat docs/records/` shows both `TASKS.md` and
   `HISTORY.md`. When hardware or driver code runs only under QEMU or mocks,
   verify every register offset, bit position, and sequencing order against the
-  canonical hardware specification before you close the task.
+  canonical hardware specification (refer to `docs/skills/arm64-bcm2711-hw/` and
+  `docs/skills/usb-device-host/`) before you close the task.
 - **Debug procedure (no loops):** On a QEMU error, timeout, or incorrect output:
   (1) read [docs/skills/qemu-debug/SKILL.md](docs/skills/qemu-debug/SKILL.md),
   (2) use `llvm-addr2line` as an alternative to manual `objdump` offsets, (3)

@@ -22,6 +22,10 @@ a Changelog](https://keepachangelog.com).
 
 ### Added
 
+- Added the `arm64-bcm2711-hw` and `usb-device-host` specification-backed
+  hardware skills under `docs/skills/` with canonical root specification maps,
+  factual TSV traceability manifests, offline validators (`--audit-repo`), and
+  trademark and originality guards.
 - Added `./scripts/env.sh lint` and `./scripts/env.sh ctest`, guarded
   `check-text --fix` to explicit Markdown paths, added MyST inline-fence,
   doubled-list-marker, and Doxygen stray-star guards to
@@ -106,6 +110,9 @@ a Changelog](https://keepachangelog.com).
 
 ### Fixed
 
+- Fixed `DWC2_PKTSTS_SETUP_COMP` in `servers/usbserv/dwc2_regs.h` from reserved
+  value `7u` to `4u` (`0b0100`, Synopsys DWC2 SETUP completed) after auditing
+  against the new `usb-device-host` manifest.
 - Fixed documentation and record defects: closed inline MyST fences in
   `docs/60-verification/boot.md` and `docs/60-verification/ipc.md`, removed
   doubled list markers in `CHANGELOG.md` and

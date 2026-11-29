@@ -186,7 +186,8 @@ flowchart TD
 - `AGENTS.md`: Highest agent governance that links to `docs/skills/` and
   `docs/records/`.
 - `.agents/skills`: Symlink to `docs/skills` for platform-neutral skill
-  discovery.
+  discovery, including the specification-backed hardware skills
+  `arm64-bcm2711-hw` and `usb-device-host`.
 - `scripts/env.sh`: Controls `Containerfile` (`microkernel-dev`), CMake, QEMU,
   `clang-format`, `clang-tidy`, and CTest.
 - `CMakeLists.txt`: Controls the four-step OS build (`libc/`, `servers/`,
