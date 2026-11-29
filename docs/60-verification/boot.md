@@ -88,4 +88,5 @@ validates the configuration rules. Fake backends record the `uhubctl` and
 `rpiboot` commands, and canned outputs drive the `dmesg`, `usbmon`, `lsusb -v`,
 and console collectors. The test checks the boot package assembly, the milestone
 evaluation, the failure reports, and the `tools/hil/hil.py` exit codes
-({need}`SWR_BOOT_0008`). ```
+({need}`SWR_BOOT_0008`).
+```

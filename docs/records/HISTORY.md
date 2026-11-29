@@ -81,21 +81,6 @@ state changes. Add USB code for `x86-64` and `arm64`. These two architectures
 have no USB driver at this time ({need}`ADR_0061`, {need}`WDR_0011`).
 ```
 
-### TSK_0067 — Add ConsoleBackend and QEMU raspi4b ARM64 boot harness
-
-```{task} Add ConsoleBackend and QEMU raspi4b ARM64 boot harness
-:id: TSK_0067
-:status: done
-:traces: ADR_0058, WDR_0011, ADR_0024, SYS_BOOT_0001
-
-Add a compile-time `ConsoleBackend` interface in the kernel. Send initial
-console output through `ConsoleBackend`. Add the `aarch64` QEMU `-M raspi4b`
-boot path with the PL011 UART (`0xFE201000`, `-serial stdio`) as the first
-backend. Change the QEMU test harness to make sure that ARM64 boots and writes
-serial output ({need}`ADR_0058`, {need}`WDR_0011`, {need}`ADR_0024`,
-{need}`SYS_BOOT_0001`).
-```
-
 ### TSK_0068 — Add primary ARM64 BCM2711 architecture operation
 
 ```{task} Add primary ARM64 BCM2711 architecture operation
@@ -109,6 +94,21 @@ change, MMU page tables, GIC-400 interrupt dispatch, generic timers, the
 scheduler, and IPC paths. Do the test suite in QEMU `-M raspi4b`
 ({need}`ADR_0024`, {need}`WDR_0011`, {need}`SYS_BOOT_0001`,
 {need}`SYS_MEM_0001`, {need}`SYS_PROC_0001`, {need}`SYS_IPC_0001`).
+```
+
+### TSK_0067 — Add ConsoleBackend and QEMU raspi4b ARM64 boot harness
+
+```{task} Add ConsoleBackend and QEMU raspi4b ARM64 boot harness
+:id: TSK_0067
+:status: done
+:traces: ADR_0058, WDR_0011, ADR_0024, SYS_BOOT_0001
+
+Add a compile-time `ConsoleBackend` interface in the kernel. Send initial
+console output through `ConsoleBackend`. Add the `aarch64` QEMU `-M raspi4b`
+boot path with the PL011 UART (`0xFE201000`, `-serial stdio`) as the first
+backend. Change the QEMU test harness to make sure that ARM64 boots and writes
+serial output ({need}`ADR_0058`, {need}`WDR_0011`, {need}`ADR_0024`,
+{need}`SYS_BOOT_0001`).
 ```
 
 ### TSK_0078 — Compile tar (libarchive/bsdtar) with CMake and link dynamically

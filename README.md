@@ -239,7 +239,8 @@ W^X means: the system maps a page as writable or as code, not the two together.
 
 The process `sysproc` is the first user process. It keeps the name registry of
 the system. Servers (`pipeserv`, `vfsserv`, `ttyserv`, `sockserv`, `ipcserv`,
-`rtcdrv`) record a name with `sysproc`, and clients find endpoints by name.
+`rtcdrv`, `blkdrv`, `netserv`, `usbserv`) record a name with `sysproc`, and
+clients find endpoints by name.
 
 ```mermaid
 flowchart TD

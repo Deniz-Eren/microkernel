@@ -28,10 +28,10 @@ a Changelog](https://keepachangelog.com).
   `.agent-scaffolding.yml` to `skill_version: "0.3.0"`, and aligned `AGENTS.md`,
   `docs/skills/git/SKILL.md`, `README.md`, and `docs/00-overview/context.md`
   with `agent-scaffolding` `0.3.0`.
-- - Added the board-neutral host HIL runner in `tools/hil/` with modular
-  `uhubctl` power backends, `rpiboot` image loaders, `dmesg`, `usbmon`, and
-  `lsusb` telemetry collectors, the console collector, the `boards/rpi400.yaml`
-  board configuration, and the `hil.runner` CTest with fake hardware backends
+- Added the board-neutral host HIL runner in `tools/hil/` with modular `uhubctl`
+  power backends, `rpiboot` image loaders, `dmesg`, `usbmon`, and `lsusb`
+  telemetry collectors, the console collector, the `boards/rpi400.yaml` board
+  configuration, and the `hil.runner` CTest with fake hardware backends
   (WDR_0011).
 - Added the Ring 3 DWC2 device-mode PIO core with the BCM2711 board adapter and
   the `usbserv` server entry point, with mock-register core checks in `usb.host`
@@ -99,6 +99,14 @@ a Changelog](https://keepachangelog.com).
 
 ### Fixed
 
+- Fixed documentation and record defects: closed inline MyST fences in
+  `docs/60-verification/boot.md` and `docs/60-verification/ipc.md`, removed
+  doubled list markers in `CHANGELOG.md` and
+  `docs/30-architecture/adr/ADR_0061.md`, restored newest-first order for
+  `TSK_0068`/`TSK_0067` in `docs/records/HISTORY.md`, listed `blkdrv`,
+  `netserv`, and `usbserv` in `README.md`, and opened `TSK_0244` in
+  `docs/records/TASKS.md` for the remaining `arm64` scheduler, PMM/VMM, IPC, and
+  Ring 3 deliverables.
 - Fixed host HIL runner bugs in `tools/hil/` and `boards/rpi400.yaml`: handled
   bounded streaming timeout capture and concurrent `start()`/`stop()` in
   `UsbmonCollector`, added `termios` raw setup, device polling, and `select`

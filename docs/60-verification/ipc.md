@@ -219,4 +219,5 @@ core initialization writes, the FIFO partition values, and the bus reset
 behavior. It checks the `SET_ADDRESS` and `SET_CONFIGURATION` enumeration. It
 checks the descriptor TX through the FIFO, the CDC-ACM OUT data stage, and the
 EP0 stall path. The board adapter and the server entry point compile into the
-`usbserv` executable ({need}`SWR_IPC_0019`). ```
+`usbserv` executable ({need}`SWR_IPC_0019`).
+```

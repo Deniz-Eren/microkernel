@@ -21,6 +21,22 @@ connects to the normative model through `:traces:`.
 :columns: id; title; status; traces as "Traces to"; traces_back as "Traced by"
 ```
 
+### TSK_0244 — Complete arm64 scheduler, PMM/VMM, IPC, and Ring 3 QEMU tests
+
+```{task} Complete arm64 scheduler, PMM/VMM, IPC, and Ring 3 QEMU tests
+:id: TSK_0244
+:status: open
+:traces: ADR_0024, WDR_0011, SYS_BOOT_0001, SYS_MEM_0001, SYS_PROC_0001,
+    SYS_IPC_0001
+
+Finish the remaining `arm64` core kernel and Ring 3 deliverables left open after
+`TSK_0068`. Add `arm64` PMM, 4 KiB W^X VMM page tables, and preemptive thread
+switching. Add full IPC transport, `EL0` `svc #0` syscalls, and `libc` `crt0`
+and `setjmp`. Run the Ring 3 test suite in QEMU `-M raspi4b` ({need}`ADR_0024`,
+{need}`WDR_0011`, {need}`SYS_BOOT_0001`, {need}`SYS_MEM_0001`,
+{need}`SYS_PROC_0001`, {need}`SYS_IPC_0001`).
+```
+
 ### TSK_0072 — Do one-time Pi 400 setup through SSH
 
 ```{task} Do one-time Pi 400 setup through SSH
