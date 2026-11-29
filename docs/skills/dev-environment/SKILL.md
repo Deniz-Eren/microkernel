@@ -34,6 +34,8 @@ container.
 | `./scripts/env.sh build [args]` | Configure if needed and build |
 | `./scripts/env.sh build-code [args]` | Fast C/ISO build (skips Sphinx) |
 | `./scripts/env.sh docs [args]` | Build Sphinx docs in `build/docs/` |
+| `./scripts/env.sh lint [paths]` | Run `clang-tidy` on `build/<arch>/` |
+| `./scripts/env.sh ctest [args]` | Run CTest on `build/<arch>/` (`--docs`) |
 | `./scripts/env.sh test [args]` | Start QEMU ([cmake](../cmake/SKILL.md)) |
 | `./scripts/env.sh test-fast '<re>'` | Fast QEMU test (`--fail-on-fail`) |
 | `./scripts/env.sh next-ids` | Write next free traceability IDs |

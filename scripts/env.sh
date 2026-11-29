@@ -11,9 +11,10 @@
 # Microkernel Podman environment wrapper.
 #
 # Usage: ./scripts/env.sh [--arch x86-64|arm64]
-#                         <configure|build|build-code|docs|test|test-fast|run|
-#                          coverage|clean|next-ids|task|libc-exports|
-#                          check-text|check-ste|check-fast|shell|cmd...>
+#                         <configure|build|build-code|docs|lint|ctest|test|
+#                          test-fast|run|coverage|clean|next-ids|task|
+#                          libc-exports|check-text|check-ste|check-fast|shell|
+#                          cmd...>
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -105,6 +106,35 @@ case "${1:-shell}" in
             crun cmake -S docs -B build/docs -G Ninja -DDOCS_AUTO_INSTALL=ON
         fi
         crun cmake --build build/docs "$@"
+        ;;
+    lint)
+        shift
+        ensure_image
+        ensure_configured "$ARCH"
+        if [ "$#" -gt 0 ]; then
+            crun run-clang-tidy -p "$BUILD_DIR" -quiet "$@"
+        elif [ "$ARCH" = "arm64" ]; then
+            crun bash -c 'run-clang-tidy -p build/arm64 -quiet \
+                $(find kernel/arch/arm64 kernel/lib \
+                \( -name "*.c" -o -name "*.h" \))'
+        else
+            crun bash -c 'run-clang-tidy -p build/x86-64 -quiet \
+                $(find kernel libc servers bin tests \
+                -path "*/arch/arm64" -prune -o \
+                \( -name "*.c" -o -name "*.h" \) -print)'
+        fi
+        ;;
+    ctest)
+        shift
+        ensure_image
+        if [ "${1:-}" = "--docs" ]; then
+            shift
+            crun ctest --test-dir build/docs --output-on-failure "$@"
+        elif [ "${1:-}" = "--test-dir" ]; then
+            crun ctest "$@"
+        else
+            crun ctest --test-dir "$BUILD_DIR" --output-on-failure "$@"
+        fi
         ;;
     test)
         shift
@@ -331,6 +361,26 @@ PY
         if [ ! -f "$CHECK_TEXT" ]; then
             echo "[env.sh] missing check_text.py at $CHECK_TEXT" >&2
             exit 1
+        fi
+        _has_fix=0
+        _md_only=1
+        _path_cnt=0
+        for _a in "$@"; do
+            if [ "$_a" = "--fix" ]; then
+                _has_fix=1
+            elif [ "${_a#-}" = "$_a" ]; then
+                _path_cnt=$((_path_cnt + 1))
+                case "$_a" in
+                    *.md) ;;
+                    *) _md_only=0 ;;
+                esac
+            fi
+        done
+        if [ "$_has_fix" -eq 1 ] && \
+           { [ "$_path_cnt" -eq 0 ] || [ "$_md_only" -eq 0 ]; }; then
+            echo "[env.sh] error: 'check-text --fix' requires explicit" \
+                ".md paths (do not run --fix on C sources)." >&2
+            exit 2
         fi
         exec python3 "$CHECK_TEXT" --root "$ROOT" "$@"
         ;;

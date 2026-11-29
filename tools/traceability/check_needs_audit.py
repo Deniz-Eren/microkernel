@@ -258,7 +258,7 @@ def audit_needs(needs: dict[str, dict[str, Any]]) -> list[tuple[str, int, str]]:
                 )
             )
 
-        # 5. Missing parent item (supports both parent_need and parent_needs)
+        # 5. Missing or unexpected parent item (catches unclosed MyST fences)
         parents: list[str] = []
         single_parent = need.get("parent_need")
         if isinstance(single_parent, str) and single_parent:
@@ -273,6 +273,15 @@ def audit_needs(needs: dict[str, dict[str, Any]]) -> list[tuple[str, int, str]]:
                         doc_path,
                         line_no,
                         f"{need_id}: parent_need '{parent}' does not exist",
+                    )
+                )
+            else:
+                findings.append(
+                    (
+                        doc_path,
+                        line_no,
+                        f"{need_id}: unexpectedly nested inside '{parent}' "
+                        "(check for an unclosed MyST fence)",
                     )
                 )
 

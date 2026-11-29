@@ -634,40 +634,65 @@ set_tests_properties(
 )
 
 #------------------------------------------------------------------------------
-# Host-side USB protocol unit test over the Ring 3 module. The clang driver
-# links the hosted CRT and libc that the bare ld.lld rule omits. A freestanding
-# arm64 syntax check proves that the module compiles for both architectures.
+# Helper for host-side C unit tests. Because the top-level toolchain targets
+# freestanding ELF with a bare ld.lld rule, host tests invoke clang directly for
+# x86_64-pc-linux-gnu and can also run an arm64 freestanding syntax check.
 #------------------------------------------------------------------------------
-set(USB_HOST_TEST_BIN ${CMAKE_BINARY_DIR}/usb_host_test.bin)
-add_custom_command(
-    OUTPUT ${USB_HOST_TEST_BIN}
-    COMMAND ${CMAKE_C_COMPILER} -target aarch64-unknown-none-elf -ffreestanding
-            -nostdinc -isystem ${CLANG_RESOURCE_DIR}/include -Wall -Wextra
-            -Werror -fsyntax-only -I${CMAKE_SOURCE_DIR}/servers/usbserv
-            ${CMAKE_SOURCE_DIR}/servers/usbserv/usb_ch9.c
-            ${CMAKE_SOURCE_DIR}/servers/usbserv/usb_cdc.c
-            ${CMAKE_SOURCE_DIR}/servers/usbserv/usb_ring.c
-            ${CMAKE_SOURCE_DIR}/servers/usbserv/dwc2.c
-    COMMAND ${CMAKE_C_COMPILER} -target x86_64-pc-linux-gnu -O2 -Wall -Wextra
-            -Werror -I${CMAKE_SOURCE_DIR}/servers/usbserv
-            ${CMAKE_SOURCE_DIR}/tests/usbtest/test_usb.c
-            ${CMAKE_SOURCE_DIR}/servers/usbserv/usb_ch9.c
-            ${CMAKE_SOURCE_DIR}/servers/usbserv/usb_cdc.c
-            ${CMAKE_SOURCE_DIR}/servers/usbserv/usb_ring.c
-            ${CMAKE_SOURCE_DIR}/servers/usbserv/dwc2.c
-            -o ${USB_HOST_TEST_BIN}
-    DEPENDS tests/usbtest/test_usb.c servers/usbserv/usb_ch9.c
-            servers/usbserv/usb_cdc.c servers/usbserv/usb_ring.c
-            servers/usbserv/dwc2.c servers/usbserv/dwc2.h
-            servers/usbserv/dwc2_regs.h servers/usbserv/usb.h
-    COMMENT "Building the host-side USB protocol unit test"
-    VERBATIM
-)
-add_custom_target(usb_host_test ALL DEPENDS ${USB_HOST_TEST_BIN})
-add_test(NAME usb.host COMMAND ${USB_HOST_TEST_BIN})
-set_tests_properties(
-    usb.host
-    PROPERTIES LABELS "usb"
+function(microkernel_add_host_test name)
+    cmake_parse_arguments(HT "" "TEST_NAME"
+        "SOURCES;INCLUDES;DEPENDS;ARM64_SYNTAX_SRCS;LABELS" ${ARGN})
+    set(out_bin "${CMAKE_BINARY_DIR}/${name}.bin")
+    set(inc_flags "")
+    foreach(inc IN LISTS HT_INCLUDES)
+        list(APPEND inc_flags "-I${inc}")
+    endforeach()
+    set(syntax_cmd "")
+    if(HT_ARM64_SYNTAX_SRCS)
+        set(syntax_cmd
+            COMMAND ${CMAKE_C_COMPILER} -target aarch64-unknown-none-elf
+                    -ffreestanding -nostdinc
+                    -isystem ${CLANG_RESOURCE_DIR}/include
+                    -Wall -Wextra -Werror -fsyntax-only
+                    ${inc_flags} ${HT_ARM64_SYNTAX_SRCS})
+    endif()
+    add_custom_command(
+        OUTPUT "${out_bin}"
+        ${syntax_cmd}
+        COMMAND ${CMAKE_C_COMPILER} -target x86_64-pc-linux-gnu -O2
+                -Wall -Wextra -Werror ${inc_flags} ${HT_SOURCES} -o "${out_bin}"
+        DEPENDS ${HT_SOURCES} ${HT_DEPENDS}
+        COMMENT "Building host-side unit test ${name}"
+        VERBATIM
+    )
+    add_custom_target(${name} ALL DEPENDS "${out_bin}")
+    if(NOT HT_TEST_NAME)
+        set(HT_TEST_NAME "${name}")
+    endif()
+    add_test(NAME "${HT_TEST_NAME}" COMMAND "${out_bin}")
+    if(HT_LABELS)
+        set_tests_properties("${HT_TEST_NAME}" PROPERTIES LABELS "${HT_LABELS}")
+    endif()
+endfunction()
+
+microkernel_add_host_test(usb_host_test
+    TEST_NAME usb.host
+    INCLUDES "${CMAKE_SOURCE_DIR}/servers/usbserv"
+    SOURCES
+        "${CMAKE_SOURCE_DIR}/tests/usbtest/test_usb.c"
+        "${CMAKE_SOURCE_DIR}/servers/usbserv/usb_ch9.c"
+        "${CMAKE_SOURCE_DIR}/servers/usbserv/usb_cdc.c"
+        "${CMAKE_SOURCE_DIR}/servers/usbserv/usb_ring.c"
+        "${CMAKE_SOURCE_DIR}/servers/usbserv/dwc2.c"
+    ARM64_SYNTAX_SRCS
+        "${CMAKE_SOURCE_DIR}/servers/usbserv/usb_ch9.c"
+        "${CMAKE_SOURCE_DIR}/servers/usbserv/usb_cdc.c"
+        "${CMAKE_SOURCE_DIR}/servers/usbserv/usb_ring.c"
+        "${CMAKE_SOURCE_DIR}/servers/usbserv/dwc2.c"
+    DEPENDS
+        "${CMAKE_SOURCE_DIR}/servers/usbserv/dwc2.h"
+        "${CMAKE_SOURCE_DIR}/servers/usbserv/dwc2_regs.h"
+        "${CMAKE_SOURCE_DIR}/servers/usbserv/usb.h"
+    LABELS "usb"
 )
 add_test(
     NAME hil.runner

@@ -22,6 +22,13 @@ a Changelog](https://keepachangelog.com).
 
 ### Added
 
+- Added `./scripts/env.sh lint` and `./scripts/env.sh ctest`, guarded
+  `check-text --fix` to explicit Markdown paths, added MyST inline-fence,
+  doubled-list-marker, and Doxygen stray-star guards to
+  `scripts/hooks/pre-commit`, added nested-need detection to
+  `tools/traceability/check_needs_audit.py` and its unit test, added the
+  `microkernel_add_host_test` CMake helper, and added architecture naming,
+  task-closure, and hardware-verification rules to `AGENTS.md`.
 - Added tracked git hooks `scripts/hooks/pre-commit` and
   `scripts/hooks/commit-msg` plus check-before-install
   `scripts/install-git-hooks.sh` (`--check`), recorded `WDR_0014`, bumped

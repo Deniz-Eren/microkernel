@@ -119,6 +119,14 @@ class CheckNeedsAuditTests(unittest.TestCase):
         findings = audit_needs(model)
         self.assertTrue(any("decision filename" in m for _, _, m in findings))
 
+    def test_nested_need_fails_audit(self) -> None:
+        model = _make_valid_model()
+        model["SWR_PROC_0001"]["parent_need"] = "SYS_PROC_0001"
+        findings = audit_needs(model)
+        self.assertTrue(
+            any("unexpectedly nested" in m for _, _, m in findings)
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

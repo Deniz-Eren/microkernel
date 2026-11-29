@@ -102,7 +102,24 @@ while IFS= read -r f; do
     fi
 
     case "$f" in
+        *.c|*.h)
+            if grep -nE '^[[:space:]]*\*[[:space:]]+.*[^/]\*[[:space:]]*$' \
+               "$f" >/dev/null 2>&1; then
+                echo "FAIL  $f: stray '*' at end of Doxygen comment line" >&2
+                doc_fail=1
+            fi
+            ;;
         *.md)
+            if grep -nE '[^[:space:]`][[:space:]]*```[[:space:]]*$' \
+               "$f" >/dev/null 2>&1; then
+                echo "FAIL  $f: inline closing code/MyST fence on prose line" >&2
+                doc_fail=1
+            fi
+            if grep -nE '^[[:space:]]*(-\s+-|[0-9]+\.[[:space:]]+[0-9]+\.) ' \
+               "$f" >/dev/null 2>&1; then
+                echo "FAIL  $f: doubled Markdown list marker" >&2
+                doc_fail=1
+            fi
             body=$(strip_fences "$f")
             dir=$(dirname "$f")
             if strip_code <<<"$body" |
