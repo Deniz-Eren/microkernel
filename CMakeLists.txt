@@ -472,13 +472,22 @@ else()
     # Kernel-only builds link the portable core modules listed in
     # cmake/arch/<arch>.cmake until the architecture userland port operates.
     list(APPEND KERNEL_CORE_SRCS ${MICROKERNEL_KERNEL_CORE_SRCS})
+    if(MICROKERNEL_COVERAGE)
+        list(APPEND KERNEL_CORE_SRCS ${CMAKE_SOURCE_DIR}/kernel/core/cov.c)
+    endif()
 endif()
 if(MICROKERNEL_COVERAGE)
     foreach(src IN LISTS KERNEL_CORE_SRCS)
         get_filename_component(fname "${src}" NAME)
         if(fname STREQUAL "cov.c")
-            set_source_files_properties("${src}" PROPERTIES
-                COMPILE_OPTIONS "-DMICROKERNEL_COVERAGE=1")
+            if(MICROKERNEL_BUILD_USERLAND)
+                set_source_files_properties("${src}" PROPERTIES
+                    COMPILE_OPTIONS "-DMICROKERNEL_COVERAGE=1")
+            else()
+                set_source_files_properties("${src}" PROPERTIES
+                    COMPILE_OPTIONS
+                    "-DMICROKERNEL_COVERAGE=1;-DMICROKERNEL_COV_KERNEL_ONLY=1")
+            endif()
         else()
             set_source_files_properties("${src}" PROPERTIES
                 COMPILE_OPTIONS "${COV_INSTR_FLAGS}")

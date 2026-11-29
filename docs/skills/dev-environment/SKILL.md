@@ -38,6 +38,7 @@ container.
 | `./scripts/env.sh ctest [args]` | Run CTest on `build/<arch>/` (`--docs`) |
 | `./scripts/env.sh test [args]` | Start QEMU ([cmake](../cmake/SKILL.md)) |
 | `./scripts/env.sh test-fast '<re>'` | Fast QEMU test (`--fail-on-fail`) |
+| `./scripts/env.sh coverage` | LLVM coverage for `x86-64` or `--arch arm64` |
 | `./scripts/env.sh next-ids` | Write next free traceability IDs |
 | `./scripts/env.sh task TSK_NNNN` | Write one task from `TASKS.md` |
 | `./scripts/env.sh libc-exports [re]` | List exported `libc.so` symbols |

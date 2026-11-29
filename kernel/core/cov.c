@@ -9,7 +9,9 @@
  */
 
 #include <kernel/cov.h>
+#ifndef MICROKERNEL_COV_KERNEL_ONLY
 #include <kernel/sched.h>
+#endif
 #include <sys/errno.h>
 
 /* need:: COMP_DOCS_0004 */
@@ -19,7 +21,9 @@
 #include <kernel/arch.h>
 #include <kernel/printk.h>
 #include <kernel/string.h>
+#ifndef MICROKERNEL_COV_KERNEL_ONLY
 #include <kernel/uaccess.h>
+#endif
 #include <stddef.h>
 #include <sys/microkernel.h>
 
@@ -227,6 +231,7 @@ static void fill_header(struct llvm_prof_raw_hdr *hdr,
     hdr->value_kind_last = LLVM_PROF_VALUE_KIND_LAST;
 }
 
+#ifndef MICROKERNEL_COV_KERNEL_ONLY
 static int stream_user_range(b64_stream_t *st, uint64_t pml4_phys,
                              uint64_t uaddr, uint64_t len) {
     uint8_t buf[256];
@@ -281,6 +286,12 @@ void cov_dump_proc(pcb_t *p) {
     emit_frame_end();
     console_unlock_irqrestore(cf);
 }
+#endif
+
+void cov_emit_complete(void) {
+    static const char done_marker[] = "\n@@COV_COMPLETE@@\n";
+    console_write_locked(done_marker, sizeof(done_marker) - 1u);
+}
 
 void cov_dump_kernel(void) {
     struct __k_cov_desc d;
@@ -320,6 +331,7 @@ void cov_dump_kernel(void) {
     console_unlock_irqrestore(cf);
 }
 
+#ifndef MICROKERNEL_COV_KERNEL_ONLY
 long sys_cov_write(uint64_t op, uint64_t arg) {
     pcb_t *cur = proc_current();
     if (!cur) {
@@ -346,12 +358,12 @@ long sys_cov_write(uint64_t op, uint64_t arg) {
             }
         }
         cov_dump_kernel();
-        static const char done_marker[] = "\n@@COV_COMPLETE@@\n";
-        console_write_locked(done_marker, sizeof(done_marker) - 1u);
+        cov_emit_complete();
         return 0;
     }
     return -EINVAL;
 }
+#endif
 
 #else
 
@@ -361,11 +373,14 @@ long sys_cov_write(uint64_t op, uint64_t arg) {
     return -ENOSYS;
 }
 
-void cov_dump_proc(pcb_t *p) {
+void cov_dump_proc(struct pcb *p) {
     (void)p;
 }
 
 void cov_dump_kernel(void) {
+}
+
+void cov_emit_complete(void) {
 }
 
 #endif

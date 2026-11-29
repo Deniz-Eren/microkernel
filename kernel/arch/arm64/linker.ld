@@ -33,6 +33,29 @@ SECTIONS
         *(.data .data.*)
     }
 
+    /* LLVM source-based coverage sections (empty unless MICROKERNEL_COVERAGE).
+     */
+    . = ALIGN(8);
+    __llvm_prf_data : {
+        __start___llvm_prf_data = .;
+        KEEP(*(__llvm_prf_data))
+        __stop___llvm_prf_data = .;
+    }
+
+    . = ALIGN(8);
+    __llvm_prf_cnts : {
+        __start___llvm_prf_cnts = .;
+        KEEP(*(__llvm_prf_cnts))
+        __stop___llvm_prf_cnts = .;
+    }
+
+    . = ALIGN(8);
+    __llvm_prf_names : {
+        __start___llvm_prf_names = .;
+        KEEP(*(__llvm_prf_names))
+        __stop___llvm_prf_names = .;
+    }
+
     . = ALIGN(4096);
     __bss_start = .;
     .bss (NOLOAD) : {

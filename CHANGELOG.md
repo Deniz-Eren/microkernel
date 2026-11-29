@@ -22,6 +22,11 @@ a Changelog](https://keepachangelog.com).
 
 ### Added
 
+- Added LLVM source-based kernel coverage support for `arm64` QEMU (`raspi4b`)
+  via `./scripts/env.sh --arch arm64 coverage`, exporting `__llvm_prf_*`
+  sections in `kernel/arch/arm64/linker.ld`, adding kernel-only
+  `cov_dump_kernel` and `cov_emit_complete` framing in `kernel/core/cov.c`, and
+  emitting coverage reports under `build/arm64-cov/coverage/`.
 - Added the `arm64-bcm2711-hw` and `usb-device-host` specification-backed
   hardware skills under `docs/skills/` with canonical root specification maps,
   factual TSV traceability manifests, offline validators (`--audit-repo`), and

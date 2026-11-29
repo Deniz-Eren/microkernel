@@ -257,14 +257,24 @@ EOF
             cmake --build "$CDIR"
             rm -rf "${CDIR}/coverage"
             mkdir -p "${CDIR}/coverage/raw"
-            python3 tests/test_runner.py \
-                --arch "$ARCH" \
-                --iso "${CDIR}/microkernel.iso" \
-                --blk-img "${CDIR}/test-blk.img" \
-                --timeout 420 \
-                --expect-file scripts/qemu-expects.txt \
-                --cov-out "${CDIR}/coverage/raw" \
-                --wait-cov
+            if [ "$ARCH" = "arm64" ]; then
+                python3 tests/test_runner.py \
+                    --arch arm64 \
+                    --kernel "${CDIR}/kernel.elf" \
+                    --timeout 60 \
+                    --expect "\[OK\] arm64 raspi4b GIC timer MMU IPC verified" \
+                    --cov-out "${CDIR}/coverage/raw" \
+                    --wait-cov
+            else
+                python3 tests/test_runner.py \
+                    --arch "$ARCH" \
+                    --iso "${CDIR}/microkernel.iso" \
+                    --blk-img "${CDIR}/test-blk.img" \
+                    --timeout 420 \
+                    --expect-file scripts/qemu-expects.txt \
+                    --cov-out "${CDIR}/coverage/raw" \
+                    --wait-cov
+            fi
             python3 tools/coverage/generate_report.py \
                 --raw-dir "${CDIR}/coverage/raw" \
                 --build-dir "$CDIR" \

@@ -12,6 +12,7 @@
 
 #include <stdint.h>
 #include <kernel/arch.h>
+#include <kernel/cov.h>
 #include <kernel/printk.h>
 #include "../../core/channel.h"
 #include "arm64.h"
@@ -60,5 +61,9 @@ void kmain_arm64(uint64_t dtb_phys) {
     printk("[microkernel] arm64 timer tick %llu delivered\n",
            (unsigned long long)arm64_timer_ticks());
     printk("[OK] arm64 raspi4b GIC timer MMU IPC verified\n");
+#ifdef MICROKERNEL_COVERAGE
+    cov_dump_kernel();
+    cov_emit_complete();
+#endif
     arch_cpu_halt();
 }

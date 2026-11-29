@@ -19,3 +19,4 @@ struct pcb;
 long sys_cov_write(uint64_t op, uint64_t arg);
 void cov_dump_proc(struct pcb *p);
 void cov_dump_kernel(void);
+void cov_emit_complete(void);
