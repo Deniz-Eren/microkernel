@@ -21,6 +21,24 @@ initial IDs or links.
 :columns: id; title; status; traces as "Traces to"; traces_back as "Traced by"
 ```
 
+### RDM_0009 — Ring 3 dynamic ELF loader and shared libraries
+
+```{roadmap} Ring 3 dynamic ELF loader and shared libraries
+---
+id: RDM_0009
+status: done
+traces: >
+  BDR_0003, BDR_0004, ADR_0002, ADR_0054, ADR_0055, ADR_0056, SYS_BOOT_0001,
+  SYS_PROC_0001, SYS_MEM_0001, SYS_IPC_0001, SYS_LIBC_0001
+---
+
+Add kernel `PT_INTERP` and SysV `auxv` handoff with no new Ring 0 syscalls. Make
+a freestanding Ring 3 `/boot/ld.so` dynamic linker. Compile shared `libc.so`,
+`libz.so.1`, `libcrypto.so.3`, and `libssl.so.3` into the sysroot and
+`boot.tar`. Link OpenSSH Portable and `bin/` utilities dynamically while boot
+servers stay static ({need}`ADR_0002`, {need}`ADR_0054`).
+```
+
 ### TSK_0071 — Make board-configurable host HIL runner in tools/hil/
 
 ```{task} Make board-configurable host HIL runner in tools/hil/

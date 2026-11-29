@@ -21,24 +21,6 @@ specifications through `:traces:`.
 :columns: id; title; status; traces as "Traces to"; traces_back as "Traced by"
 ```
 
-### RDM_0009 — Ring 3 dynamic ELF loader and shared libraries
-
-```{roadmap} Ring 3 dynamic ELF loader and shared libraries
----
-id: RDM_0009
-status: open
-traces: >
-  BDR_0003, BDR_0004, ADR_0002, ADR_0054, ADR_0055, ADR_0056, SYS_BOOT_0001,
-  SYS_PROC_0001, SYS_MEM_0001, SYS_IPC_0001, SYS_LIBC_0001
----
-
-Add kernel `PT_INTERP` and SysV `auxv` handoff with no new Ring 0 syscalls. Make
-a freestanding Ring 3 `/boot/ld.so` dynamic linker. Compile shared `libc.so`,
-`libz.so.1`, `libcrypto.so.3`, and `libssl.so.3` into the sysroot and
-`boot.tar`. Link OpenSSH Portable and `bin/` utilities dynamically while boot
-servers stay static ({need}`ADR_0002`, {need}`ADR_0054`).
-```
-
 ### RDM_0011 — Post-POSIX runtime utilities and third-party user-space tools
 
 ```{roadmap} Post-POSIX runtime utilities and third-party user-space tools
@@ -94,9 +76,9 @@ tmux, then Neovim with PUC Lua 5.1. Verify each tool over SSH and nested PTYs
 ({need}`WDR_0012`, {need}`ADR_0060`).
 ```
 
-### RDM_0008 — Platform abstraction and future 64-bit ARM (arm64) target
+### RDM_0008 — Platform abstraction and the 64-bit ARM (arm64) target
 
-```{roadmap} Platform abstraction and future 64-bit ARM (arm64) target
+```{roadmap} Platform abstraction and the 64-bit ARM (arm64) target
 ---
 id: RDM_0008
 status: open
@@ -105,10 +87,12 @@ traces: >
   SYS_LIBC_0001
 ---
 
-Keep `x86-64` as the active target and isolate architecture code in `x86-64`
-platform folders. Add a future 64-bit ARM (`arm64`) target for QEMU `virt`
-(`EL1`/`EL0`, `TTBR0`/`TTBR1`, GIC, Generic Timer, `svc #0`, `TPIDR_EL0`, and
-MMIO `PL011` UART) with no 32-bit `x86` ({need}`ADR_0024`).
+Keep `x86-64` as the full-system target and isolate architecture code in
+`x86-64` and `arm64` platform folders. The `arm64` kernel-only build operates on
+QEMU `-M raspi4b` with the `EL1` boot, `TTBR0`/`TTBR1`, GIC, and Generic Timer.
+Extend the `arm64` target to Ring 3 user space with `EL0`, `svc #0`, and
+`TPIDR_EL0`. Add the MMIO `PL011` UART for QEMU `virt` with no 32-bit `x86`
+({need}`ADR_0024`).
 ```
 
 ### RDM_0010 — QEMU-first ARM64 startup and automatic Raspberry Pi 400 HIL

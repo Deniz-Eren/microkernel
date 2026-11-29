@@ -2,11 +2,12 @@
 
 ## Mission
 
-`microkernel` is a small, testable 64-bit microkernel operating system. At this
-time, it targets `x86-64`, with future `arm64` planned. The Ring 0 kernel stays
-small and gives only scheduling, synchronous IPC, threads, signals, and W^X
-memory management. All higher-level servers and executables operate as isolated
-Ring 3 processes that send messages to each other.
+`microkernel` is a small, testable 64-bit microkernel operating system. It
+targets `x86-64` and `arm64`. The full Ring 3 system runs on `x86-64` in QEMU,
+and the `arm64` kernel runs on QEMU `-M raspi4b`. The Ring 0 kernel stays small
+and gives only scheduling, synchronous IPC, threads, signals, and W^X memory
+management. All higher-level servers and executables operate as isolated Ring 3
+processes that send messages to each other.
 
 ## Principles
 

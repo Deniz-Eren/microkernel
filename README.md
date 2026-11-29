@@ -1,12 +1,13 @@
 # Microkernel — Freestanding 64-Bit Microkernel
 
-Microkernel is a preemptive 64-bit operating system in freestanding C17. At this
-time, it targets `x86-64`, with future 64-bit ARM (`arm64`) on the
-[roadmap](docs/records/ROADMAP.md). User space targets compatibility with
-interfaces from **POSIX.1-2024 (IEEE Std 1003.1-2024 / ISO/IEC/IEEE
-9945:2026)**. The Ring 0 kernel stays small. System servers and executables
-operate as isolated Ring 3 processes that communicate through synchronous IPC
-channels.
+Microkernel is a preemptive 64-bit operating system in freestanding C17 that
+targets `x86-64` and `arm64`. The `x86-64` build runs the full Ring 3 system in
+QEMU. The `arm64` build runs the Ring 0 kernel on QEMU `-M raspi4b`, with the
+full Ring 3 port on the [roadmap](docs/records/ROADMAP.md). User space targets
+compatibility with interfaces from **POSIX.1-2024 (IEEE Std 1003.1-2024 /
+ISO/IEC/IEEE 9945:2026)**. The Ring 0 kernel stays small. System servers and
+executables operate as isolated Ring 3 processes that communicate through
+synchronous IPC channels.
 
 The project uses a closed **Blueprint -> Fabricator -> Testbed -> Checks** loop.
 AI agents operate this loop in a repeatable **Podman** container
@@ -64,7 +65,8 @@ the system interface in the Sphinx-Needs traceability model (`docs/`):
 ### 2. The Fabricator (Podman, LLVM, and four-step build)
 
 **LLVM** (`clang`, `ld.lld`, `llvm-objdump`) with **CMake** and **Ninja**
-(`cmake/clang-x86-64.cmake`, `cmake/arch/x86-64.cmake`) compiles freestanding
+(`cmake/clang-x86-64.cmake`, `cmake/arch/x86-64.cmake`,
+`cmake/clang-aarch64.cmake`, and `cmake/arch/arm64.cmake`) compiles freestanding
 C17 and platform assembly for the target. The build operates in the
 `microkernel-dev` Podman image (`Containerfile`) with no host headers or host
 libraries in four steps:
@@ -91,6 +93,11 @@ IRQ 8 driver pulses, clocks, timers, pthreads, and TLS. It also does tests for
 `fork`, `execve`, `pipe2`, `ppoll`, `<aio.h>`, deferred cancellation,
 `<stdio.h>` mutexes, and Issue 8 C17 `libc`. A kernel panic or a missing pattern
 gives exit code 1.
+
+CTest `boot.arm64` boots the `arm64` kernel `build/arm64/kernel.elf` from
+`scripts/build-arm64.sh` in QEMU `-M raspi4b` over `-serial stdio`. It checks
+the `EL1` boot, the GIC-400 dispatch, the timer tick, and the IPC round trip
+markers.
 
 ### 4. Quality checks and the agent workflow
 
