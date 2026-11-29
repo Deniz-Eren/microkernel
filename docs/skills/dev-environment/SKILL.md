@@ -30,9 +30,10 @@ container.
 
 | Command | Task |
 | --- | --- |
-| `./scripts/env.sh configure [args]` | Configure `build/` in the container |
-| `./scripts/env.sh build [args]` | Incremental build of all targets |
-| `./scripts/env.sh build-code [args]` | Fast C and ISO build (skips Sphinx) |
+| `./scripts/env.sh configure [args]` | Configure `build/<arch>/` |
+| `./scripts/env.sh build [args]` | Configure if needed and build |
+| `./scripts/env.sh build-code [args]` | Fast C/ISO build (skips Sphinx) |
+| `./scripts/env.sh docs [args]` | Build Sphinx docs in `build/docs/` |
 | `./scripts/env.sh test [args]` | Start QEMU ([cmake](../cmake/SKILL.md)) |
 | `./scripts/env.sh test-fast '<re>'` | Fast QEMU test (`--fail-on-fail`) |
 | `./scripts/env.sh next-ids` | Write next free traceability IDs |
@@ -41,13 +42,13 @@ container.
 | `./scripts/env.sh check-text` | Start `check_text.py --root .` |
 | `./scripts/env.sh check-ste` | Start `tools/check_ste.py --root .` |
 | `./scripts/env.sh check-fast` | All format, text, STE, and unit checks |
-| `./scripts/env.sh clean` | Remove `build/` and `sysroot/` |
+| `./scripts/env.sh clean` | Remove `build/` and legacy directories |
 | `./scripts/env.sh shell` | Interactive shell (no arguments) |
 | `./scripts/enter-dev.sh` | Same as `env.sh shell` |
 | `./scripts/env.sh <cmd...>` | Start a specified command in the container |
 
 Give commands directly to `./scripts/env.sh <cmd...>` (for example
-`./scripts/env.sh llvm-readelf -d build/ld.so`). Do not give commands to
+`./scripts/env.sh llvm-readelf -d build/x86-64/ld.so`). Do not give commands to
 `./scripts/env.sh shell`, and do not give host `/tmp/...` paths to container
 commands (Podman mounts only the repository root at `/workspace`). Remove
 container-created directories under `build/` with `./scripts/env.sh rm -rf` or

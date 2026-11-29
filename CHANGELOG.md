@@ -61,10 +61,22 @@ a Changelog](https://keepachangelog.com).
 
 ### Removed
 
+- Removed `scripts/build-arm64.sh` and the nested `MICROKERNEL_BUILD_ARM64`
+  option in favor of symmetric `build/x86-64/` and `build/arm64/` CMake trees.
 - Removed `scripts/install-hooks.sh` in favor of `scripts/install-git-hooks.sh`
   (`WDR_0014`).
 
 ### Changed
+
+- Unified the CMake build into symmetric `build/x86-64/` and `build/arm64/`
+  trees with per-architecture `build/<arch>/sysroot/`, standalone
+  architecture-independent Sphinx docs in `build/docs/` (`./scripts/env.sh
+  docs`), `CMakePresets.json`, orthogonal options (`MICROKERNEL_BUILD_USERLAND`,
+  `MICROKERNEL_BUILD_DOCS`, `MICROKERNEL_BUILD_HOST_TESTS`),
+  `DOCS_AUTO_INSTALL=ON` by default, automatic configure on clean builds in
+  `scripts/env.sh` and `scripts/build-agent.sh`, per-architecture `clang-tidy`
+  and CTest runs, `arm64` support in `tests/test_runner.py`, and immediate QEMU
+  exit on match in `tests/boot/test_arm64_boot.py`.
 
 - Updated `./scripts/env.sh` so `check-fast` collects all format, text, STE, and
   fast CTest errors in one pass, `clean` removes container-created `build/`

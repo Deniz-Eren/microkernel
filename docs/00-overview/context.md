@@ -192,9 +192,10 @@ flowchart TD
 - `CMakeLists.txt`: Controls the four-step OS build (`libc/`, `servers/`,
   `tests/`, `kernel/`, `scripts/mk_boot_tar.py`, `iso/boot/grub/grub.cfg`) and
   connects `docs/` and CTest.
-- `build/boot.tar`: Keeps Ring 3 servers and test executables for the kernel ELF
-  loader.
-- `build/compile_commands.json`: Exported at configure time for `clang-tidy`.
+- `build/x86-64/boot.tar`: Keeps Ring 3 servers and test executables for the
+  kernel ELF loader.
+- `build/<arch>/compile_commands.json`: Exported at configure time for
+  `clang-tidy`.
 - `scripts/build-agent.sh`, `scripts/install-git-hooks.sh`, and
   `scripts/hooks/`: Start format checks, `check_text.py --root .`,
   `tools/check_ste.py --root .`, build with Sphinx `-W`, headless QEMU tests,

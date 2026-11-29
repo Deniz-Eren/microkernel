@@ -76,10 +76,11 @@ if os.path.exists(mon):
     os.unlink(mon)
 p = subprocess.Popen([
     "qemu-system-x86_64", "-machine", "q35", "-m", "256M", "-smp", "2",
-    "-cpu", "max", "-cdrom", "build/microkernel.iso",
+    "-cpu", "max", "-cdrom", "build/x86-64/microkernel.iso",
     "-serial", "file:/tmp/qserial.log", "-display", "none",
     "-no-reboot", "-no-shutdown", "-monitor", f"unix:{mon},server,nowait",
-    "-drive", "id=hd0,file=/workspace/build/test-blk.img,if=none,format=raw",
+    "-drive",
+    "id=hd0,file=/workspace/build/x86-64/test-blk.img,if=none,format=raw",
     "-device", "virtio-blk-pci,drive=hd0,disable-legacy=on",
 ])
 time.sleep(10)
@@ -123,26 +124,28 @@ Examine these register fields on each CPU:
 - **`RDI`, `RSI`, `RAX`, `RCX`, `RDX`:** Function arguments and ticket spinlock
   counters (`next` and `serving`).
 
-## 4. Map addresses to `build/kernel.elf` or Ring 3 ELFs
+## 4. Map addresses to `build/x86-64/kernel.elf` or Ring 3 ELFs
 
 Map a stalled `RIP` or fault address to functions, disassembly, and global lock
 or table symbols:
 
 ```bash
 ./scripts/env.sh bash -c '
-llvm-addr2line -e build/kernel.elf -f -i 0xffffffff800107f2 0xffffffff8000f000
+llvm-addr2line -e build/x86-64/kernel.elf -f -i \
+    0xffffffff800107f2 0xffffffff8000f000
 llvm-objdump -d --start-address=0xffffffff800107c0 \
-    --stop-address=0xffffffff80010820 build/kernel.elf
-llvm-nm -n build/kernel.elf | \
+    --stop-address=0xffffffff80010820 build/x86-64/kernel.elf
+llvm-nm -n build/x86-64/kernel.elf | \
     grep -E "g_ipc_lock|g_channels|g_proc_lock|g_sched_lock"
 '
 ```
 
 For a Ring 3 fault (`RIP < 0x800000000000`), subtract `ELF_DYN_BASE`
 (`0x400000`) for a primary executable or `ELF_INTERP_BASE` (`0x18000000`) for
-`/boot/ld.so`. Then start `./scripts/env.sh llvm-addr2line -e build/<elf> -f -i
-0x<offset>`. In freestanding `/boot/ld.so`, write temporary debug lines with
-`SYS_DEBUG_LOG` so serial output shows when a test connects `fd 1` to a pipe.
+`/boot/ld.so`. Then start `./scripts/env.sh llvm-addr2line -e build/x86-64/<elf>
+-f -i 0x<offset>`. In freestanding `/boot/ld.so`, write temporary debug lines
+with `SYS_DEBUG_LOG` so serial output shows when a test connects `fd 1` to a
+pipe.
 
 Compare the lock acquisition sequence with `ADR_0027` (`g_proc_lock` ->
 `g_ipc_lock` -> `g_sched_lock`, and `g_proc_lock` -> `g_futex_lock` ->
@@ -159,6 +162,6 @@ If the monitor shows corrupt kernel state from a previous step:
 2. Compile the kernel and start a short `timeout 12 qemu-system-x86_64 ...`
    capture piped to `grep -E '\[BUG\]|\[FAIL\]'`.
 3. Map the output caller address to source lines with `llvm-addr2line -e
-   build/kernel.elf`.
+   build/x86-64/kernel.elf`.
 4. Repair the root cause and remove all temporary `printk` lines before you
    start `./scripts/formatter-agent.sh --fix` and `./scripts/build-agent.sh`.

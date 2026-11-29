@@ -27,14 +27,16 @@
 # need:: VER_DOCS_0005 VER_DOCS_0006
 """Headless QEMU serial-output assertion harness for Microkernel.
 
-Boots build/microkernel.iso with TCG software emulation (no KVM required), pipes
-the serial console to stdout, and asserts that an ordered list of regex patterns
-appears on the serial line. Exits 0 on success.
+Boots build/x86-64/microkernel.iso (or build/arm64/kernel.elf with --arch arm64)
+with TCG software emulation (no KVM required), pipes the serial console to
+stdout, and asserts that an ordered list of regex patterns appears on the serial
+line. Exits 0 on success.
 
 Usage:
-    test_runner.py [--iso build/microkernel.iso] [--timeout 120]
-                   --expect 'regex' [--expect-file path] [--cov-out dir
-                   --wait-cov] [--extra-qemu-arg '...']
+    test_runner.py [--arch x86-64|arm64] [--iso build/x86-64/microkernel.iso]
+                   [--kernel build/arm64/kernel.elf] [--timeout 120] --expect
+                   'regex' [--expect-file path] [--cov-out dir --wait-cov]
+                   [--extra-qemu-arg '...']
 """
 import argparse
 from pathlib import Path
@@ -86,6 +88,13 @@ ARCH_QEMU_PROFILES = {
             "-m", "256M",
         ],
     },
+    "arm64": {
+        "qemu": "qemu-system-aarch64",
+        "cpu": None,
+        "flags": [
+            "-M", "raspi4b",
+        ],
+    },
 }
 
 
@@ -95,19 +104,28 @@ def build_cmd(args):
         raise SystemExit(f"test_runner: unsupported --arch '{args.arch}'")
     qemu_bin = args.qemu or profile["qemu"]
     cpu_model = args.cpu or profile["cpu"]
-    cmd = (
-        shlex.split(qemu_bin)
-        + list(profile["flags"])
-        + ["-smp", str(args.smp), "-cpu", cpu_model]
-        + [
+    cmd = shlex.split(qemu_bin) + list(profile["flags"])
+    if args.arch == "x86-64":
+        cmd.extend(["-smp", str(args.smp)])
+        if cpu_model:
+            cmd.extend(["-cpu", cpu_model])
+        cmd.extend([
             "-cdrom", args.iso,
             "-serial", "stdio",
             "-display", "none",
             "-no-reboot",
             "-no-shutdown",
             "-monitor", "none",
-        ]
-    )
+        ])
+    else:
+        if cpu_model:
+            cmd.extend(["-cpu", cpu_model])
+        cmd.extend([
+            "-kernel", args.kernel,
+            "-serial", "stdio",
+            "-display", "none",
+            "-no-reboot",
+        ])
     if args.arch == "x86-64" and args.blk_img != "none":
         blk_path = Path(args.blk_img)
         if not blk_path.exists():
@@ -204,23 +222,24 @@ def _print_crash_diagnostics(
                 print(
                     "[test_runner] Ring 3 interpreter fault hint: "
                     f"rip-0x18000000=0x{off:x} -> "
-                    f"./scripts/env.sh llvm-addr2line -e build/ld.so -f -i "
-                    f"0x{off:x}"
+                    f"./scripts/env.sh llvm-addr2line -e "
+                    f"build/x86-64/ld.so -f -i 0x{off:x}"
                 )
             elif rip_val >= 0x400000:
                 off = rip_val - 0x400000
                 print(
                     "[test_runner] Ring 3 ET_DYN fault hint: "
                     f"rip-0x400000=0x{off:x} -> "
-                    "./scripts/env.sh llvm-addr2line -e build/<elf> -f -i "
-                    f"0x{off:x}"
+                    "./scripts/env.sh llvm-addr2line -e "
+                    f"build/x86-64/<elf> -f -i 0x{off:x}"
                 )
 
 
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--arch", default="x86-64")
-    ap.add_argument("--iso", default="build/microkernel.iso")
+    ap.add_argument("--iso", default="build/x86-64/microkernel.iso")
+    ap.add_argument("--kernel", default="build/arm64/kernel.elf")
     ap.add_argument("--timeout", type=float, default=120.0)
     ap.add_argument("--expect", action="append", default=[])
     ap.add_argument("--expect-file", action="append", default=[])
@@ -239,7 +258,7 @@ def main() -> int:
     )
     ap.add_argument(
         "--blk-img",
-        default=str(_ROOT / "build" / "test-blk.img"),
+        default=str(_ROOT / "build" / "x86-64" / "test-blk.img"),
     )
     ap.add_argument("--cpu", default=None)
     ap.add_argument("--smp", type=int, default=2)

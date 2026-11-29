@@ -8,6 +8,7 @@
 #
 
 set(MICROKERNEL_TARGET_TRIPLE "aarch64-unknown-none-elf")
+set(MICROKERNEL_USERLAND_SUPPORTED OFF)
 
 set(MICROKERNEL_USER_ARCH_CFLAGS
     -march=armv8-a

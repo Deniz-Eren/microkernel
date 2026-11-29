@@ -86,12 +86,13 @@ stays baseline-safe before the `x86-64-v3` CPUID gate ({need}`ICD_BOOT_0003`,
 :satisfies: SWR_BOOT_0006
 
 `cmake/arch/arm64.cmake` and `cmake/clang-arm64.cmake` build the Ring 0 `arm64`
-kernel with the `aarch64-unknown-none-elf` triple as a kernel-only build tree.
-`kernel/arch/arm64/boot.S` parks secondary cores, sets the boot stack, and
-clears the BSS at `0x80000`. `kernel/arch/arm64/pl011.c` gives the
-`console_backend_pl011` backend for the BCM2711 `PL011` UART at `0xFE201000`.
-`scripts/build-arm64.sh` produces `build/arm64/kernel.elf` for the raspi4b QEMU
-boot test ({need}`ICD_BOOT_0002`, {need}`ICD_BOOT_0003`, {need}`SWR_BOOT_0006`).
+kernel into `build/arm64/` with the `aarch64-unknown-none-elf` triple and
+`MICROKERNEL_BUILD_USERLAND=OFF`. `kernel/arch/arm64/boot.S` parks secondary
+cores, sets the boot stack, and clears the BSS at `0x80000`.
+`kernel/arch/arm64/pl011.c` gives the `console_backend_pl011` backend for the
+BCM2711 `PL011` UART at `0xFE201000`. The `arm64` CMake tree produces
+`build/arm64/kernel.elf` and registers the `boot.arm64` QEMU test
+({need}`ICD_BOOT_0002`, {need}`ICD_BOOT_0003`, {need}`SWR_BOOT_0006`).
 ```
 
 ```{comp} arm64 EL3 and EL2 boot drop and EL1 exception vectors

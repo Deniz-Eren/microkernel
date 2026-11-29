@@ -9,9 +9,10 @@
 
 """Boot the arm64 kernel in QEMU -M raspi4b and assert serial output.
 
-The test starts qemu-system-aarch64 with the kernel-only arm64 ELF, pipes the
-PL011 serial output (-serial stdio), and matches an ordered list of anchored
-expectations. It fails on QEMU errors, timeouts, or missing lines.
+The test starts qemu-system-aarch64 with the arm64 kernel ELF, pipes the PL011
+serial output (-serial stdio), and matches an ordered list of anchored
+expectations. It terminates QEMU immediately once every expectation matches or a
+fatal fault appears, and fails on QEMU errors, timeouts, or missing lines.
 """
 
 # need:: VER_BOOT_0005 VER_BOOT_0006
@@ -20,9 +21,11 @@ from __future__ import annotations
 
 import argparse
 import re
+import signal
 import subprocess
 import sys
 import threading
+import time
 from pathlib import Path
 
 # Ordered regex expectations anchored to [OK] lines and boot banners.
@@ -36,10 +39,12 @@ EXPECTATIONS = (
 _FATAL = re.compile(r"!!! kernel exception|!!! system halted|\bPANIC:")
 
 
-def run_qemu(qemu: str, kernel: Path, timeout: float) -> tuple[int, list]:
-    """Run QEMU until the kernel halts or the timeout expires.
+def run_qemu(
+    qemu: str, kernel: Path, timeout: float
+) -> tuple[bool, bool, int, list[str]]:
+    """Run QEMU until expectations match, a fault hits, or timeout expires.
 
-    Returns the exit code and the captured serial output as a list of lines.
+    Returns (all_matched, fatal_seen, next_expected_idx, captured_lines).
     """
     cmd = [
         qemu,
@@ -57,31 +62,60 @@ def run_qemu(qemu: str, kernel: Path, timeout: float) -> tuple[int, list]:
         cmd,
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
+        stdin=subprocess.DEVNULL,
         text=True,
+        errors="replace",
     )
+    compiled = [re.compile(pat) for pat in EXPECTATIONS]
     out: list[str] = []
+    state = {"cursor": 0, "fatal": False}
+    done = threading.Event()
 
     def reader() -> None:
         assert proc.stdout is not None
-        for line in proc.stdout:
-            out.append(line)
+        try:
+            for line in proc.stdout:
+                out.append(line)
+                if _FATAL.search(line):
+                    state["fatal"] = True
+                    done.set()
+                    return
+                idx = state["cursor"]
+                if idx < len(compiled) and compiled[idx].search(line):
+                    state["cursor"] = idx + 1
+                    if state["cursor"] >= len(compiled):
+                        done.set()
+                        return
+        except (ValueError, OSError):
+            pass
 
     thread = threading.Thread(target=reader, daemon=True)
     thread.start()
-    try:
-        code = proc.wait(timeout=timeout)
-    except subprocess.TimeoutExpired:
-        proc.kill()
-        code = 0
-    thread.join(timeout=5)
-    return code, out
+
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        if done.is_set() or proc.poll() is not None:
+            break
+        time.sleep(0.05)
+
+    if proc.poll() is None:
+        proc.send_signal(signal.SIGTERM)
+        try:
+            proc.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+            proc.wait(timeout=5)
+
+    thread.join(timeout=2)
+    matched_all = state["cursor"] >= len(compiled) and not state["fatal"]
+    return matched_all, bool(state["fatal"]), int(state["cursor"]), out
 
 
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--kernel", default="build/arm64/kernel.elf")
     ap.add_argument("--qemu", default="qemu-system-aarch64")
-    ap.add_argument("--timeout", type=float, default=120.0)
+    ap.add_argument("--timeout", type=float, default=30.0)
     args, _ = ap.parse_known_args()
 
     kernel = Path(args.kernel)
@@ -89,27 +123,20 @@ def main() -> int:
         print(f"[FAIL] boot.arm64 missing kernel {kernel}")
         return 1
 
-    code, lines = run_qemu(args.qemu, kernel, args.timeout)
+    ok, fatal, cursor, lines = run_qemu(args.qemu, kernel, args.timeout)
     joined = "".join(lines)
-    if _FATAL.search(joined):
+    if fatal or _FATAL.search(joined):
         print("[FAIL] boot.arm64 kernel fault on serial output")
         print(joined)
         return 1
 
-    cursor = 0
-    for pattern in EXPECTATIONS:
-        match = None
-        for i in range(cursor, len(lines)):
-            if re.search(pattern, lines[i]):
-                match = i
-                break
-        if match is None:
-            print(f"[FAIL] boot.arm64 expectation not met: {pattern}")
-            print(joined)
-            return 1
-        cursor = match + 1
+    if not ok:
+        pattern = EXPECTATIONS[min(cursor, len(EXPECTATIONS) - 1)]
+        print(f"[FAIL] boot.arm64 expectation not met: {pattern}")
+        print(joined)
+        return 1
 
-    print(f"[OK] boot.arm64 raspi4b boot and serial output verified")
+    print("[OK] boot.arm64 raspi4b boot and serial output verified")
     return 0
 
 

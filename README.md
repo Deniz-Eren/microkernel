@@ -65,39 +65,40 @@ the system interface in the Sphinx-Needs traceability model (`docs/`):
 ### 2. The Fabricator (Podman, LLVM, and four-step build)
 
 **LLVM** (`clang`, `ld.lld`, `llvm-objdump`) with **CMake** and **Ninja**
-(`cmake/clang-x86-64.cmake`, `cmake/arch/x86-64.cmake`,
-`cmake/clang-aarch64.cmake`, and `cmake/arch/arm64.cmake`) compiles freestanding
-C17 and platform assembly for the target. The build operates in the
-`microkernel-dev` Podman image (`Containerfile`) with no host headers or host
-libraries in four steps:
+(`CMakePresets.json`, `cmake/clang-x86-64.cmake`, `cmake/arch/x86-64.cmake`,
+`cmake/clang-arm64.cmake`, and `cmake/arch/arm64.cmake`) compiles freestanding
+C17 and platform assembly for each target into symmetric build trees
+(`build/x86-64/` and `build/arm64/`, each with its own `sysroot/`). The build
+operates in the `microkernel-dev` Podman image (`Containerfile`) with no host
+headers or host libraries in four steps:
 
 1. **Headers:** CMake installs public `libc/include/` headers and Clang
-   freestanding headers into `sysroot/usr/include`.
-2. **C library:** CMake compiles `libc.a` and `crt0.o` against the sysroot into
-   `sysroot/usr/lib`.
-3. **User space:** CMake links Ring 3 servers (`servers/`) and test executables
-   (`tests/`) statically against `libc.a` and puts them into an uncompressed
-   POSIX `ustar` archive (`build/boot.tar`).
-4. **Kernel and ISO:** CMake links `kernel.elf` at higher-half
-   `0xFFFFFFFF80000000`. Then `grub-mkrescue` puts `kernel.elf` and `boot.tar`
-   into a bootable Multiboot2 ISO (`build/microkernel.iso`).
+   freestanding headers into `build/<arch>/sysroot/usr/include`.
+2. **C library:** CMake compiles `libc.a`, `libc.so`, `crt0.o`, and
+   `/boot/ld.so` against the sysroot into `build/<arch>/sysroot/usr/lib` and
+   `build/<arch>/`.
+3. **User space:** CMake links Ring 3 servers (`servers/`), utilities (`bin/`),
+   and test executables (`tests/`) against the sysroot and puts them into an
+   uncompressed POSIX `ustar` archive (`build/x86-64/boot.tar`).
+4. **Kernel and ISO:** CMake links `build/<arch>/kernel.elf`. For `x86-64`,
+   `grub-mkrescue` puts `kernel.elf` and `boot.tar` into a bootable Multiboot2
+   ISO (`build/x86-64/microkernel.iso`).
 
 ### 3. The Testbed (headless QEMU serial tests)
 
 **QEMU** (`x86-64` `q35`, Local APIC, IOAPIC, CMOS RTC) boots
-`build/microkernel.iso` headless in the container with no KVM requirement. The
-Python harness (`tests/test_runner.py`) reads `COM1` serial output and makes
-sure that ordered `[OK]` patterns show. The test suite does tests for boot, W^X
-and COW page faults, IPC name lookup, and signals. It also does tests for Ring 3
-IRQ 8 driver pulses, clocks, timers, pthreads, and TLS. It also does tests for
-`fork`, `execve`, `pipe2`, `ppoll`, `<aio.h>`, deferred cancellation,
-`<stdio.h>` mutexes, and Issue 8 C17 `libc`. A kernel panic or a missing pattern
-gives exit code 1.
+`build/x86-64/microkernel.iso` headless in the container with no KVM
+requirement. The Python harness (`tests/test_runner.py`) reads `COM1` serial
+output and makes sure that ordered `[OK]` patterns show. The test suite does
+tests for boot, W^X and COW page faults, IPC name lookup, and signals. It also
+does tests for Ring 3 IRQ 8 driver pulses, clocks, timers, pthreads, and TLS. It
+also does tests for `fork`, `execve`, `pipe2`, `ppoll`, `<aio.h>`, deferred
+cancellation, `<stdio.h>` mutexes, and Issue 8 C17 `libc`. A kernel panic or a
+missing pattern gives exit code 1.
 
-CTest `boot.arm64` boots the `arm64` kernel `build/arm64/kernel.elf` from
-`scripts/build-arm64.sh` in QEMU `-M raspi4b` over `-serial stdio`. It checks
-the `EL1` boot, the GIC-400 dispatch, the timer tick, and the IPC round trip
-markers.
+CTest `boot.arm64` in `build/arm64/` boots `build/arm64/kernel.elf` in QEMU `-M
+raspi4b` over `-serial stdio`. It checks the `EL1` boot, the GIC-400 dispatch,
+the timer tick, and the IPC round trip markers.
 
 ### 4. Quality checks and the agent workflow
 
@@ -117,16 +118,16 @@ with `./scripts/install-git-hooks.sh`) does seven repository-wide checks:
    build.
 5. **Hardware testbed:** Headless QEMU serial suite (`[OK]` checks).
 6. **Static analysis:** `clang-tidy` across all C sources and headers with
-   `build/compile_commands.json`.
+   `build/x86-64/compile_commands.json` and `build/arm64/compile_commands.json`.
 7. **CTest:** `posix.headers` examines standalone C17 headers with
    `_POSIX_C_SOURCE=202405L` and `_XOPEN_SOURCE=800`. `posix.symbol_diff`
    compares Clang AST and `llvm-nm` output against `issue8-manifest.tsv` and
-   writes `build/posix-symbol-diff.txt`. That report shows added and missing
-   POSIX.1-2024 Base headers, interfaces, and XCU utilities. It also shows
-   active option groups and exported `libc.a` symbols.
+   writes `build/x86-64/posix-symbol-diff.txt`. That report shows added and
+   missing POSIX.1-2024 Base headers, interfaces, and XCU utilities. It also
+   shows active option groups and exported `libc.a` symbols.
    `posix.async_signal_safe`, `posix.cancellation`, `coverage.unit`,
-   `traceability.unit`, `docs.html`, `docs.needs`, and `docs.audit` complete the
-   suite.
+   `traceability.unit`, `docs.html`, `docs.needs`, `docs.audit`, and
+   `boot.arm64` complete the suite.
 
 ## Development Environment
 
@@ -134,25 +135,30 @@ Your host must have only Podman. The first `./scripts/env.sh` command makes the
 pinned `microkernel-dev` image from `Containerfile`.
 
 ```bash
-# Do the full closed loop (format, text, STE, build, QEMU, lint, CTest)
+# Do the full closed loop (format, text, STE, builds, QEMU, lint, CTest)
 ./scripts/build-agent.sh
 
 # Or do individual steps in the Podman container:
-./scripts/env.sh build
+./scripts/env.sh --arch x86-64 build
+./scripts/env.sh --arch arm64 build
+./scripts/env.sh docs
 ./scripts/env.sh test --timeout 120 \
     --expect '\[OK\] PMM/VMM/APIC initialized' \
     --expect 'name resolved /dev/echo' \
     --expect 'errno thread-local and preserved across success' \
     --expect 'signal handler entered'
-./scripts/env.sh ctest --test-dir build --output-on-failure
+./scripts/env.sh --arch arm64 test
+./scripts/env.sh ctest --test-dir build/x86-64 --output-on-failure
+./scripts/env.sh ctest --test-dir build/arm64 --output-on-failure
+./scripts/env.sh ctest --test-dir build/docs --output-on-failure
 
 # Examine the POSIX.1-2024 header and interface progress report
-head -n 20 build/posix-symbol-diff.txt
+head -n 20 build/x86-64/posix-symbol-diff.txt
 
 # Boot Microkernel interactively into the Ring 3 command shell (Ctrl-A X exits)
 ./scripts/env.sh run
 
-# Make on-demand LLVM HTML, LCOV, and text coverage in build-cov/coverage/
+# Make on-demand LLVM HTML, LCOV, and text coverage in build/x86-64-cov/
 ./scripts/env.sh coverage
 
 # Open a development bash shell in the Podman container
@@ -169,15 +175,15 @@ the Ring 3 command shell (`/boot/sh`):
 ./scripts/env.sh run
 ```
 
-`./scripts/env.sh run` makes `build/microkernel-shell.iso` with the Multiboot2
-command line `init=sh`. It starts the Ring 3 system servers (`sysproc`,
-`ttyserv`, `pipeserv`, `vfsserv`, `sockserv`, `rtcdrv`, `blkdrv`, `netserv`) and
-`/boot/sh`, and connects `COM1` to your terminal (`-serial mon:stdio`). It
-forwards localhost TCP ports (`2222:22,8080:8080`) into the VM and starts
-OpenSSH `sshd` automatically through `/boot/sshd-setup` on guest port 22. You
-can change the port set with `MICROKERNEL_NET_PORTS` (or `none`). After `[OK]
-sshd listening on port 22` and the `$ ` shell marker show, you can type commands
-on the serial console or connect from the host through SSH:
+`./scripts/env.sh run` makes `build/x86-64/microkernel-shell.iso` with the
+Multiboot2 command line `init=sh`. It starts the Ring 3 system servers
+(`sysproc`, `ttyserv`, `pipeserv`, `vfsserv`, `sockserv`, `rtcdrv`, `blkdrv`,
+`netserv`) and `/boot/sh`, and connects `COM1` to your terminal (`-serial
+mon:stdio`). It forwards localhost TCP ports (`2222:22,8080:8080`) into the VM
+and starts OpenSSH `sshd` automatically through `/boot/sshd-setup` on guest port
+22. You can change the port set with `MICROKERNEL_NET_PORTS` (or `none`). After
+`[OK] sshd listening on port 22` and the `$ ` shell marker show, you can type
+commands on the serial console or connect from the host through SSH:
 
 ```sh
 # In the Microkernel serial console:
@@ -195,15 +201,15 @@ ssh -p 2222 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null \
 
 To use public-key login as an alternative to the password, add your Ed25519,
 ECDSA, or RSA host public key to `/mnt/root/.ssh/authorized_keys` (`chmod 600`)
-in the VM. Host keys and `/mnt/etc/ssh` stay in `build/disk.img`.
+in the VM. Host keys and `/mnt/etc/ssh` stay in `build/x86-64/disk.img`.
 
 Push `Ctrl-A` then `X` to stop QEMU cleanly. If `qemu-system-x86_64` is
-installed directly on your host, you can also boot `build/microkernel-shell.iso`
-without Podman:
+installed directly on your host, you can also boot
+`build/x86-64/microkernel-shell.iso` without Podman:
 
 ```bash
 qemu-system-x86_64 -machine q35 -cpu max -m 256M -smp 2 \
-    -cdrom build/microkernel-shell.iso -serial mon:stdio -display none \
+    -cdrom build/x86-64/microkernel-shell.iso -serial mon:stdio -display none \
     -no-reboot
 ```
 

@@ -37,8 +37,8 @@ from audit_lib import (  # noqa: E402
     load_manifest,
 )
 
-DEFAULT_SYSROOT = ROOT / "sysroot" / "usr" / "include"
-DEFAULT_LIBC = ROOT / "sysroot" / "usr" / "lib" / "libc.a"
+DEFAULT_SYSROOT = ROOT / "build" / "x86-64" / "sysroot" / "usr" / "include"
+DEFAULT_LIBC = ROOT / "build" / "x86-64" / "sysroot" / "usr" / "lib" / "libc.a"
 DEFAULT_MANIFEST = ROOT / "tests" / "posix" / "issue8-manifest.tsv"
 DEFAULT_BIN_CMAKE = ROOT / "bin" / "CMakeLists.txt"
 

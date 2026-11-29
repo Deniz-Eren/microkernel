@@ -13,15 +13,18 @@ you know the core layout rules.
   `microkernel_add_user_dynamic_executable`.
 - `cmake/zlib.cmake`, `cmake/openssl.cmake`, and `cmake/openssh.cmake` compile
   out-of-tree ports for the Ring 3 sysroot.
-- Key build outputs stay at these paths:
-  - Kernel ELF: `build/kernel.elf`
-  - Boot archive and ISO: `build/boot.tar`, `build/microkernel.iso`
-  - Dynamic linker and C library: `build/ld.so`, `build/libc.so`,
-    `sysroot/usr/lib/libc.a`
-  - Shared port libraries: `build/libz.so.1`,
-    `build/openssl-build/libcrypto.so.3`, `build/openssl-build/libssl.so.3`
-  - Ring 3 test executables: `build/tests/<name>/<name>` (for example
-    `build/tests/zlibtest/zlibtest`)
+- Key build outputs stay in symmetric `build/<arch>/` trees (`build/x86-64/` and
+  `build/arm64/`):
+  - Kernel ELF: `build/x86-64/kernel.elf` and `build/arm64/kernel.elf`
+  - Boot archive and ISO: `build/x86-64/boot.tar`,
+    `build/x86-64/microkernel.iso`
+  - Dynamic linker and C library: `build/x86-64/ld.so`, `build/x86-64/libc.so`,
+    `build/x86-64/sysroot/usr/lib/libc.a`
+  - Shared port libraries: `build/x86-64/libz.so.1`,
+    `build/x86-64/openssl-build/libcrypto.so.3`,
+    `build/x86-64/openssl-build/libssl.so.3`
+  - Ring 3 test executables: `build/x86-64/tests/<name>/<name>` (for example
+    `build/x86-64/tests/zlibtest/zlibtest`)
 
 ## Boot Archive, VFS, and Process Startup
 
@@ -44,7 +47,7 @@ those entries through two separate paths:
 
 ```mermaid
 flowchart TD
-    TAR["build/boot.tar (flat leaf names + usr/share/zoneinfo tree)"]
+    TAR["build/x86-64/boot.tar (flat leaf names + usr/share/zoneinfo tree)"]
     KEXEC["kernel/core/proc.c (find_bootfs_image strips /boot/ and /bin/)"]
     VFS["servers/vfsserv/main.c (/boot, /tmp, /dev, /mnt, /bin -> /boot)"]
     SCHED["kernel/core/sched.c (pre-opens fd 0, 1, 2 as FD_KIND_CONSOLE)"]
@@ -82,7 +85,7 @@ flowchart TD
   loads as `PT_INTERP`. When `/boot/ld.so` starts directly as a primary binary
   (for example `/boot/ldd`), `AT_BASE` is `0` and `ld.so` calculates its own
   bias from `AT_PHDR`.
-- `build/libc.so` has undefined `GLOBAL` symbols `main` and
+- `build/x86-64/libc.so` has undefined `GLOBAL` symbols `main` and
   `__sigreturn_trampoline` (given by `crt0.o` in the primary binary). Trace
   modes without a loaded primary binary must skip relocation (`g_trace_only`).
 - `USER_MMAP_BASE` (`0x20000000`) is the start address for `VMMap` anonymous
@@ -98,9 +101,10 @@ flowchart TD
 - Use `llvm-addr2line` in the container to map a fault `rip` to source code as
   an alternative to manual disassembly offsets:
   - Ring 0 (`rip >= 0xFFFFFFFF80000000`): `./scripts/env.sh llvm-addr2line -e
-    build/kernel.elf -f -i 0x<rip>`
+    build/x86-64/kernel.elf -f -i 0x<rip>`
   - Ring 3 `ET_DYN`: subtract `0x400000` (or `0x18000000` for `PT_INTERP`) and
-    start `./scripts/env.sh llvm-addr2line -e build/<elf> -f -i 0x<offset>`.
+    start `./scripts/env.sh llvm-addr2line -e build/x86-64/<elf> -f -i
+    0x<offset>`.
 
 ## Checklist: Add a Ring 3 Utility or QEMU Test
 
@@ -135,8 +139,8 @@ When you add an out-of-tree Ring 3 port in `cmake/<pkg>.cmake` (`WDR_0012`):
 1. Use `cmake/tzcode.cmake` (simple) or `cmake/openssh.cmake` (custom
    `config.h`) as the model. Pin the release archive with `SHA256` through
    `FetchContent`, and do not keep upstream source in git.
-2. Examine upstream sources in `build/_deps/<pkg>-src` after configure. Do not
-   extract scratch tarballs into `build/` as container root (or use
+2. Examine upstream sources in `build/x86-64/_deps/<pkg>-src` after configure.
+   Do not extract scratch tarballs into `build/` as container root (or use
    `--no-same-owner` and remove them with `./scripts/env.sh rm -rf`).
 3. Start `./scripts/env.sh libc-exports` to list exported `libc.so` symbols
    before you write `cmake/<pkg>_config.h`. Make sure that every undefined

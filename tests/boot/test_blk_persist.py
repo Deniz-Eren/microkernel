@@ -22,7 +22,7 @@ import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
-_ISO = ROOT / "build" / "microkernel.iso"
+_ISO = ROOT / "build" / "x86-64" / "microkernel.iso"
 
 
 class BlkPersistenceTests(unittest.TestCase):

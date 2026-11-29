@@ -71,8 +71,8 @@ With `-DMICROKERNEL_COVERAGE=ON`, the build and QEMU test harness must collect
 LLVM `Raw Profile v8` coverage data across Ring 0 and Ring 3. The kernel must
 write the coverage data as base64 frames through `arch_console_write()` with no
 filesystem or `x86-64` device dependency. `./scripts/env.sh coverage` must start
-`llvm-profdata` and `llvm-cov` in `build-cov/` to make HTML, LCOV, and text
-reports, but default builds must stay without coverage code
+`llvm-profdata` and `llvm-cov` in `build/<arch>-cov/` to make HTML, LCOV, and
+text reports, but default builds must stay without coverage code
 ({need}`SYS_DOCS_0001`).
 ```
 

@@ -1,0 +1,78 @@
+{
+  "version": 3,
+  "cmakeMinimumRequired": {
+    "major": 3,
+    "minor": 20,
+    "patch": 0
+  },
+  "configurePresets": [
+    {
+      "name": "x86-64",
+      "displayName": "x86-64 (full system)",
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build/x86-64",
+      "toolchainFile": "${sourceDir}/cmake/clang-x86-64.cmake",
+      "cacheVariables": {
+        "MICROKERNEL_ARCH": "x86-64",
+        "CMAKE_BUILD_TYPE": "Release",
+        "CMAKE_EXPORT_COMPILE_COMMANDS": "ON"
+      }
+    },
+    {
+      "name": "arm64",
+      "displayName": "arm64 (BCM2711 kernel)",
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build/arm64",
+      "toolchainFile": "${sourceDir}/cmake/clang-arm64.cmake",
+      "cacheVariables": {
+        "MICROKERNEL_ARCH": "arm64",
+        "CMAKE_BUILD_TYPE": "Release",
+        "CMAKE_EXPORT_COMPILE_COMMANDS": "ON"
+      }
+    },
+    {
+      "name": "x86-64-cov",
+      "displayName": "x86-64 (LLVM coverage)",
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build/x86-64-cov",
+      "toolchainFile": "${sourceDir}/cmake/clang-x86-64.cmake",
+      "cacheVariables": {
+        "MICROKERNEL_ARCH": "x86-64",
+        "CMAKE_BUILD_TYPE": "Release",
+        "CMAKE_EXPORT_COMPILE_COMMANDS": "ON",
+        "MICROKERNEL_COVERAGE": "ON",
+        "MICROKERNEL_BUILD_DOCS": "OFF"
+      }
+    }
+  ],
+  "buildPresets": [
+    {
+      "name": "x86-64",
+      "configurePreset": "x86-64"
+    },
+    {
+      "name": "arm64",
+      "configurePreset": "arm64"
+    },
+    {
+      "name": "x86-64-cov",
+      "configurePreset": "x86-64-cov"
+    }
+  ],
+  "testPresets": [
+    {
+      "name": "x86-64",
+      "configurePreset": "x86-64",
+      "output": {
+        "outputOnFailure": true
+      }
+    },
+    {
+      "name": "arm64",
+      "configurePreset": "arm64",
+      "output": {
+        "outputOnFailure": true
+      }
+    }
+  ]
+}

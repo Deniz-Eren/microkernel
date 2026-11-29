@@ -10,7 +10,7 @@ project:
   type: software            # software | documentation | mixed
   languages: [c, assembly, python, shell]
   language_standard: "C17"
-  platforms: [x86-64]       # target OS or runtime
+  platforms: [x86-64, arm64] # target OS or runtime
   license: "MIT License"
   license_file: "LICENSE.md"
   copyright: "Copyright (c) 2026 Deniz Eren <deniz.eren@outlook.com>"

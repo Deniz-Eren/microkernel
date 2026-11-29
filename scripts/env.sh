@@ -10,7 +10,8 @@
 
 # Microkernel Podman environment wrapper.
 #
-# Usage: ./scripts/env.sh <configure|build|build-code|test|test-fast|run|
+# Usage: ./scripts/env.sh [--arch x86-64|arm64]
+#                         <configure|build|build-code|docs|test|test-fast|run|
 #                          coverage|clean|next-ids|task|libc-exports|
 #                          check-text|check-ste|check-fast|shell|cmd...>
 set -euo pipefail
@@ -18,6 +19,18 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 IMAGE="${MICROKERNEL_DEV_IMAGE:-microkernel-dev}"
 ARCH="${MICROKERNEL_ARCH:-x86-64}"
+
+if [ "${1:-}" = "--arch" ]; then
+    if [ "$#" -lt 2 ]; then
+        echo "[env.sh] error: --arch requires a platform (x86-64 or arm64)" >&2
+        exit 2
+    fi
+    ARCH="$2"
+    shift 2
+fi
+
+BUILD_DIR="build/${ARCH}"
+COV_DIR="build/${ARCH}-cov"
 
 ensure_image() {
     if ! podman image exists "$IMAGE"; then
@@ -45,24 +58,53 @@ crun_tty() {
     fi
 }
 
+configure_arch() {
+    local arch="$1"
+    shift
+    local bdir="build/${arch}"
+    ensure_image
+    crun cmake -S . -B "$bdir" -G Ninja \
+        -DMICROKERNEL_ARCH="$arch" \
+        -DCMAKE_TOOLCHAIN_FILE="cmake/clang-${arch}.cmake" \
+        -DCMAKE_EXPORT_COMPILE_COMMANDS=ON \
+        -DDOCS_AUTO_INSTALL=ON "$@"
+}
+
+ensure_configured() {
+    local arch="$1"
+    if [ ! -f "$ROOT/build/${arch}/build.ninja" ]; then
+        configure_arch "$arch"
+    fi
+}
+
 case "${1:-shell}" in
     configure)
         shift
-        ensure_image
-        crun cmake -S . -B build -G Ninja \
-            -DMICROKERNEL_ARCH="$ARCH" \
-            -DCMAKE_TOOLCHAIN_FILE="cmake/clang-${ARCH}.cmake" \
-            -DCMAKE_EXPORT_COMPILE_COMMANDS=ON "$@"
+        configure_arch "$ARCH" "$@"
         ;;
     build)
         shift
         ensure_image
-        crun cmake --build build "$@"
+        ensure_configured "$ARCH"
+        crun cmake --build "$BUILD_DIR" "$@"
         ;;
     build-code)
         shift
         ensure_image
-        crun cmake --build build --target iso "$@"
+        ensure_configured "$ARCH"
+        if [ "$ARCH" = "x86-64" ]; then
+            crun cmake --build "$BUILD_DIR" --target iso "$@"
+        else
+            crun cmake --build "$BUILD_DIR" --target kernel.elf "$@"
+        fi
+        ;;
+    docs)
+        shift
+        ensure_image
+        if [ ! -f "$ROOT/build/docs/build.ninja" ]; then
+            crun cmake -S docs -B build/docs -G Ninja -DDOCS_AUTO_INSTALL=ON
+        fi
+        crun cmake --build build/docs "$@"
         ;;
     test)
         shift
@@ -78,7 +120,12 @@ case "${1:-shell}" in
             esac
         done
         ensure_image
-        crun python3 tests/test_runner.py --arch "$ARCH" "$@"
+        if [ "$ARCH" = "arm64" ] && [ "$#" -eq 0 ]; then
+            crun python3 tests/boot/test_arm64_boot.py \
+                --kernel "${BUILD_DIR}/kernel.elf" --qemu qemu-system-aarch64
+        else
+            crun python3 tests/test_runner.py --arch "$ARCH" "$@"
+        fi
         ;;
     test-fast)
         shift
@@ -103,6 +150,12 @@ case "${1:-shell}" in
     run)
         shift
         ensure_image
+        if [ "$ARCH" != "x86-64" ]; then
+            echo "[env.sh] error: interactive shell 'run' requires" \
+                "x86-64 userland (ADR_0024)." >&2
+            exit 2
+        fi
+        ensure_configured "$ARCH"
         NET_PORTS="${MICROKERNEL_NET_PORTS:-2222:22,8080:8080}"
         PODMAN_PORT_ARGS=()
         HOSTFWD_SPEC=""
@@ -124,13 +177,15 @@ case "${1:-shell}" in
         fi
         crun_tty "${PODMAN_PORT_ARGS[@]}" bash -c '
             set -euo pipefail
-            HOSTFWD_SPEC="$1"
-            shift
-            if [ ! -f build/kernel.elf ] || [ ! -f build/boot.tar ]; then
-                cmake --build build
+            BDIR="$1"
+            HOSTFWD_SPEC="$2"
+            shift 2
+            if [ ! -f "${BDIR}/kernel.elf" ] || \
+               [ ! -f "${BDIR}/boot.tar" ]; then
+                cmake --build "$BDIR" --target iso
             fi
-            mkdir -p build/iso-sh/boot/grub
-            cat <<EOF > build/iso-sh/boot/grub/grub.cfg
+            mkdir -p "${BDIR}/iso-sh/boot/grub"
+            cat <<EOF > "${BDIR}/iso-sh/boot/grub/grub.cfg"
 set timeout=0
 set default=0
 menuentry "Microkernel (Interactive Shell)" {
@@ -139,21 +194,22 @@ menuentry "Microkernel (Interactive Shell)" {
     boot
 }
 EOF
-            cp build/kernel.elf build/iso-sh/boot/kernel.elf
-            cp build/boot.tar build/iso-sh/boot/boot.tar
-            grub-mkrescue -o build/microkernel-shell.iso build/iso-sh \
+            cp "${BDIR}/kernel.elf" "${BDIR}/iso-sh/boot/kernel.elf"
+            cp "${BDIR}/boot.tar" "${BDIR}/iso-sh/boot/boot.tar"
+            grub-mkrescue -o "${BDIR}/microkernel-shell.iso" "${BDIR}/iso-sh" \
                 >/dev/null 2>&1
-            if [ ! -f build/disk.img ]; then
-                dd if=/dev/zero of=build/disk.img bs=1M count=4 status=none
+            if [ ! -f "${BDIR}/disk.img" ]; then
+                dd if=/dev/zero of="${BDIR}/disk.img" bs=1M count=4 \
+                    status=none
             fi
             exec qemu-system-x86_64 -machine q35 -cpu max \
-                -m 256M -smp 2 -cdrom build/microkernel-shell.iso \
-                -drive id=hd0,file=build/disk.img,if=none,format=raw \
+                -m 256M -smp 2 -cdrom "${BDIR}/microkernel-shell.iso" \
+                -drive id=hd0,file="${BDIR}/disk.img",if=none,format=raw \
                 -device virtio-blk-pci,drive=hd0,disable-legacy=on \
                 -netdev "user,id=net0${HOSTFWD_SPEC}" \
                 -device virtio-net-pci,netdev=net0,disable-legacy=on \
                 -serial mon:stdio -display none -no-reboot "$@"
-        ' -- "$HOSTFWD_SPEC" "$@"
+        ' -- "$BUILD_DIR" "$HOSTFWD_SPEC" "$@"
         ;;
     coverage)
         shift
@@ -161,26 +217,29 @@ EOF
         crun bash -c '
             set -euo pipefail
             ARCH="$1"
-            shift
-            cmake -S . -B build-cov -G Ninja \
+            CDIR="$2"
+            shift 2
+            cmake -S . -B "$CDIR" -G Ninja \
                 -DMICROKERNEL_ARCH="$ARCH" \
                 -DCMAKE_TOOLCHAIN_FILE="cmake/clang-${ARCH}.cmake" \
-                -DMICROKERNEL_COVERAGE=ON "$@"
-            cmake --build build-cov
-            rm -rf build-cov/coverage
-            mkdir -p build-cov/coverage/raw
+                -DMICROKERNEL_COVERAGE=ON \
+                -DMICROKERNEL_BUILD_DOCS=OFF "$@"
+            cmake --build "$CDIR"
+            rm -rf "${CDIR}/coverage"
+            mkdir -p "${CDIR}/coverage/raw"
             python3 tests/test_runner.py \
                 --arch "$ARCH" \
-                --iso build-cov/microkernel.iso \
+                --iso "${CDIR}/microkernel.iso" \
+                --blk-img "${CDIR}/test-blk.img" \
                 --timeout 420 \
                 --expect-file scripts/qemu-expects.txt \
-                --cov-out build-cov/coverage/raw \
+                --cov-out "${CDIR}/coverage/raw" \
                 --wait-cov
             python3 tools/coverage/generate_report.py \
-                --raw-dir build-cov/coverage/raw \
-                --build-dir build-cov \
-                --out-dir build-cov/coverage
-        ' -- "$ARCH" "$@"
+                --raw-dir "${CDIR}/coverage/raw" \
+                --build-dir "$CDIR" \
+                --out-dir "${CDIR}/coverage"
+        ' -- "$ARCH" "$COV_DIR" "$@"
         ;;
     clean)
         if podman image exists "$IMAGE"; then
@@ -191,18 +250,19 @@ EOF
         ;;
     libc-exports)
         shift
-        if [ ! -f "$ROOT/build/libc.so" ]; then
-            echo "[env.sh] missing build/libc.so; run" \
-                "'./scripts/env.sh build-code' first." >&2
+        LIBC_SO="${BUILD_DIR}/libc.so"
+        if [ ! -f "$ROOT/$LIBC_SO" ]; then
+            echo "[env.sh] missing ${LIBC_SO}; run" \
+                "'./scripts/env.sh --arch ${ARCH} build-code' first." >&2
             exit 1
         fi
         ensure_image
         if [ "$#" -gt 0 ]; then
             crun llvm-nm -D --defined-only -g --format=just-symbols \
-                build/libc.so | sort -u | grep -E "$1"
+                "$LIBC_SO" | sort -u | grep -E "$1"
         else
             crun llvm-nm -D --defined-only -g --format=just-symbols \
-                build/libc.so | sort -u
+                "$LIBC_SO" | sort -u
         fi
         ;;
     next-ids)
@@ -284,12 +344,20 @@ PY
         "$ROOT/scripts/formatter-agent.sh" || rc=1
         "$ROOT/scripts/env.sh" check-text || rc=1
         "$ROOT/scripts/env.sh" check-ste || rc=1
-        if [ -d "$ROOT/build" ]; then
-            FAST_RE='^(posix\.symbol_diff|arch\.microkernel_boundary'
-            FAST_RE="${FAST_RE}|traceability\\.unit)$"
+        if [ -f "$ROOT/build/x86-64/CTestTestfile.cmake" ]; then
+            FAST_RE='^(posix\.symbol_diff|arch\.microkernel_boundary)$'
             ensure_image
-            crun ctest --test-dir build --output-on-failure -R "$FAST_RE" \
-                || rc=1
+            crun ctest --test-dir build/x86-64 --output-on-failure \
+                -R "$FAST_RE" || rc=1
+        fi
+        if [ -f "$ROOT/build/docs/CTestTestfile.cmake" ]; then
+            ensure_image
+            crun ctest --test-dir build/docs --output-on-failure \
+                -R '^traceability\.unit$' || rc=1
+        fi
+        if [ -f "$ROOT/build/arm64/CTestTestfile.cmake" ]; then
+            ensure_image
+            crun ctest --test-dir build/arm64 --output-on-failure || rc=1
         fi
         exit "$rc"
         ;;

@@ -20,8 +20,8 @@ import tarfile
 import unittest
 from pathlib import Path
 
-_SYSROOT = Path("sysroot")
-_BOOT_TAR = Path("build/boot.tar")
+_SYSROOT = Path("build/x86-64/sysroot")
+_BOOT_TAR = Path("build/x86-64/boot.tar")
 _READELF = "llvm-readelf"
 
 

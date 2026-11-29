@@ -7,17 +7,17 @@ do checks of serial output, and isolate errors. For debug commands, refer to the
 ## Testbed Architecture
 
 `scripts/env.sh test` starts `tests/test_runner.py` in the `microkernel-dev`
-Podman container. The harness boots `build/microkernel.iso` with TCG software
-emulation and no host KVM dependency. It reads `COM1` serial output and does a
-check of each regex in `scripts/qemu-expects.txt`.
+Podman container. The harness boots `build/x86-64/microkernel.iso` with TCG
+software emulation and no host KVM dependency. It reads `COM1` serial output and
+does a check of each regex in `scripts/qemu-expects.txt`.
 
 ```mermaid
 flowchart TD
     ENV["scripts/env.sh test (Podman microkernel-dev)"]
     RUNNER["tests/test_runner.py (Python harness)"]
     QEMU["qemu-system-x86_64 (-machine q35 -m 256M -smp 2 -cpu max)"]
-    ISO["build/microkernel.iso (GRUB Multiboot2 + kernel.elf + boot.tar)"]
-    BLK["build/test-blk.img (2 MiB virtio-blk-pci disk)"]
+    ISO["build/x86-64/microkernel.iso (Multiboot2 + kernel.elf + boot.tar)"]
+    BLK["build/x86-64/test-blk.img (2 MiB virtio-blk-pci disk)"]
     RING0["Ring 0 kernel (ACPI, LAPIC, IOAPIC, SMP, proc_spawn_init)"]
     RING3["Ring 3 servers and test executables (COM1 serial output)"]
     EXPECT["Regex checks on scripts/qemu-expects.txt"]
@@ -39,20 +39,21 @@ flowchart TD
 `tests/test_runner.py` sets the default `x86-64` configuration (`-machine q35`,
 `-m 256M`, `-smp 2`, `-cpu max`, `-display none`, `-no-reboot`, `-no-shutdown`,
 `-monitor none`, `-serial stdio`). When `--blk-img` is not `none` and
-`build/test-blk.img` is missing, the harness makes a 2 MiB raw image. It then
-attaches that image as a modern `virtio-blk-pci` device (`disable-legacy=on`).
+`build/x86-64/test-blk.img` is missing, the harness makes a 2 MiB raw image. It
+then attaches that image as a modern `virtio-blk-pci` device
+(`disable-legacy=on`).
 
 The project has three QEMU boot modes:
 
 - **Automatic tests (`./scripts/env.sh test`):** This mode boots
-  `build/microkernel.iso` with an empty command line. `proc_spawn_init()` starts
-  all Ring 3 servers and test executables.
+  `build/x86-64/microkernel.iso` with an empty command line. `proc_spawn_init()`
+  starts all Ring 3 servers and test executables.
 - **Interactive shell (`./scripts/env.sh run`):** This mode boots
-  `build/microkernel-shell.iso` with `init=sh`. The kernel starts core servers
-  and `/boot/sh` on `-serial mon:stdio`.
+  `build/x86-64/microkernel-shell.iso` with `init=sh`. The kernel starts core
+  servers and `/boot/sh` on `-serial mon:stdio`.
 - **Coverage mode (`./scripts/env.sh coverage`):** This mode boots
-  `build-cov/microkernel.iso` with `--cov-out` and `--wait-cov`. The harness
-  parses base64 `.profraw` frames until `@@COV_COMPLETE@@`.
+  `build/x86-64-cov/microkernel.iso` with `--cov-out` and `--wait-cov`. The
+  harness parses base64 `.profraw` frames until `@@COV_COMPLETE@@`.
 
 ## Server and Test Priority Scheduling
 
@@ -95,7 +96,7 @@ These symptoms show the first diagnostic step:
 
 - **`!!! kernel exception` or `PANIC:`:** This output shows a Ring 0 fault, an
   incorrect pointer, or a broken rule. `llvm-addr2line` maps `rip` to source
-  lines in `build/kernel.elf`.
+  lines in `build/x86-64/kernel.elf`.
 - **`[FAIL]` line from a Ring 3 test:** This output shows a user-space assertion
   error or a syscall interface mismatch. The test source and the related `libc`
   or kernel syscall show the cause.
@@ -112,14 +113,14 @@ When the serial output alone does not show the cause of an error, the
 `qemu-debug` skill (`docs/skills/qemu-debug/SKILL.md`) gives the full debug
 procedure. That skill shows how to examine live CPU registers through a QEMU
 Unix monitor socket. It also shows how to map kernel addresses and ticket
-spinlocks to `build/kernel.elf` and add temporary rule traps safely.
+spinlocks to `build/x86-64/kernel.elf` and add temporary rule traps safely.
 
 ## arm64 Boot Test Harness
 
-CTest `boot.arm64` (`tests/boot/test_arm64_boot.py`) boots the arm64 kernel from
-the kernel-only build tree (`build/arm64/kernel.elf`, made by
-`scripts/build-arm64.sh`). The container image builds a minimal upstream QEMU
-`aarch64-softmmu` because the Debian `qemu-system-x86` package lacks the raspi4b
-machine. The test starts `qemu-system-aarch64` with `-M raspi4b` and `-serial
-stdio`, matches an ordered list of anchored serial expectations, and fails on
-kernel faults or timeouts.
+CTest `boot.arm64` (`tests/boot/test_arm64_boot.py`) in `build/arm64/` boots
+`build/arm64/kernel.elf` from the symmetric `arm64` CMake tree. The container
+image builds a minimal upstream QEMU `aarch64-softmmu` because the Debian
+`qemu-system-x86` package lacks the raspi4b machine. The test starts
+`qemu-system-aarch64` with `-M raspi4b` and `-serial stdio` and matches an
+ordered list of anchored serial expectations. It exits as soon as every pattern
+matches, and it fails on kernel faults or timeouts.

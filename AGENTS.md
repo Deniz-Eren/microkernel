@@ -25,13 +25,13 @@ Obey these rules on each task before you examine files or start commands:
   `./scripts/env.sh task TSK_NNNN`.
 - **Container commands:** Start toolchain and LLVM commands with
   `./scripts/env.sh <cmd...>` (for example `./scripts/env.sh llvm-readelf -d
-  build/ld.so`). Do not give commands to `./scripts/env.sh shell`. Do not pipe
-  input to `./scripts/env.sh run` (interactive TTY only, use `./scripts/env.sh
-  test-fast`). Do not give host `/tmp/...` paths to container commands. Do not
-  extract scratch tarballs into `build/` as container root (examine
-  `FetchContent` trees in `build/_deps/`, or remove container files with
-  `./scripts/env.sh rm -rf`). Do not use `nohup ... &` with `sleep`. Do not
-  write custom Python ELF parsers.
+  build/x86-64/ld.so`). Do not give commands to `./scripts/env.sh shell`. Do not
+  pipe input to `./scripts/env.sh run` (interactive TTY only, use
+  `./scripts/env.sh test-fast`). Do not give host `/tmp/...` paths to container
+  commands. Do not extract scratch tarballs into `build/` as container root
+  (examine `FetchContent` trees in `build/x86-64/_deps/`, or remove container
+  files with `./scripts/env.sh rm -rf`). Do not use `nohup ... &` with `sleep`.
+  Do not write custom Python ELF parsers.
 - **Fast iteration and pre-commit checks:** Use `./scripts/env.sh build-code`
   for fast C and ISO builds (skips Sphinx docs), `./scripts/env.sh test-fast
   '<unique-phrase>'` for fast QEMU debug tests (`--fail-on-fail`, give a unique

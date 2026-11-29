@@ -19,7 +19,7 @@ _ROOT = Path(__file__).resolve().parents[2]
 
 def main() -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--iso", default="build/microkernel.iso")
+    ap.add_argument("--iso", default="build/x86-64/microkernel.iso")
     ap.add_argument("--timeout", type=float, default=90.0)
     args = ap.parse_args()
 

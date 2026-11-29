@@ -21,10 +21,10 @@ import sys
 import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
-_ISO = ROOT / "build" / "microkernel.iso"
-_KERNEL = ROOT / "build" / "kernel.elf"
-_LIBC = ROOT / "sysroot" / "usr" / "lib" / "libc.a"
-_SIMDTEST = ROOT / "build" / "tests" / "simdtest" / "simdtest"
+_ISO = ROOT / "build" / "x86-64" / "microkernel.iso"
+_KERNEL = ROOT / "build" / "x86-64" / "kernel.elf"
+_LIBC = ROOT / "build" / "x86-64" / "sysroot" / "usr" / "lib" / "libc.a"
+_SIMDTEST = ROOT / "build" / "x86-64" / "tests" / "simdtest" / "simdtest"
 _OBJDUMP = "llvm-objdump"
 
 

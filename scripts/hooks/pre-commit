@@ -150,8 +150,10 @@ if [ "$doc_fail" -ne 0 ]; then
     exit 1
 fi
 
-echo "==> pre-commit: CTest suite (POSIX, boundary, traceability, docs)"
+echo "==> pre-commit: CTest suite (x86-64, arm64, and docs)"
 rm -rf build/docs/doctrees
-./scripts/env.sh ctest --test-dir build --output-on-failure
+./scripts/env.sh ctest --test-dir build/x86-64 --output-on-failure
+./scripts/env.sh ctest --test-dir build/arm64 --output-on-failure
+./scripts/env.sh ctest --test-dir build/docs --output-on-failure
 
 echo "PRE-COMMIT: PASS"

@@ -25,7 +25,7 @@ import time
 import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
-_BUILD = ROOT / "build"
+_BUILD = ROOT / "build" / "x86-64"
 
 
 def _pick_free_port() -> int:

@@ -23,7 +23,7 @@ sys.path.insert(0, str(ROOT / "tools" / "posix"))
 
 from audit_lib import build_call_graph, reachable  # noqa: E402
 
-DEFAULT_LIBC = ROOT / "sysroot" / "usr" / "lib" / "libc.a"
+DEFAULT_LIBC = ROOT / "build" / "x86-64" / "sysroot" / "usr" / "lib" / "libc.a"
 
 ASYNC_SIGNAL_SAFE_FNS: tuple[str, ...] = (
     "_exit",

@@ -10,8 +10,9 @@
 
 # Unified pre-commit gate for microkernel. Exit code is 0 only when every gate
 # passes: clang-format, docs-traceability-setup check_text.py, optional
-# ste-writing-skill (tools/check_ste.py), 4-stage build + Sphinx -W, QEMU tests,
-# clang-tidy, and CTest.
+# ste-writing-skill (tools/check_ste.py), symmetric x86-64 and arm64 builds
+# (auto-configured from scratch when missing) with Sphinx -W, QEMU tests,
+# clang-tidy across both architectures, and CTest across both build trees.
 set -uo pipefail
 cd "$(dirname "$0")/.."
 
@@ -52,45 +53,85 @@ else
     echo "STE: SKIP (ste-writing-skill not installed at $STE_SKILL_DIR)"
 fi
 
-echo "==> build"
-rm -rf build/docs/doctrees
+echo "==> build (x86-64)"
 BUILD_LOG="$(mktemp)"
-if ! "$ENV" build > "$BUILD_LOG" 2>&1; then
-    echo "BUILD: FAIL (build step; log: $BUILD_LOG)"
-    tail -20 "$BUILD_LOG"
+if ! "$ENV" --arch x86-64 build > "$BUILD_LOG" 2>&1; then
+    echo "BUILD: FAIL (x86-64 build step; log: $BUILD_LOG)"
+    tail -30 "$BUILD_LOG"
     exit 1
 fi
 
-echo "==> test"
+echo "==> build (arm64)"
+ARM_BUILD_LOG="$(mktemp)"
+if ! "$ENV" --arch arm64 build > "$ARM_BUILD_LOG" 2>&1; then
+    echo "BUILD: FAIL (arm64 build step; log: $ARM_BUILD_LOG)"
+    tail -30 "$ARM_BUILD_LOG"
+    exit 1
+fi
+
+echo "==> build (docs)"
+rm -rf build/docs/doctrees
+DOCS_BUILD_LOG="$(mktemp)"
+if ! "$ENV" docs > "$DOCS_BUILD_LOG" 2>&1; then
+    echo "BUILD: FAIL (docs build step; log: $DOCS_BUILD_LOG)"
+    tail -30 "$DOCS_BUILD_LOG"
+    exit 1
+fi
+
+echo "==> test (x86-64)"
 TEST_LOG="$(mktemp)"
-if ! "$ENV" test --timeout 120 \
+if ! "$ENV" --arch x86-64 test --timeout 120 \
     --expect-file scripts/qemu-expects.txt \
     > "$TEST_LOG" 2>&1; then
-    echo "BUILD: FAIL (test step; log: $TEST_LOG)"
+    echo "BUILD: FAIL (x86-64 test step; log: $TEST_LOG)"
     tail -20 "$TEST_LOG"
     exit 1
 fi
 TESTS="$(grep -c '^\[OK\]' "$TEST_LOG" || true)"
 echo "tests: $TESTS [OK] expectations matched"
 
-echo "==> lint"
+echo "==> lint (x86-64 and arm64)"
 LINT_LOG="$(mktemp)"
-TIDY_CMD="run-clang-tidy -p build -quiet \$(find kernel libc servers bin tests"
-TIDY_CMD="$TIDY_CMD \( -name '*.c' -o -name '*.h' \))"
-"$ENV" bash -c "$TIDY_CMD" > "$LINT_LOG" 2>&1
+TIDY_X64="run-clang-tidy -p build/x86-64 -quiet \$(find kernel libc servers"
+TIDY_X64="$TIDY_X64 bin tests -path '*/arch/arm64' -prune -o"
+TIDY_X64="$TIDY_X64 \( -name '*.c' -o -name '*.h' \) -print)"
+TIDY_ARM="run-clang-tidy -p build/arm64 -quiet \$(find kernel/arch/arm64"
+TIDY_ARM="$TIDY_ARM kernel/lib \( -name '*.c' -o -name '*.h' \))"
+"$ENV" bash -c "$TIDY_X64 && $TIDY_ARM" > "$LINT_LOG" 2>&1
 if grep -qE 'warning:|error:' "$LINT_LOG"; then
     echo "BUILD: FAIL (lint findings; log: $LINT_LOG)"
     grep -E 'warning:|error:' "$LINT_LOG" | head -20
     exit 1
 fi
 
-echo "==> ctest"
-CTEST_LOG="$(mktemp)"
-if ! "$ENV" ctest --test-dir build --output-on-failure > "$CTEST_LOG" 2>&1; then
-    echo "BUILD: FAIL (ctest step; log: $CTEST_LOG)"
-    tail -30 "$CTEST_LOG"
+echo "==> ctest (x86-64)"
+CTEST_X64_LOG="$(mktemp)"
+if ! "$ENV" ctest --test-dir build/x86-64 --output-on-failure \
+    > "$CTEST_X64_LOG" 2>&1; then
+    echo "BUILD: FAIL (x86-64 ctest step; log: $CTEST_X64_LOG)"
+    tail -30 "$CTEST_X64_LOG"
     exit 1
 fi
-grep -E 'tests passed|Total Test time' "$CTEST_LOG" || true
+grep -E 'tests passed|Total Test time' "$CTEST_X64_LOG" || true
+
+echo "==> ctest (arm64)"
+CTEST_ARM_LOG="$(mktemp)"
+if ! "$ENV" ctest --test-dir build/arm64 --output-on-failure \
+    > "$CTEST_ARM_LOG" 2>&1; then
+    echo "BUILD: FAIL (arm64 ctest step; log: $CTEST_ARM_LOG)"
+    tail -30 "$CTEST_ARM_LOG"
+    exit 1
+fi
+grep -E 'tests passed|Total Test time' "$CTEST_ARM_LOG" || true
+
+echo "==> ctest (docs)"
+CTEST_DOCS_LOG="$(mktemp)"
+if ! "$ENV" ctest --test-dir build/docs --output-on-failure \
+    > "$CTEST_DOCS_LOG" 2>&1; then
+    echo "BUILD: FAIL (docs ctest step; log: $CTEST_DOCS_LOG)"
+    tail -30 "$CTEST_DOCS_LOG"
+    exit 1
+fi
+grep -E 'tests passed|Total Test time' "$CTEST_DOCS_LOG" || true
 
 echo "BUILD: PASS"

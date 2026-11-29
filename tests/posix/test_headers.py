@@ -27,7 +27,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-SYSROOT_INC = ROOT / "sysroot" / "usr" / "include"
+SYSROOT_INC = ROOT / "build" / "x86-64" / "sysroot" / "usr" / "include"
 
 POSIX_HEADERS: tuple[str, ...] = (
     "aio.h",

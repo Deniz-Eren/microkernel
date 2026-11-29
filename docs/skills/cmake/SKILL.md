@@ -9,45 +9,53 @@ description: >-
 # CMake Build
 
 The build operates in the container (refer to the [dev-environment
-skill](../dev-environment/SKILL.md)). The toolchain is Clang with the target
-`x86_64-unknown-none-elf` (`cmake/clang-x86-64.cmake`,
-`cmake/arch/x86-64.cmake`, `-DMICROKERNEL_ARCH=x86-64`). The C standard is C17
-with warnings as errors. All build output goes to `build/` and `sysroot/`.
+skill](../dev-environment/SKILL.md)). The toolchain is Clang for `x86-64`
+(`cmake/clang-x86-64.cmake`, `cmake/arch/x86-64.cmake`,
+`-DMICROKERNEL_ARCH=x86-64`) and `arm64` (`cmake/clang-arm64.cmake`,
+`cmake/arch/arm64.cmake`, `-DMICROKERNEL_ARCH=arm64`). `CMakePresets.json`
+defines presets for both platforms. The C standard is C17 with warnings as
+errors. Each architecture builds into `build/<arch>/` with its own
+`build/<arch>/sysroot/`.
 
 ## Commands
 
 | Command | Task |
 | --- | --- |
-| `./scripts/env.sh configure` | Configure `build/` (Ninja, toolchain) |
-| `./scripts/env.sh build` | Incremental build of all targets |
-| `./scripts/env.sh build-code` | Fast C and ISO build (skips Sphinx docs) |
+| `./scripts/env.sh configure` | Configure `build/<arch>/` (Ninja) |
+| `./scripts/env.sh build` | Configure if needed and build |
+| `./scripts/env.sh build-code` | Fast C and ISO/kernel build |
 | `./scripts/env.sh test` | Start the QEMU test harness |
 | `./scripts/env.sh test-fast '<re>'` | Fast QEMU test (`--fail-on-fail`) |
-| `./scripts/env.sh check-fast` | All format, text, STE, and unit checks |
+| `./scripts/env.sh check-fast` | All format, text, STE, and checks |
 | `./scripts/env.sh libc-exports [re]` | List exported `libc.so` symbols |
-| `./scripts/env.sh coverage` | Make `build-cov/` and write HTML/LCOV coverage |
-| `./scripts/env.sh clean` | Remove `build/`, `build-cov/`, and `sysroot/` |
+| `./scripts/env.sh coverage` | Make `build/<arch>-cov/` coverage |
+| `./scripts/env.sh clean` | Remove `build/` and legacy dirs |
+
+Pass `--arch arm64` (or `MICROKERNEL_ARCH=arm64`) before a command to target
+`build/arm64/`.
 
 For each step of work, start `scripts/build-agent.sh`. This script compiles,
-does tests, and does static analysis, and it writes only the summary and errors.
+does tests, and does static analysis across `x86-64` and `arm64`, and it writes
+only the summary and errors.
 
 ## The four steps
 
 Each step gives its output to the next step:
 
 1. **Headers.** CMake puts copies of the public headers from `libc/include/` and
-   the Clang freestanding headers into `sysroot/usr/include`.
-2. **C library.** Clang compiles `libc` into `sysroot/usr/lib/libc.a` and
-   `build/libc.so`, compiles `crt0.S` into `sysroot/usr/lib/crt0.o`, and
-   compiles `/boot/ld.so`.
+   the Clang freestanding headers into `build/<arch>/sysroot/usr/include`.
+2. **C library.** Clang compiles `libc` into
+   `build/<arch>/sysroot/usr/lib/libc.a` and `build/<arch>/libc.so`, compiles
+   `crt0.S` into `build/<arch>/sysroot/usr/lib/crt0.o`, and compiles
+   `/boot/ld.so`.
 3. **User executables.** Ring 3 utilities and dynamic tests link dynamically to
    `libc.so` through `microkernel_add_user_dynamic_executable` and `/boot/ld.so`
    (early Ring 3 servers link statically with
    `microkernel_add_user_executable`). `scripts/mk_boot_tar.py` puts the
-   binaries and libraries into `build/boot.tar` (ustar).
-4. **Kernel and ISO.** The linker links the kernel at `0xFFFFFFFF80000000` with
-   `kernel/arch/x86-64/linker.ld`. `grub-mkrescue` makes `build/microkernel.iso`
-   with `iso/boot/grub/grub.cfg`.
+   binaries and libraries into `build/<arch>/boot.tar` (ustar).
+4. **Kernel and ISO.** The linker links `build/<arch>/kernel.elf` with
+   `kernel/arch/<arch>/linker.ld`. On `x86-64`, `grub-mkrescue` makes
+   `build/x86-64/microkernel.iso` with `iso/boot/grub/grub.cfg`.
 
 ## Test harness
 
@@ -83,10 +91,11 @@ matched before the timeout:
 
 ## Static analysis
 
-The configure step exports `build/compile_commands.json`, which the linter uses:
+The configure step exports `build/<arch>/compile_commands.json`, which the
+linter uses:
 
 ```bash
-./scripts/env.sh bash -c "run-clang-tidy -p build -quiet <files...>"
+./scripts/env.sh bash -c "run-clang-tidy -p build/x86-64 -quiet <files...>"
 ```
 
 Refer to the [clang-tidy skill](../clang-tidy/SKILL.md) for the checks and
@@ -94,14 +103,15 @@ suppression rules.
 
 ## Documents and traceability
 
-The build also makes the Sphinx traceability documents in `build/docs/html` and
-starts its CTest checks (unit tests, HTML build, `needs.json` output, and model
-check). Configure the container build with `-DDOCS_AUTO_INSTALL=ON` one time to
-make the documents virtual environment:
+Architecture-independent Sphinx traceability documents build one time into
+`build/docs/html` through `docs/CMakeLists.txt` with CTest checks (unit tests,
+HTML build, `needs.json` output, and model check). `DOCS_AUTO_INSTALL` defaults
+to `ON` so clean container builds create `build/docs/venv` automatically when
+Sphinx is absent:
 
 ```bash
-./scripts/env.sh configure -DDOCS_AUTO_INSTALL=ON
-./scripts/env.sh ctest --test-dir build -L docs --output-on-failure
+./scripts/env.sh docs
+./scripts/env.sh ctest --test-dir build/docs --output-on-failure
 ```
 
 The rules and model layout are in [docs/README.md](../../README.md).
