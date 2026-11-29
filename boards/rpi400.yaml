@@ -28,7 +28,7 @@ deploy:
   firmware_dir: firmware/rpi400
   kernel_image: kernel8.img
   package:
-    - bootcode.bin
+    - bootcode4.bin
     - start4.elf
     - fixup4.dat
     - bcm2711-rpi-400.dtb

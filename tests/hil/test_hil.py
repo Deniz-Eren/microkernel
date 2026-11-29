@@ -156,7 +156,7 @@ class TestDeploy(unittest.TestCase):
 
     def _make_firmware(self, firmware_dir):
         os.makedirs(firmware_dir, exist_ok=True)
-        for name in ("bootcode.bin", "start4.elf", "fixup4.dat",
+        for name in ("bootcode4.bin", "start4.elf", "fixup4.dat",
                      "bcm2711-rpi-400.dtb", "config.txt"):
             with open(os.path.join(firmware_dir, name), "wb") as handle:
                 handle.write(name.encode())
@@ -169,16 +169,45 @@ class TestDeploy(unittest.TestCase):
             self._make_firmware(firmware_dir)
             deploy = RpibootDeploy(
                 firmware_dir, "kernel8.img",
-                package_files=("bootcode.bin", "start4.elf", "fixup4.dat",
+                package_files=("bootcode4.bin", "start4.elf", "fixup4.dat",
                                "bcm2711-rpi-400.dtb", "config.txt"),
                 run_fn=FakeRun(),
             )
             package = deploy.build_package(os.path.join(tmp, "pkg"))
-            for name in ("bootcode.bin", "start4.elf", "fixup4.dat",
+            for name in ("bootcode4.bin", "start4.elf", "fixup4.dat",
                          "bcm2711-rpi-400.dtb", "config.txt", "kernel8.img"):
                 self.assertTrue(
                     os.path.isfile(os.path.join(package, name)), name
                 )
+
+    def test_build_package_converts_kernel_elf(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            firmware_dir = os.path.join(tmp, "fw")
+            self._make_firmware(firmware_dir)
+            elf = os.path.join(tmp, "kernel.elf")
+            with open(elf, "wb") as handle:
+                handle.write(b"\x7fELF")
+            fake = FakeRun()
+            deploy = RpibootDeploy(
+                firmware_dir,
+                "kernel8.img",
+                package_files=("bootcode4.bin",),
+                kernel_elf=elf,
+                run_fn=fake,
+            )
+            pkg = deploy.build_package(os.path.join(tmp, "pkg"))
+            self.assertEqual(
+                fake.commands,
+                [
+                    [
+                        "llvm-objcopy",
+                        "-O",
+                        "binary",
+                        elf,
+                        os.path.join(pkg, "kernel8.img"),
+                    ]
+                ],
+            )
 
     def test_missing_blob_raises(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -230,9 +259,28 @@ class TestCollectors(unittest.TestCase):
         self.assertIn("new high-speed USB device",
                       DmesgCollector(run_fn=fake).collect())
 
+    def test_dmesg_baseline_filters_stale_lines(self):
+        calls = [DMESG_TEXT, DMESG_TEXT + "[ 200.0] fresh boot event\n"]
+
+        def seq_run(command, timeout=None):
+            return 0, calls.pop(0), ""
+
+        col = DmesgCollector(run_fn=seq_run)
+        col.mark_baseline()
+        delta = col.collect()
+        self.assertNotIn("new high-speed USB device", delta)
+        self.assertIn("fresh boot event", delta)
+
     def test_usbmon_collector(self):
         fake = FakeRun(outputs={"cat": USBMON_TEXT})
         text = UsbmonCollector("1", run_fn=fake).collect()
+        self.assertEqual(text.count("S Co:1:005:0"), 4)
+
+    def test_usbmon_timeout_keeps_partial_output(self):
+        def timeout_run(command, timeout=None):
+            return 124, USBMON_TEXT, ""
+
+        text = UsbmonCollector("1", run_fn=timeout_run).collect()
         self.assertEqual(text.count("S Co:1:005:0"), 4)
 
     def test_lsusb_parse_bcd_device(self):
@@ -252,9 +300,28 @@ class TestCollectors(unittest.TestCase):
             self.assertEqual(device, "/dev/ttyACM0")
             return stream
 
-        text = ConsoleCollector("/dev/ttyACM0", open_fn=fake_open).collect()
+        text = ConsoleCollector(
+            "/dev/ttyACM0", open_fn=fake_open, wait_timeout=0
+        ).collect()
         self.assertIn("[OK]", text)
 
+    def test_console_collector_retries_until_ready(self):
+        attempts = {"n": 0}
+
+        def delayed_open(device):
+            attempts["n"] += 1
+            if attempts["n"] < 2:
+                raise BackendError("not ready")
+            return io.BytesIO(b"[OK] ready\n")
+
+        text = ConsoleCollector(
+            "/dev/ttyACM0",
+            open_fn=delayed_open,
+            wait_timeout=1.0,
+            poll_interval=0.0,
+        ).collect()
+        self.assertEqual(attempts["n"], 2)
+        self.assertIn("[OK]", text)
 
 
 def make_runner(tmp, dmesg_text=DMESG_TEXT, usbmon_text=USBMON_TEXT,
@@ -264,7 +331,7 @@ def make_runner(tmp, dmesg_text=DMESG_TEXT, usbmon_text=USBMON_TEXT,
     config = load_board_config(BOARD_CONFIG)
     firmware_dir = os.path.join(str(tmp), "fw")
     os.makedirs(firmware_dir, exist_ok=True)
-    for name in ("bootcode.bin", "start4.elf", "fixup4.dat",
+    for name in ("bootcode4.bin", "start4.elf", "fixup4.dat",
                  "bcm2711-rpi-400.dtb", "config.txt", "kernel8.img"):
         with open(os.path.join(firmware_dir, name), "wb") as handle:
             handle.write(name.encode())
@@ -276,15 +343,24 @@ def make_runner(tmp, dmesg_text=DMESG_TEXT, usbmon_text=USBMON_TEXT,
                     return_value="/usr/bin/rpiboot"):
         deploy = RpibootDeploy(firmware_dir, "kernel8.img", run_fn=FakeRun(
             fail_commands={"rpiboot"} if fail_deploy else set()))
+    dmesg_calls = ["", dmesg_text]
     collectors = {
-        "dmesg": DmesgCollector(run_fn=FakeRun(outputs={"dmesg":
-                                                        dmesg_text})),
+        "dmesg": DmesgCollector(
+            run_fn=lambda cmd, timeout=None: (
+                0,
+                dmesg_calls.pop(0) if dmesg_calls else dmesg_text,
+                "",
+            )
+        ),
         "usbmon": UsbmonCollector("1", run_fn=FakeRun(outputs={"cat":
                                                                usbmon_text})),
         "lsusb": LsusbCollector("1234", "5678", run_fn=FakeRun(
             outputs={"lsusb": lsusb_text})),
-        "console": ConsoleCollector("/dev/ttyACM0", open_fn=lambda device: (
-            io.BytesIO(console_text.encode()))),
+        "console": ConsoleCollector(
+            "/dev/ttyACM0",
+            open_fn=lambda device: io.BytesIO(console_text.encode()),
+            wait_timeout=0,
+        ),
     }
     return HilRunner(config, power, deploy, collectors,
                      os.path.join(tmp, "pkg"))
@@ -313,8 +389,11 @@ class TestRunner(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             runner = make_runner(tmp)
             runner.collectors["console"] = ConsoleCollector(
-                "/dev/ttyACM0", open_fn=lambda device: (
-                    (_ for _ in ()).throw(BackendError("no device")))
+                "/dev/ttyACM0",
+                open_fn=lambda device: (
+                    (_ for _ in ()).throw(BackendError("no device"))
+                ),
+                wait_timeout=0,
             )
             results = runner.collect_milestones()
             ok, detail = results["console"]
@@ -349,6 +428,23 @@ class TestCli(unittest.TestCase):
         self.assertEqual(
             hil.main(["--board", "/nonexistent/board.yaml"]), 2
         )
+
+    def test_cli_direct_invocation_imports_cleanly(self):
+        import subprocess
+
+        res = subprocess.run(
+            [
+                sys.executable,
+                os.path.join(REPO_ROOT, "tools", "hil", "hil.py"),
+                "--board",
+                "/nonexistent/board.yaml",
+            ],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(res.returncode, 2)
+        self.assertIn("board config not found", res.stderr)
 
 
 if __name__ == "__main__":

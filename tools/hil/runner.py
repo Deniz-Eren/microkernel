@@ -1,6 +1,6 @@
 ##
 # @file     runner.py
-# @brief     Automatic HIL loop with the four feedback milestones
+# @brief    Automatic HIL loop with the four feedback milestones
 #
 # @copyright
 # Copyright (c) 2026 Deniz Eren <deniz.eren@outlook.com>
@@ -23,8 +23,7 @@ from tools.hil.backends import LsusbCollector
 class HilRunner:
     """Board-neutral HIL runner driven by one board configuration."""
 
-    def __init__(self, config, power, deploy, collectors, work_dir,
-                 log=None):
+    def __init__(self, config, power, deploy, collectors, work_dir, log=None):
         self.config = config
         self.power = power
         self.deploy = deploy
@@ -93,11 +92,25 @@ class HilRunner:
 
         Returns True when the deploy succeeds and every milestone passes.
         """
+        dmesg = self.collectors.get("dmesg")
+        if dmesg is not None and hasattr(dmesg, "mark_baseline"):
+            try:
+                dmesg.mark_baseline()
+            except BackendError:
+                pass
+
+        usbmon = self.collectors.get("usbmon")
         self.log("cycling target supply")
         self.power.cycle()
-        self.log("building and loading the boot package")
-        if not self.build_and_load():
-            return False
+        if usbmon is not None and hasattr(usbmon, "start"):
+            usbmon.start()
+        try:
+            self.log("building and loading the boot package")
+            if not self.build_and_load():
+                return False
+        finally:
+            if usbmon is not None and hasattr(usbmon, "stop"):
+                usbmon.stop()
         results = self.collect_milestones()
         passed = True
         for name, (ok, detail) in results.items():

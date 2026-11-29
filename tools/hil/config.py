@@ -1,6 +1,6 @@
 ##
 # @file     config.py
-# @brief     Board configuration loader for the host HIL runner
+# @brief    Board configuration loader for the host HIL runner
 #
 # @copyright
 # Copyright (c) 2026 Deniz Eren <deniz.eren@outlook.com>
@@ -19,6 +19,9 @@ import yaml
 class ConfigError(Exception):
     """Raised when a board configuration file is missing or invalid."""
 
+
+POWER_BACKENDS = frozenset({"uhubctl"})
+DEPLOY_BACKENDS = frozenset({"rpiboot"})
 
 _REQUIRED_SECTIONS = ("board", "power", "deploy", "telemetry")
 _REQUIRED_POWER_KEYS = ("backend", "hub_location", "port")
@@ -60,11 +63,11 @@ def load_board_config(path):
         if key not in config["telemetry"]:
             raise ConfigError(f"telemetry section lacks key '{key}'")
 
-    if config["power"]["backend"] != "uhubctl":
+    if config["power"]["backend"] not in POWER_BACKENDS:
         raise ConfigError(
             f"unknown power backend '{config['power']['backend']}'"
         )
-    if config["deploy"]["backend"] != "rpiboot":
+    if config["deploy"]["backend"] not in DEPLOY_BACKENDS:
         raise ConfigError(
             f"unknown deploy backend '{config['deploy']['backend']}'"
         )

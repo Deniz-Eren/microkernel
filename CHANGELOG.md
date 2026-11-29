@@ -99,6 +99,14 @@ a Changelog](https://keepachangelog.com).
 
 ### Fixed
 
+- Fixed host HIL runner bugs in `tools/hil/` and `boards/rpi400.yaml`: handled
+  bounded streaming timeout capture and concurrent `start()`/`stop()` in
+  `UsbmonCollector`, added `termios` raw setup, device polling, and `select`
+  timeouts in `ConsoleCollector`, added `dmesg` baseline filtering in
+  `DmesgCollector`, added optional `kernel_elf` to `kernel8.img` conversion via
+  `llvm-objcopy` in `RpibootDeploy`, fixed direct CLI `sys.path` import,
+  temp-dir cleanup, and milestone logging in `tools/hil/hil.py`, and updated
+  `boards/rpi400.yaml` to `bootcode4.bin`.
 - Fixed Ring 3 USB and DWC2 PIO bugs in `servers/usbserv/`: added multi-packet
   EP0 IN transfers (for the 67-byte CDC-ACM configuration descriptor), enabled
   `GAHBCFG.GINTMSK`, fixed `DWC2_DOEPMSK_SETUP` to bit 3, handled and cleared

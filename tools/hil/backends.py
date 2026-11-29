@@ -1,6 +1,6 @@
 ##
 # @file     backends.py
-# @brief     Pluggable power, deployer, and telemetry backends for the HIL loop
+# @brief    Pluggable power, deployer, and telemetry backends for the HIL loop
 #
 # @copyright
 # Copyright (c) 2026 Deniz Eren <deniz.eren@outlook.com>
@@ -16,9 +16,18 @@ substitute fake hardware. See WDR_0011 for the workflow decision.
 """
 
 import os
+import select
 import shutil
 import subprocess
 import time
+
+try:
+    import termios
+except ImportError:  # pragma: no cover
+    termios = None
+
+
+TIMEOUT_RC = 124
 
 
 class BackendError(Exception):
@@ -26,15 +35,28 @@ class BackendError(Exception):
 
 
 def default_run(command, timeout=None):
-    """Run a command and return (returncode, stdout, stderr)."""
-    result = subprocess.run(
-        command,
-        capture_output=True,
-        text=True,
-        timeout=timeout,
-        check=False,
-    )
-    return result.returncode, result.stdout, result.stderr
+    """Run a command and return (returncode, stdout, stderr).
+
+    On timeout, returns (124, partial_stdout, partial_stderr) so streaming
+    collectors (such as usbmon) keep their captured output instead of crashing.
+    """
+    try:
+        result = subprocess.run(
+            command,
+            capture_output=True,
+            text=True,
+            timeout=timeout,
+            check=False,
+        )
+        return result.returncode, result.stdout, result.stderr
+    except subprocess.TimeoutExpired as exc:
+        out = exc.stdout or ""
+        err = exc.stderr or ""
+        if isinstance(out, bytes):
+            out = out.decode("utf-8", errors="replace")
+        if isinstance(err, bytes):
+            err = err.decode("utf-8", errors="replace")
+        return TIMEOUT_RC, out, err
 
 
 class PowerBackend:
@@ -53,7 +75,11 @@ class UhubctlPower(PowerBackend):
     """Supply backend that switches a hub port with `uhubctl`."""
 
     def __init__(
-        self, hub_location, port, off_seconds=3.0, settle_seconds=2.0,
+        self,
+        hub_location,
+        port,
+        off_seconds=3.0,
+        settle_seconds=2.0,
         run_fn=None,
     ):
         self.hub_location = str(hub_location)
@@ -111,17 +137,26 @@ class DeployBackend:
 class RpibootDeploy(DeployBackend):
     """Deployer backend that loads the package with `rpiboot`."""
 
-    def __init__(self, firmware_dir, kernel_image, package_files=(),
-                 run_fn=None):
+    def __init__(
+        self,
+        firmware_dir,
+        kernel_image,
+        package_files=(),
+        kernel_elf=None,
+        objcopy="llvm-objcopy",
+        run_fn=None,
+    ):
         self.firmware_dir = firmware_dir
         self.kernel_image = kernel_image
         self.package_files = list(package_files)
+        self.kernel_elf = kernel_elf
+        self.objcopy = objcopy
         self.run_fn = run_fn or default_run
         if shutil.which("rpiboot") is None:
             raise BackendError("rpiboot is not installed on the host")
 
     def build_package(self, work_dir):
-        """Copy the firmware blobs and the kernel image into a package dir."""
+        """Copy firmware blobs and prepare kernel image into package dir."""
         os.makedirs(work_dir, exist_ok=True)
         for name in self.package_files:
             src = os.path.join(self.firmware_dir, name)
@@ -129,12 +164,22 @@ class RpibootDeploy(DeployBackend):
                 raise BackendError(f"missing firmware blob: {src}")
             dst = os.path.join(work_dir, os.path.basename(name))
             shutil.copyfile(src, dst)
-        kernel_src = os.path.join(self.firmware_dir, self.kernel_image)
-        if not os.path.isfile(kernel_src):
-            raise BackendError(f"missing kernel image: {kernel_src}")
-        shutil.copyfile(
-            kernel_src, os.path.join(work_dir, self.kernel_image)
-        )
+        kernel_dst = os.path.join(work_dir, self.kernel_image)
+        if self.kernel_elf:
+            if not os.path.isfile(self.kernel_elf):
+                raise BackendError(f"missing kernel ELF: {self.kernel_elf}")
+            code, out, err = self.run_fn(
+                [self.objcopy, "-O", "binary", self.kernel_elf, kernel_dst]
+            )
+            if code != 0:
+                raise BackendError(
+                    f"objcopy failed: {err.strip() or out.strip()}"
+                )
+        else:
+            kernel_src = os.path.join(self.firmware_dir, self.kernel_image)
+            if not os.path.isfile(kernel_src):
+                raise BackendError(f"missing kernel image: {kernel_src}")
+            shutil.copyfile(kernel_src, kernel_dst)
         return work_dir
 
     def load(self, package_dir):
@@ -161,27 +206,74 @@ class DmesgCollector(TelemetryCollector):
     def __init__(self, run_fn=None, timeout=5.0):
         self.run_fn = run_fn or default_run
         self.timeout = timeout
+        self._baseline_lines = 0
 
-    def collect(self):
-        code, out, err = self.run_fn(["dmesg", "--color=never"],
-                                     timeout=self.timeout)
+    def _read_raw(self):
+        code, out, err = self.run_fn(
+            ["dmesg", "--color=never"], timeout=self.timeout
+        )
         if code != 0:
             raise BackendError(f"dmesg failed: {err.strip()}")
         return out
 
+    def mark_baseline(self):
+        """Record current ring buffer length so stale messages are ignored."""
+        self._baseline_lines = len(self._read_raw().splitlines())
+
+    def collect(self):
+        text = self._read_raw()
+        if self._baseline_lines <= 0:
+            return text
+        lines = text.splitlines()
+        if len(lines) < self._baseline_lines:
+            return text
+        return "\n".join(lines[self._baseline_lines :])
+
 
 class UsbmonCollector(TelemetryCollector):
-    """Collector for the raw USB bus capture of one bus."""
+    """Collector for raw USB bus capture of one streaming usbmon bus."""
 
-    def __init__(self, bus, run_fn=None, timeout=5.0):
+    def __init__(self, bus, run_fn=None, timeout=5.0, popen_fn=None):
         self.bus = str(bus)
         self.run_fn = run_fn or default_run
         self.timeout = timeout
+        self.popen_fn = popen_fn
+        self._proc = None
+        self._captured = None
+
+    def _path(self):
+        return f"/sys/kernel/debug/usb/usbmon/{self.bus}u"
+
+    def start(self):
+        """Start streaming capture in the background when popen_fn is used."""
+        self._captured = None
+        if self.popen_fn is None:
+            return
+        self._proc = self.popen_fn(["cat", self._path()])
+
+    def stop(self):
+        """Stop background capture and store its accumulated output."""
+        if self._proc is None:
+            return
+        proc = self._proc
+        self._proc = None
+        if proc.poll() is None:
+            proc.terminate()
+        try:
+            out, _ = proc.communicate(timeout=2.0)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+            out, _ = proc.communicate(timeout=2.0)
+        if isinstance(out, bytes):
+            out = out.decode("utf-8", errors="replace")
+        self._captured = out or ""
 
     def collect(self):
-        path = f"/sys/kernel/debug/usb/usbmon/{self.bus}u"
+        if self._captured is not None:
+            return self._captured
+        path = self._path()
         code, out, err = self.run_fn(["cat", path], timeout=self.timeout)
-        if code != 0:
+        if code not in (0, TIMEOUT_RC):
             raise BackendError(
                 f"usbmon read of {path} failed: {err.strip()}"
             )
@@ -218,21 +310,97 @@ class LsusbCollector(TelemetryCollector):
 class ConsoleCollector(TelemetryCollector):
     """Collector for the CDC-ACM console device stream."""
 
-    def __init__(self, device, read_bytes=4096, open_fn=None):
+    def __init__(
+        self,
+        device,
+        read_bytes=4096,
+        open_fn=None,
+        wait_timeout=5.0,
+        read_timeout=2.0,
+        poll_interval=0.1,
+    ):
         self.device = device
         self.read_bytes = read_bytes
-        self.open_fn = open_fn or self._open_console
+        self.open_fn = open_fn
+        self.wait_timeout = float(wait_timeout)
+        self.read_timeout = float(read_timeout)
+        self.poll_interval = float(poll_interval)
+
+    @staticmethod
+    def _configure_tty(fd):
+        if termios is None or not os.isatty(fd):
+            return
+        attrs = termios.tcgetattr(fd)
+        # Raw mode: disable echo, canonical buffering, and signal chars.
+        attrs[0] &= ~(
+            termios.IGNBRK
+            | termios.BRKINT
+            | termios.PARMRK
+            | termios.ISTRIP
+            | termios.INLCR
+            | termios.IGNCR
+            | termios.ICRNL
+            | termios.IXON
+        )
+        attrs[1] &= ~termios.OPOST
+        attrs[2] |= termios.CS8 | termios.CREAD | termios.CLOCAL
+        attrs[3] &= ~(
+            termios.ECHO
+            | termios.ECHONL
+            | termios.ICANON
+            | termios.ISIG
+            | termios.IEXTEN
+        )
+        attrs[6][termios.VMIN] = 0
+        attrs[6][termios.VTIME] = 0
+        termios.tcsetattr(fd, termios.TCSANOW, attrs)
+
+    def _open_with_wait(self):
+        opener = self.open_fn or self._open_console
+        deadline = time.monotonic() + max(0.0, self.wait_timeout)
+        last_err = None
+        while True:
+            try:
+                return opener(self.device)
+            except BackendError as exc:
+                last_err = exc
+                if time.monotonic() >= deadline:
+                    raise last_err
+                if self.poll_interval > 0:
+                    time.sleep(self.poll_interval)
 
     @staticmethod
     def _open_console(device):
         try:
-            return open(device, "rb", buffering=0)
+            fd = os.open(device, os.O_RDONLY | os.O_NONBLOCK)
         except OSError as exc:
             raise BackendError(f"cannot open console {device}: {exc}") from exc
+        try:
+            ConsoleCollector._configure_tty(fd)
+            return os.fdopen(fd, "rb", buffering=0)
+        except OSError as exc:
+            os.close(fd)
+            raise BackendError(f"cannot setup console {device}: {exc}") from exc
 
     def collect(self):
-        with self.open_fn(self.device) as stream:
-            data = stream.read(self.read_bytes)
-        if data is None:
-            return ""
-        return data.decode("utf-8", errors="replace")
+        with self._open_with_wait() as stream:
+            if self.open_fn is not None:
+                data = stream.read(self.read_bytes)
+                if data is None:
+                    return ""
+                return data.decode("utf-8", errors="replace")
+            fd = stream.fileno()
+            buf = bytearray()
+            deadline = time.monotonic() + max(0.1, self.read_timeout)
+            while len(buf) < self.read_bytes:
+                rem = deadline - time.monotonic()
+                if rem <= 0:
+                    break
+                ready, _, _ = select.select([fd], [], [], min(rem, 0.2))
+                if not ready:
+                    continue
+                chunk = os.read(fd, self.read_bytes - len(buf))
+                if not chunk:
+                    break
+                buf.extend(chunk)
+        return bytes(buf).decode("utf-8", errors="replace")
