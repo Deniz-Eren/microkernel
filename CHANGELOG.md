@@ -84,6 +84,14 @@ a Changelog](https://keepachangelog.com).
 
 ### Changed
 
+- Updated HIL architecture, requirements, workflow, roadmap, and task documents
+  (`docs/60-verification/hil-testing.md`, `docs/60-verification/hil-rpi400.md`,
+  `WDR_0011`, `SWR_BOOT_0007`, `SWR_BOOT_0008`, `VER_BOOT_0007`, `RDM_0010`,
+  `TSK_0245`, `TSK_0246`, and `TSK_0072` through `TSK_0074`) to support both
+  target hardware watchdog self-reset (`reboot_mode: watchdog`) and host USB
+  `VBUS` power cycling (`reboot_mode: uhubctl`), with BCM2711 hardware watchdog
+  over a single direct USB-C cable as the active Pi 400 workflow and a four-step
+  manual exit gate before autonomous driver runs.
 - Unified the CMake build into symmetric `build/x86-64/` and `build/arm64/`
   trees with per-architecture `build/<arch>/sysroot/`, standalone
   architecture-independent Sphinx docs in `build/docs/` (`./scripts/env.sh

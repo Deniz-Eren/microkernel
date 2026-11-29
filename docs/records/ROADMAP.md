@@ -107,11 +107,15 @@ traces: >
 ---
 
 Start the ARM64 (BCM2711) port in QEMU `-M raspi4b` behind a selectable
-`ConsoleBackend` with the PL011 UART as the first backend. Add the USB 2.0 and
-CDC-ACM protocol module in Ring 3 ({need}`ADR_0061`). Add the Synopsys DWC2 core
-driver and the BCM2711 adapter as Ring 3 processes. Make the board-neutral
-`tools/hil/` host tool with one configuration file for each board. Configure the
-Pi 400 one time through SSH, then do the automatic one-cable HIL loop and make
-bare-metal drivers (VideoCore Mailbox HDMI framebuffer, PCIe root complex, and
-VL805 xHCI) through the four-step workflow ({need}`WDR_0011`, {need}`ADR_0024`).
+`ConsoleBackend` with PL011 UART first. Arm the BCM2711 hardware watchdog at
+`_start` (`0xFE10001C` / `0xFE100024`) and expose `watchdog::kick()` and
+`watchdog::reboot_now()` helpers. Add the USB 2.0 and CDC-ACM protocol module in
+Ring 3 ({need}`ADR_0061`). Add the Synopsys DWC2 core driver and the BCM2711
+adapter as Ring 3 processes. Build the board-neutral `tools/hil/` runner with
+pluggable `watchdog` and `uhubctl` reboot backends. Set `reboot_mode: watchdog`
+active for the Pi 400 over a single direct USB-C cable. Configure the Pi 400 one
+time through SSH and verify direct USB-C `RPIBOOT`. Pass the four-step manual
+exit gate, then run bare-metal driver development (VideoCore Mailbox HDMI
+framebuffer, PCIe root complex, and VL805 xHCI) through the four-step workflow
+({need}`WDR_0011`, {need}`ADR_0024`).
 ```

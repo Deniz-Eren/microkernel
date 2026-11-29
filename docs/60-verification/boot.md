@@ -84,9 +84,10 @@ timeouts ({need}`SWR_BOOT_0007`).
 :verifies: SWR_BOOT_0008
 
 CTest `hil.runner` (`tests/hil/test_hil.py`) loads `boards/rpi400.yaml` and
-validates the configuration rules. Fake backends record the `uhubctl` and
-`rpiboot` commands, and canned outputs drive the `dmesg`, `usbmon`, `lsusb -v`,
-and console collectors. The test checks the boot package assembly, the milestone
+validates the configuration rules for both `watchdog` and `uhubctl` reboot
+modes. Fake backends record the reboot (`watchdog` or `uhubctl`) and `rpiboot`
+operations, and canned outputs drive the `dmesg`, `usbmon`, `lsusb -v`, and
+console collectors. The test checks the boot package assembly, the milestone
 evaluation, the failure reports, and the `tools/hil/hil.py` exit codes
 ({need}`SWR_BOOT_0008`).
 ```

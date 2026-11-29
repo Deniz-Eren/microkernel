@@ -92,10 +92,14 @@ output ({need}`SYS_BOOT_0001`).
 :derives: SYS_BOOT_0001
 :traces: ADR_0024, WDR_0011
 
-The `arm64` boot path must drop from `EL3` or `EL2` to `EL1` and park the
-secondary cores. The kernel must install the `EL1` exception vector table,
-dispatch interrupts through the BCM2711 `GIC-400`, and drive the ARM generic
-timer tick at `EL1` ({need}`SYS_BOOT_0001`).
+The `arm64` boot path must arm the BCM2711 hardware watchdog (`0xFE10001C` and
+`0xFE100024`) in the first instructions of `_start`. It must expose
+`watchdog::kick()` and `watchdog::reboot_now()` helpers and stay safe under QEMU
+`-M raspi4b` with `-no-reboot`. The boot path must drop from `EL3` or `EL2` to
+`EL1` and park the secondary cores. The kernel must install the `EL1` exception
+vector table and map `0xFE100000` as `Device-nGnRnE`. It must also dispatch
+interrupts through the BCM2711 `GIC-400` and drive the ARM generic timer tick at
+`EL1` ({need}`SYS_BOOT_0001`).
 ```
 
 ```{swr} Give the board-neutral host HIL runner in tools/hil/
@@ -105,9 +109,11 @@ timer tick at `EL1` ({need}`SYS_BOOT_0001`).
 :traces: WDR_0011, ADR_0061
 
 The host HIL runner in `tools/hil/` must stay board-neutral and must read one
-YAML configuration file for each board. The runner must give modular power
-backends with `uhubctl`, image loaders with `rpiboot`, and telemetry collectors
-for `dmesg`, `usbmon`, `lsusb -v`, and the console device. The runner must cycle
-the target supply, load the boot package, and evaluate the four feedback
-milestones with an automatic `PASS` or error signal ({need}`SYS_BOOT_0001`).
+YAML configuration file for each board. The runner must provide both pluggable
+reboot backends: target hardware watchdog self-reset (`reboot_mode: watchdog`)
+and host USB `VBUS` power cycling (`reboot_mode: uhubctl`). It must also provide
+image loaders with `rpiboot` and telemetry collectors for `dmesg`, `usbmon`,
+`lsusb -v`, and the console device. The runner must enter target `RPIBOOT` mode
+and load the boot package. It must then evaluate the four feedback milestones
+with an automatic `PASS` or error signal ({need}`SYS_BOOT_0001`).
 ```

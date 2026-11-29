@@ -37,6 +37,38 @@ and `setjmp`. Run the Ring 3 test suite in QEMU `-M raspi4b` ({need}`ADR_0024`,
 {need}`SYS_PROC_0001`, {need}`SYS_IPC_0001`).
 ```
 
+### TSK_0245 — Arm BCM2711 hardware watchdog in arm64 `_start`
+
+```{task} Arm BCM2711 hardware watchdog in arm64 _start (extends TSK_0068)
+:id: TSK_0245
+:status: open
+:traces: ADR_0024, WDR_0011, SWR_BOOT_0007, SYS_BOOT_0001
+
+Extend `TSK_0068` (`kernel/arch/arm64/`) to arm the BCM2711 PM hardware watchdog
+(`PM_BASE = 0xFE100000`, `PM_RSTC = 0xFE10001C`, `PM_WDOG = 0xFE100024`) in the
+first instructions of `_start`. Arm it before MMU setup, privilege-level drop,
+or peripheral init. Map `0xFE100000` as `Device-nGnRnE` once the MMU is active.
+Expose `watchdog::kick(seconds)` and `watchdog::reboot_now()` helpers and verify
+safe execution under QEMU `-M raspi4b` with `-no-reboot` ({need}`ADR_0024`,
+{need}`WDR_0011`, {need}`SWR_BOOT_0007`, {need}`SYS_BOOT_0001`).
+```
+
+### TSK_0246 — Add watchdog and uhubctl reboot backends to `tools/hil/`
+
+```{task} Add watchdog and uhubctl reboot backends to tools/hil/ (TSK_0071)
+:id: TSK_0246
+:status: open
+:traces: WDR_0011, ADR_0061, SWR_BOOT_0008
+
+Extend `TSK_0071` (`tools/hil/`) to support both pluggable HIL reboot backends:
+target hardware watchdog self-reset (`reboot_mode: watchdog`) and host USB
+`VBUS` power cycling (`reboot_mode: uhubctl`, toggling both USB 2.0 and USB 3.0
+companion hubs on dual-tier hubs). Set `reboot_mode: watchdog` as the active
+configuration in `boards/rpi400.yaml` with `uhubctl` settings documented as an
+optional alternative. Cover both reboot modes in `tests/hil/test_hil.py`
+({need}`WDR_0011`, {need}`ADR_0061`, {need}`SWR_BOOT_0008`).
+```
+
 ### TSK_0072 — Do one-time Pi 400 setup through SSH
 
 ```{task} Do one-time Pi 400 setup through SSH
@@ -44,41 +76,48 @@ and `setjmp`. Run the Ring 3 test suite in QEMU `-M raspi4b` ({need}`ADR_0024`,
 :status: open
 :traces: WDR_0011
 
-While the flash disk is active, do the one-time Pi 400 setup through SSH. Make
-sure that `uhubctl` power control operates on the host. Set `BOOT_ORDER=0xf31`
-with `rpi-eeprom-config`. Make copies of `start4.elf`, `fixup4.dat`,
-`bcm2711-rpi-400.dtb`, and `overlays/dwc2.dtbo` on the host. Disconnect power
-and remove the flash disk. The workflow does not use SSH or the SD card again
-({need}`WDR_0011`).
+While the flash medium is active, boot Raspberry Pi OS with SSH and configure
+`BOOT_ORDER=0xf31` in the SPI EEPROM with `rpi-eeprom-config`. Copy
+`start4.elf`, `fixup4.dat`, `bcm2711-rpi-400.dtb`, and `overlays/dwc2.dtbo` to
+the host. Power off and remove the flash medium permanently. Connect the Pi 400
+directly to the host via one USB-C cable with no flash disk inserted. Confirm
+`0a5c:2711` appears in `lsusb` and `rpiboot` pushes `start4.elf` cleanly.
+`uhubctl` hub verification is optional and required only when using
+`reboot_mode: uhubctl` with a verified `PPPS` hub ({need}`WDR_0011`).
 ```
 
-### TSK_0073 — Do tests of DWC2 EP0 enumeration and descriptor markers
+### TSK_0073 — Pi 400 bring-up, DWC2 EP0 checks, and exit gate
 
-```{task} Do tests of DWC2 EP0 enumeration and descriptor markers
+```{task} Pi 400 bring-up, DWC2 EP0 verification, and exit gate before TSK_0074
 :id: TSK_0073
 :status: open
 :traces: ADR_0061, WDR_0011
 
-Do tests of DWC2 peripheral `EP0` enumeration on the physical Pi 400 through the
-`tools/hil/` loop. Make sure that the PHY and initialization handshake show in
-host `dmesg`. Record raw `EP0` `SETUP` traffic with `usbmon`. Examine
-`bcdDevice` and string descriptor markers with `lsusb -v` ({need}`ADR_0061`,
-{need}`WDR_0011`).
+Verify DWC2 peripheral `EP0` enumeration on the physical Pi 400 through
+`tools/hil/` (`dmesg` PHY handshake, `usbmon` `SETUP` capture, `lsusb -v`
+`bcdDevice` and string breadcrumbs). Pass all four manual exit-gate checks
+before enabling unattended `TSK_0074` runs. Gate 1 uploads a minimal test image
+over the single USB-C cable, captures its banner on `/dev/ttyACM0`, and observes
+clean disconnect on `watchdog::reboot_now()`. Gate 2 confirms `0a5c:2711`
+reappears automatically in `lsusb` without touching the USB-C cable. Gate 3
+uploads an infinite-loop hang image with no watchdog kick and confirms reset to
+`0a5c:2711` within the approximate 10-second `_start` window. Gate 4 executes
+two consecutive CLI `tools/hil` runs back to back and returns the Pi 400 to
+`0a5c:2711` without physical intervention ({need}`ADR_0061`, {need}`WDR_0011`).
 ```
 
-### TSK_0074 — Do tests of CDC-ACM console and start hardware driver work
+### TSK_0074 — Autonomous driver development over single-cable USB-C HIL
 
-```{task} Do tests of CDC-ACM console and start hardware driver work
+```{task} Autonomous driver development over single-cable USB-C HIL loop
 :id: TSK_0074
 :status: open
 :traces: ADR_0061, WDR_0011, ADR_0024
 
-After `SET_CONFIGURATION` completes, do tests of the CDC-ACM `/dev/ttyACM0`
-input and output console on the physical Pi 400. Include the CDC communication
-and data interfaces. Start automatic hardware driver development through the
-active console. Start with the VideoCore Mailbox HDMI framebuffer, the PCIe root
-complex, and the VL805 xHCI host controller ({need}`ADR_0061`, {need}`WDR_0011`,
-{need}`ADR_0024`).
+After `TSK_0073` exit gates pass, run unattended bare-metal hardware driver
+development over the verified single-cable USB-C `/dev/ttyACM0` console and
+BCM2711 hardware watchdog reset loop (`reboot_mode: watchdog`). Develop and test
+the VideoCore Mailbox HDMI framebuffer, the PCIe root complex, and the VL805
+xHCI host controller ({need}`ADR_0061`, {need}`WDR_0011`, {need}`ADR_0024`).
 ```
 
 ### TSK_0079 — Add `.` and do tests (POSIX.1-2024)

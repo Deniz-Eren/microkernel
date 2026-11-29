@@ -161,6 +161,9 @@ BCM2711_PERIPH	Sec_1.2	BCM2711_MMIO_LOW_BASE	mmio_window	BCM2711_MAP	0xFE000000_
 BCM2711_PERIPH	Sec_1.2	BCM2711_SYSTMR_BASE	mmio_window	BCM2711_MAP	0xFE003000	https://datasheets.raspberrypi.com/bcm2711/bcm2711-peripherals.pdf
 BCM2711_PERIPH	Sec_1.2	BCM2711_DMA_BASE	mmio_window	BCM2711_MAP	0xFE007000	https://datasheets.raspberrypi.com/bcm2711/bcm2711-peripherals.pdf
 BCM2711_PERIPH	Sec_1.2	BCM2711_MBOX_BASE	mmio_window	BCM2711_MBOX	0xFE00B880	https://datasheets.raspberrypi.com/bcm2711/bcm2711-peripherals.pdf
+BCM2711_PERIPH	Sec_1.2	BCM2711_PM_BASE	mmio_window	BCM2711_MAP	0xFE100000	https://datasheets.raspberrypi.com/bcm2711/bcm2711-peripherals.pdf
+BCM2711_PERIPH	Sec_1.2	BCM2711_PM_RSTC	register	BCM2711_MAP	0xFE10001C,PM_PASSWORD=0x5A000000,WRCFG_FULL_RESET=0x20	https://datasheets.raspberrypi.com/bcm2711/bcm2711-peripherals.pdf
+BCM2711_PERIPH	Sec_1.2	BCM2711_PM_WDOG	register	BCM2711_MAP	0xFE100024,65536_ticks_per_sec,max_20bit=0xFFFFF	https://datasheets.raspberrypi.com/bcm2711/bcm2711-peripherals.pdf
 BCM2711_PERIPH	Sec_1.2	BCM2711_RNG200_BASE	mmio_window	BCM2711_MAP	0xFE104000	https://datasheets.raspberrypi.com/bcm2711/bcm2711-peripherals.pdf
 BCM2711_PERIPH	Sec_1.2	BCM2711_GPIO_BASE	mmio_window	BCM2711_GPIO	0xFE200000	https://datasheets.raspberrypi.com/bcm2711/bcm2711-peripherals.pdf
 BCM2711_PERIPH	Sec_1.2	BCM2711_PL011_UART0_BASE	mmio_window	PL011	0xFE201000	https://datasheets.raspberrypi.com/bcm2711/bcm2711-peripherals.pdf
