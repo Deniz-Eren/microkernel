@@ -95,6 +95,10 @@ case "${1:-shell}" in
         ensure_configured "$ARCH"
         if [ "$ARCH" = "x86-64" ]; then
             crun cmake --build "$BUILD_DIR" --target iso "$@"
+        elif grep -q '^build boot_tar:' "$ROOT/$BUILD_DIR/build.ninja" \
+            2>/dev/null; then
+            crun cmake --build "$BUILD_DIR" --target kernel.elf \
+                --target boot_tar "$@"
         else
             crun cmake --build "$BUILD_DIR" --target kernel.elf "$@"
         fi

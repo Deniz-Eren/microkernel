@@ -11,9 +11,10 @@ description: >-
 **Type:** Container (Podman, one image `microkernel-dev`, which `scripts/env.sh`
 controls)
 
-The image contains Clang, LLD, CMake, Ninja, the GRUB tools, xorriso, mtools,
-QEMU, and Python 3. Podman mounts the project directory at `/workspace` in the
-container.
+The image contains Clang, LLD, LLVM `compiler-rt` `aarch64` bare-metal builtins
+(`libclang_rt.builtins-aarch64.a`), CMake, Ninja, the GRUB tools, xorriso,
+mtools, QEMU, and Python 3. Podman mounts the project directory at `/workspace`
+in the container.
 
 ## Initial Configuration
 

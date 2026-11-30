@@ -26,6 +26,23 @@ you know the core layout rules.
   - Ring 3 test executables: `build/x86-64/tests/<name>/<name>` (for example
     `build/x86-64/tests/zlibtest/zlibtest`)
 
+## Arm64 Toolchain and ABI Notes
+
+- Use `./scripts/env.sh --arch arm64 build-code`, `./scripts/env.sh --arch arm64
+  test`, and `./scripts/env.sh --arch arm64 ctest` for `arm64` work. The
+  `build-code` command builds `kernel.elf` and also builds `boot_tar` once that
+  target exists.
+- The container provides LLVM `compiler-rt` bare-metal builtins at `$(clang
+  -print-resource-dir)/lib/baremetal/libclang_rt.builtins-aarch64.a` compiled
+  with `-fPIC`. Link this archive for `arm64` `fp128` (`long double`) and
+  128-bit integer builtins instead of writing soft-float routines.
+- Read `docs/skills/arm64-bcm2711-hw/SKILL.md` before you edit `arm64` code, and
+  start `python3 docs/skills/arm64-bcm2711-hw/scripts/validate_skill.py
+  --audit-repo` before tests.
+- When you compile `arm64` `libc`, examine `wint_t` visibility in
+  `libc/include/wctype.h` and `libc/include/wchar.h` under freestanding
+  `stddef.h`.
+
 ## Boot Archive, VFS, and Process Startup
 
 `boot.tar` stores flat leaf names with no directory prefixes (for example

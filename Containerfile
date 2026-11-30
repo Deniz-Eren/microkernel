@@ -56,8 +56,6 @@ RUN set -eux; \
     qemu-system-aarch64 --version | head -1 > /dev/null
 
 # Ensure unversioned llvm and clang tool symlinks exist (Debian ships versioned names)
-
-# Ensure unversioned llvm and clang tool symlinks exist (Debian ships versioned names)
 RUN set -eux; \
     for t in ar nm objcopy objdump ranlib readelf size strings strip clang-format clang-tidy; do \
         if ! command -v "llvm-$t" >/dev/null 2>&1; then \
@@ -66,6 +64,41 @@ RUN set -eux; \
             done; \
         fi; \
     done
+
+# Build LLVM compiler-rt 14.0.6 bare-metal builtins for aarch64-unknown-none-elf
+# with -fPIC so arm64 libc (fp128 long double, 128-bit int, outline atomics) and
+# shared libc.so link cleanly without hand-written soft-float routines.
+RUN set -eux; \
+    curl -fsSL -o /tmp/compiler-rt.tar.xz \
+        https://github.com/llvm/llvm-project/releases/download/llvmorg-14.0.6/compiler-rt-14.0.6.src.tar.xz; \
+    echo "88df303840ca8fbff944e15e61c141226fe79f5d2b8e89fb024264d77841a02e  /tmp/compiler-rt.tar.xz" \
+        | sha256sum -c -; \
+    tar -C /tmp -xJf /tmp/compiler-rt.tar.xz; \
+    cmake -S /tmp/compiler-rt-14.0.6.src/lib/builtins -B /tmp/crt-build -G Ninja \
+        -DCMAKE_SYSTEM_NAME=Generic \
+        -DCMAKE_SYSTEM_PROCESSOR=aarch64 \
+        -DCMAKE_TRY_COMPILE_TARGET_TYPE=STATIC_LIBRARY \
+        -DCMAKE_C_COMPILER=clang \
+        -DCMAKE_ASM_COMPILER=clang \
+        -DCMAKE_AR=/usr/bin/llvm-ar \
+        -DCMAKE_RANLIB=/usr/bin/llvm-ranlib \
+        -DCMAKE_C_COMPILER_TARGET=aarch64-unknown-none-elf \
+        -DCMAKE_ASM_COMPILER_TARGET=aarch64-unknown-none-elf \
+        -DCMAKE_C_FLAGS="-target aarch64-unknown-none-elf -fPIC -ffreestanding -O2" \
+        -DCMAKE_ASM_FLAGS="-target aarch64-unknown-none-elf -fPIC" \
+        -DCOMPILER_RT_BAREMETAL_BUILD=ON \
+        -DCOMPILER_RT_DEFAULT_TARGET_ONLY=ON \
+        -DCOMPILER_RT_OS_DIR=baremetal \
+        -DLLVM_CONFIG_PATH=/usr/bin/llvm-config; \
+    ninja -C /tmp/crt-build; \
+    RES_DIR="$(clang -print-resource-dir)"; \
+    mkdir -p "${RES_DIR}/lib/baremetal"; \
+    cp /tmp/crt-build/lib/baremetal/libclang_rt.builtins-aarch64.a \
+        "${RES_DIR}/lib/baremetal/"; \
+    llvm-nm -g --defined-only \
+        "${RES_DIR}/lib/baremetal/libclang_rt.builtins-aarch64.a" \
+        | grep -q '__addtf3'; \
+    rm -rf /tmp/compiler-rt-14.0.6.src /tmp/crt-build /tmp/compiler-rt.tar.xz
 
 WORKDIR /workspace
 CMD ["/bin/bash"]

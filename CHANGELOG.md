@@ -22,6 +22,14 @@ a Changelog](https://keepachangelog.com).
 
 ### Added
 
+- Added LLVM `compiler-rt` (`14.0.6`) bare-metal `aarch64` builtins
+  (`libclang_rt.builtins-aarch64.a`, compiled with `-fPIC`) to `Containerfile`
+  and `docs/THIRD-PARTY-NOTICES.md` so `arm64` `libc` (`fp128` `long double`)
+  links cleanly without custom soft-float routines. Updated `scripts/env.sh` so
+  `--arch arm64 build-code` builds `boot_tar` when present, and added hardware
+  skill-first, single-task dirty-tree, and `arm64` toolchain guidance to
+  `AGENTS.md`, `docs/00-overview/codebase-map.md`, and
+  `docs/skills/dev-environment/SKILL.md`.
 - Added LLVM source-based kernel coverage support for `arm64` QEMU (`raspi4b`)
   via `./scripts/env.sh --arch arm64 coverage`, exporting `__llvm_prf_*`
   sections in `kernel/arch/arm64/linker.ld`, adding kernel-only

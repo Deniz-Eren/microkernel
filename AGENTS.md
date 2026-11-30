@@ -33,27 +33,35 @@ Obey these rules on each task before you examine files or start commands:
   files with `./scripts/env.sh rm -rf`). Do not use `nohup ... &` with `sleep`.
   Do not write custom Python ELF parsers.
 - **Fast iteration and pre-commit checks:** Use `./scripts/env.sh build-code`
-  for fast C and ISO/kernel builds (skips Sphinx docs), `./scripts/env.sh docs`
-  for standalone docs in `build/docs/`, `./scripts/env.sh lint [paths...]` for
-  targeted `clang-tidy`, `./scripts/env.sh ctest [args...]` for targeted CTests,
+  (or `./scripts/env.sh --arch arm64 build-code`) for fast C, `boot.tar`, and
+  kernel builds (skips Sphinx docs), `./scripts/env.sh docs` for standalone docs
+  in `build/docs/`, `./scripts/env.sh lint [paths...]` for targeted
+  `clang-tidy`, `./scripts/env.sh ctest [args...]` for targeted CTests,
+  `./scripts/env.sh --arch arm64 test` for `arm64` QEMU boot tests,
   `./scripts/env.sh test-fast '<unique-phrase>'` for fast QEMU debug tests
   (`--fail-on-fail`, give a unique phrase from the new `[OK]` line), and
-  `./scripts/env.sh libc-exports [regex]` to list exported `libc.so` symbols.
-  Use `./scripts/formatter-agent.sh --fix` for C format and `./scripts/env.sh
-  check-text --fix <file.md...>` for Markdown prose packing (explicit `.md`
-  paths only; do not write ad-hoc Python text-wrapping scripts). Start
-  `./scripts/env.sh next-ids` for traceability IDs. Start `./scripts/env.sh
-  check-fast` until clean, then start `./scripts/build-agent.sh` before each
-  commit.
+  `./scripts/env.sh [--arch arm64] libc-exports [regex]` to list exported
+  `libc.so` symbols. Use `./scripts/formatter-agent.sh --fix` for C format and
+  `./scripts/env.sh check-text --fix <file.md...>` for Markdown prose packing
+  (explicit `.md` paths only; do not write ad-hoc Python text-wrapping scripts).
+  Start `./scripts/env.sh next-ids` for traceability IDs. Start
+  `./scripts/env.sh check-fast` until clean, then start
+  `./scripts/build-agent.sh` before each commit.
 - **Architecture naming, task closure, and hardware accuracy:** Always use
   `x86-64` and `arm64` for directory, CMake, and document names (use `aarch64`
-  only in LLVM target triples and `qemu-system-aarch64`). Before you move
-  `TSK_NNNN` to `HISTORY.md`, check every deliverable clause from
-  `./scripts/env.sh task TSK_NNNN`. Split deferred work into a new open `TSK_`
-  first, and confirm `git diff --stat docs/records/` shows both `TASKS.md` and
-  `HISTORY.md`. When hardware or driver code runs only under QEMU or mocks,
-  verify every register offset, bit position, and sequencing order against the
-  canonical hardware specification (refer to `docs/skills/arm64-bcm2711-hw/` and
+  only in LLVM target triples and `qemu-system-aarch64`). Read
+  `docs/skills/arm64-bcm2711-hw/SKILL.md` (and `usb-device-host/SKILL.md` for
+  USB) **before** you edit hardware or ABI code, and run its `--audit-repo`
+  script before tests. Never start a second `TSK_` on a dirty working tree.
+  Finish and commit the active task first. Link `aarch64` `fp128` builtins from
+  `$(clang -print-resource-dir)/lib/baremetal/libclang_rt.builtins-aarch64.a`
+  instead of writing soft-float code. Before you move `TSK_NNNN` to
+  `HISTORY.md`, check every deliverable clause from `./scripts/env.sh task
+  TSK_NNNN`. Split deferred work into a new open `TSK_` first, and confirm `git
+  diff --stat docs/records/` shows both `TASKS.md` and `HISTORY.md`. When
+  hardware or driver code runs only under QEMU or mocks, verify every register
+  offset, bit position, and sequencing order against the canonical hardware
+  specification (refer to `docs/skills/arm64-bcm2711-hw/` and
   `docs/skills/usb-device-host/`) before you close the task.
 - **Debug procedure (no loops):** On a QEMU error, timeout, or incorrect output:
   (1) read [docs/skills/qemu-debug/SKILL.md](docs/skills/qemu-debug/SKILL.md),
