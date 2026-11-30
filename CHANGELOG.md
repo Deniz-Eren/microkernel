@@ -84,6 +84,12 @@ a Changelog](https://keepachangelog.com).
 
 ### Changed
 
+- Split `TSK_0244` in `docs/records/TASKS.md` into 17 incremental,
+  QEMU-verifiable `arm64` parity milestones (`TSK_0244` and `TSK_0247` through
+  `TSK_0262`) at the top of the backlog covering the full `x86-64` kernel,
+  `libc`, Ring 3 server, block/network, utility, Group A port (`zlib`,
+  `OpenSSL`, `tzcode`, `tar`, `OpenSSH`), and CTest/coverage feature set, with
+  explicit `arm64-bcm2711-hw` skill and QEMU test requirements on every ticket.
 - Updated HIL architecture, requirements, workflow, roadmap, and task documents
   (`docs/60-verification/hil-testing.md`, `docs/60-verification/hil-rpi400.md`,
   `WDR_0011`, `SWR_BOOT_0007`, `SWR_BOOT_0008`, `VER_BOOT_0007`, `RDM_0010`,
