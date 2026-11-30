@@ -9,19 +9,24 @@
 
 """Boot the arm64 kernel in QEMU -M raspi4b and assert serial output.
 
-The test starts qemu-system-aarch64 with the arm64 kernel ELF, pipes the PL011
-serial output (-serial stdio), and matches an ordered list of anchored
-expectations. It terminates QEMU immediately once every expectation matches or a
-fatal fault appears, and fails on QEMU errors, timeouts, or missing lines.
+The test converts the arm64 kernel ELF into a raw ``kernel8.img`` with
+``llvm-objcopy``, builds a device tree blob with a ``/memory`` node, a
+``/memreserve/`` entry, and a ``/reserved-memory`` child, and boots both in QEMU
+``-M raspi4b`` with ``-dtb`` so the kernel receives the standard ``x0`` DTB
+pointer. It pipes the PL011 serial output (``-serial stdio``) and matches an
+ordered list of anchored expectations. It terminates QEMU immediately once every
+expectation matches or a fatal fault appears, and fails on QEMU errors,
+timeouts, or missing lines.
 """
 
-# need:: VER_BOOT_0005 VER_BOOT_0006
+# need:: VER_BOOT_0005 VER_BOOT_0006 VER_BOOT_0008
 
 from __future__ import annotations
 
 import argparse
 import re
 import signal
+import struct
 import subprocess
 import sys
 import threading
@@ -31,6 +36,9 @@ from pathlib import Path
 # Ordered regex expectations anchored to [OK] lines and boot banners.
 EXPECTATIONS = (
     r"\[microkernel\] Microkernel \(arm64, ARM64\) booting",
+    r"\[OK\] arm64 DTB RAM discovery",
+    r"\[OK\] arm64 PMM 4 KiB frame allocator verified",
+    r"\[OK\] arm64 kheap alloc and free verified",
     r"\[OK\] arm64 IPC channel round trip verified",
     r"\[microkernel\] arm64 timer tick 3 delivered",
     r"\[OK\] arm64 raspi4b GIC timer MMU IPC verified",
@@ -39,8 +47,94 @@ EXPECTATIONS = (
 _FATAL = re.compile(r"!!! kernel exception|!!! system halted|\bPANIC:")
 
 
+def build_test_dtb(out: Path) -> None:
+    """Build a minimal flat device tree blob for the raspi4b boot test.
+
+    The blob carries a 2 GiB ``/memory@0`` node (QEMU patches it to the machine
+    RAM), one ``/memreserve/`` entry, and one ``/reserved-memory`` child. The
+    ``/memreserve/`` list ends with the ``{0, 0}`` terminator entry of the DT
+    specification.
+    """
+
+    def pad4(data: bytes) -> bytes:
+        return data + b"\0" * (-len(data) % 4)
+
+    strings = b""
+
+    def string_offset(name: bytes) -> int:
+        nonlocal strings
+        off = strings.find(name)
+        if off < 0:
+            off = len(strings)
+            strings += name + b"\0"
+        return off
+
+    fdt_begin_node, fdt_end_node, fdt_prop, fdt_end = 1, 2, 3, 9
+    mem_rsv = [(0x3B400000, 0x100000), (0, 0)]
+    struct_block = b""
+
+    def prop(name: bytes, value: bytes) -> None:
+        nonlocal struct_block
+        struct_block += struct.pack(
+            ">III", fdt_prop, len(value), string_offset(name)
+        )
+        struct_block += pad4(value)
+
+    def begin_node(name: str) -> None:
+        nonlocal struct_block
+        struct_block += struct.pack(">I", fdt_begin_node)
+        struct_block += pad4(name.encode() + b"\0")
+
+    def end_node() -> None:
+        nonlocal struct_block
+        struct_block += struct.pack(">I", fdt_end_node)
+
+    begin_node("")
+    prop(b"#address-cells", struct.pack(">I", 2))
+    prop(b"#size-cells", struct.pack(">I", 1))
+    prop(b"compatible", b"raspberrypi,4-model-b\0brcm,bcm2711\0")
+    begin_node("memory@0")
+    prop(b"device_type", b"memory\0")
+    prop(b"reg", struct.pack(">III", 0, 0, 0x80000000))
+    end_node()
+    begin_node("reserved-memory")
+    prop(b"compatible", b"simple-bus\0")
+    begin_node("cma@3a000000")
+    prop(b"compatible", b"shared-dma-pool\0")
+    prop(b"reg", struct.pack(">III", 0, 0x3A000000, 0x02000000))
+    prop(b"no-map", b"")
+    end_node()
+    end_node()
+    struct_block += struct.pack(">I", fdt_end)
+    struct_block = pad4(struct_block)
+
+    header_size = 40
+    off_mem_rsvmap = header_size
+    off_struct = off_mem_rsvmap + 16 * len(mem_rsv)
+    off_strings = off_struct + len(struct_block)
+    totalsize = off_strings + len(strings)
+    header = struct.pack(
+        ">10I",
+        0xD00DFEED,
+        totalsize,
+        off_struct,
+        off_strings,
+        off_mem_rsvmap,
+        17,
+        16,
+        0,
+        len(strings),
+        len(struct_block),
+    )
+    blob = header + b"".join(
+        struct.pack(">QQ", base, size) for base, size in mem_rsv
+    )
+    blob += struct_block + strings
+    out.write_bytes(blob)
+
+
 def run_qemu(
-    qemu: str, kernel: Path, timeout: float
+    qemu: str, kernel_img: Path, dtb: Path, timeout: float
 ) -> tuple[bool, bool, int, list[str]]:
     """Run QEMU until expectations match, a fault hits, or timeout expires.
 
@@ -51,7 +145,9 @@ def run_qemu(
         "-M",
         "raspi4b",
         "-kernel",
-        str(kernel),
+        str(kernel_img),
+        "-dtb",
+        str(dtb),
         "-serial",
         "stdio",
         "-display",
@@ -115,6 +211,7 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--kernel", default="build/arm64/kernel.elf")
     ap.add_argument("--qemu", default="qemu-system-aarch64")
+    ap.add_argument("--objcopy", default="llvm-objcopy")
     ap.add_argument("--timeout", type=float, default=30.0)
     args, _ = ap.parse_known_args()
 
@@ -123,7 +220,22 @@ def main() -> int:
         print(f"[FAIL] boot.arm64 missing kernel {kernel}")
         return 1
 
-    ok, fatal, cursor, lines = run_qemu(args.qemu, kernel, args.timeout)
+    kernel_img = kernel.with_name("kernel8.img")
+    dtb = kernel.with_name("test-arm64-boot.dtb")
+    try:
+        subprocess.run(
+            [args.objcopy, "-O", "binary", str(kernel), str(kernel_img)],
+            check=True,
+            capture_output=True,
+            text=True,
+        )
+        build_test_dtb(dtb)
+    except (OSError, subprocess.CalledProcessError) as exc:
+        print(f"[FAIL] boot.arm64 image preparation failed: {exc}")
+        return 1
+
+    ok, fatal, cursor, lines = run_qemu(args.qemu, kernel_img, dtb,
+                                        args.timeout)
     joined = "".join(lines)
     if fatal or _FATAL.search(joined):
         print("[FAIL] boot.arm64 kernel fault on serial output")

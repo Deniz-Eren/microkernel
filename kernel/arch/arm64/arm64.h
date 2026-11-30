@@ -50,6 +50,11 @@ void arm64_mmu_enable(uint64_t ttbr0, uint64_t ttbr1, uint64_t tcr,
 /* mmu.c */
 void arm64_mmu_init(void);
 
+/* dtb.c: flattened device tree RAM discovery. Call arm64_dtb_init before the
+ * MMU is enabled so the blob stays readable at its physical address. */
+void arm64_dtb_init(uint64_t dtb_phys);
+int arm64_dtb_present(void);
+
 /* gic.c */
 void arm64_gic_init(void);
 void arm64_gic_enable_irq(uint32_t intid);

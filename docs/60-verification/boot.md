@@ -59,10 +59,11 @@ instructions ({need}`SWR_BOOT_0005`).
 :tags: integration
 :verifies: SWR_BOOT_0006
 
-CTest `boot.arm64` (`tests/boot/test_arm64_boot.py`) boots the arm64 kernel ELF
-from the kernel-only build tree in QEMU `-M raspi4b` over `-serial stdio`. It
-matches the boot banner and the PL011 console marker on the serial line and
-fails on kernel faults or timeouts ({need}`SWR_BOOT_0006`).
+CTest `boot.arm64` (`tests/boot/test_arm64_boot.py`) converts the arm64 kernel
+to a raw `kernel8.img`, builds a device tree blob, and boots both in QEMU `-M
+raspi4b` over `-serial stdio`. It matches the boot banner and the PL011 console
+marker on the serial line and fails on kernel faults or timeouts
+({need}`SWR_BOOT_0006`).
 ```
 
 ```{ver} Test of the arm64 EL1 boot, MMU, GIC-400, and timer tick
@@ -90,4 +91,16 @@ operations, and canned outputs drive the `dmesg`, `usbmon`, `lsusb -v`, and
 console collectors. The test checks the boot package assembly, the milestone
 evaluation, the failure reports, and the `tools/hil/hil.py` exit codes
 ({need}`SWR_BOOT_0008`).
+```
+
+```{ver} Test of arm64 DTB RAM discovery, PMM frames, and kernel heap
+:id: VER_BOOT_0008
+:status: active
+:tags: integration
+:verifies: SWR_BOOT_0009, SWR_MEM_0008
+
+CTest `boot.arm64` (`tests/boot/test_arm64_boot.py`) boots a raw `kernel8.img`
+and a device tree blob in QEMU `-M raspi4b`. It matches the DTB discovery, PMM
+frame, and kernel heap markers and fails on kernel faults or timeouts
+({need}`SWR_BOOT_0009`, {need}`SWR_MEM_0008`).
 ```

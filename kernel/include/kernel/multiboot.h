@@ -12,14 +12,6 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#define MB_MMAP_USABLE 1
-
-typedef struct {
-    uint64_t base;
-    uint64_t len;
-    uint32_t type;
-} mb_mmap_entry_t;
-
 typedef struct {
     uint64_t start;
     uint64_t end;
@@ -27,7 +19,6 @@ typedef struct {
 } mb_module_t;
 
 void multiboot_parse(uint64_t mbi_phys);
-const mb_mmap_entry_t *mb_mmap(size_t *count);
 const mb_module_t *mb_modules(size_t *count);
 const char *mb_cmdline(void);
 uint64_t multiboot_mbi_phys(void);

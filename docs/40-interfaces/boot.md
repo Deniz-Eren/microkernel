@@ -22,12 +22,13 @@ It gives `bootfs`, ACPI, and CPU flag metadata to Ring 3 ({need}`ARC_BOOT_0001`,
 :satisfies: SWR_BOOT_0004, SWR_BOOT_0005
 
 `kernel/include/kernel/arch.h` and `kernel/arch/x86-64/arch_trapframe.h` give
-standard kernel HAL functions (dynamic `XSAVE`/`XRSTOR` state length and CPU
-flag queries) and trapframe accessors.
-`libc/arch/x86-64/include/sys/arch/{syscall,cpu}.h` gives architecture syscall,
-TLS, relax, and port I/O primitives. `libc/arch/arm64/include/sys/arch/cpu.h`
-gives the arm64 TLS and relax primitives ({need}`ARC_BOOT_0001`,
-{need}`SWR_BOOT_0004`, {need}`SWR_BOOT_0005`).
+standard kernel HAL functions (dynamic `XSAVE`/`XRSTOR` state length, CPU flag
+queries, and the `arch_boot_mem_map` boot physical memory map) and trapframe
+accessors. `libc/arch/x86-64/include/sys/arch/{syscall,cpu}.h` gives
+architecture syscall, TLS, relax, and port I/O primitives.
+`libc/arch/arm64/include/sys/arch/cpu.h` gives the arm64 TLS and relax
+primitives ({need}`ARC_BOOT_0001`, {need}`SWR_BOOT_0004`,
+{need}`SWR_BOOT_0005`).
 ```
 
 ```{icd} Kernel console backend interface

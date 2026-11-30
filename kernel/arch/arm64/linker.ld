@@ -14,6 +14,10 @@ ENTRY(_start)
 KERNEL_LOAD = 0x80000;
 STACK_SIZE = 0x10000; /* 64 KiB boot stack */
 
+/* The kernel runs identity-mapped, so the physical image bounds equal the
+ * link addresses. The PMM reserves this region through these symbols. */
+__kernel_phys_start = KERNEL_LOAD;
+
 SECTIONS
 {
     . = KERNEL_LOAD;
@@ -70,6 +74,7 @@ SECTIONS
     __stack_top = .;
 
     __kernel_end = .;
+    __kernel_phys_end = __kernel_end;
 
     /DISCARD/ : {
         *(.comment)

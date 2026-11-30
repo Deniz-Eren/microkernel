@@ -14,9 +14,6 @@
 #include <stddef.h>
 #include <stdint.h>
 
-/* Higher-half direct map: virt = phys + HHDM_OFFSET (valid for all RAM). */
-#define HHDM_OFFSET 0xFFFF800000000000ULL
-
 /* PTE flag bits (raw x86 page-table bits). */
 #define VMM_PRESENT (1ULL << 0)
 #define VMM_WRITE (1ULL << 1)
@@ -29,6 +26,26 @@
 #define VMM_SHARED (1ULL << 10) /* software-defined MAP_SHARED PTE marker */
 #define VMM_LOCKED (1ULL << 11) /* software-defined mlock PTE marker */
 #define VMM_NX (1ULL << 63)
+
+#if defined(__aarch64__)
+/* arm64 identity-map stage: the kernel runs identity-mapped, so physical
+ * addresses equal virtual addresses for all mapped RAM. The higher-half HHDM
+ * window and per-process TTBR0 spaces arrive with the full arm64 VMM. The
+ * kernel heap window stays inside the identity-mapped low RAM until then. */
+#define KERNEL_HEAP_BASE 0x10000000ULL
+
+static inline void *phys_to_virt(uint64_t p) {
+    return (void *)(uintptr_t)p;
+}
+
+static inline uint64_t virt_to_phys(const void *v) {
+    return (uint64_t)(uintptr_t)v;
+}
+#else
+/* x86-64 higher-half layout. */
+
+/* Higher-half direct map: virt = phys + HHDM_OFFSET (valid for all RAM). */
+#define HHDM_OFFSET 0xFFFF800000000000ULL
 
 static inline void *phys_to_virt(uint64_t p) {
     return (void *)(uintptr_t)(p + HHDM_OFFSET);
@@ -45,9 +62,14 @@ static inline uint64_t virt_to_phys(const void *v) {
 static inline uint64_t kern_virt_to_phys(uint64_t vaddr) {
     return vaddr - KERNEL_VIRT_BASE + KERNEL_PHYS_BASE;
 }
+#endif
 
 void vmm_init(void);
 int vmm_map_page(uint64_t vaddr, uint64_t paddr, uint64_t flags);
+
+/* Allocate one physical frame and map it read-write and non-executable at
+ * vaddr for the kernel heap. Returns 0 on success. */
+int vmm_map_heap_page(uint64_t vaddr);
 int vmm_map_page_to(uint64_t pml4_phys, uint64_t vaddr, uint64_t paddr,
                     uint64_t flags);
 int vmm_unmap_page(uint64_t vaddr);

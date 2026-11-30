@@ -117,3 +117,15 @@ image loaders with `rpiboot` and telemetry collectors for `dmesg`, `usbmon`,
 and load the boot package. It must then evaluate the four feedback milestones
 with an automatic `PASS` or error signal ({need}`SYS_BOOT_0001`).
 ```
+
+```{swr} Discover arm64 physical RAM from the device tree
+:id: SWR_BOOT_0009
+:status: active
+:derives: SYS_BOOT_0001
+:traces: ADR_0024, WDR_0011
+
+The `arm64` boot path must parse the flattened device tree `/memory` nodes,
+`/memreserve/` entries, and `/reserved-memory` ranges. It must give the usable
+physical RAM map to the frame allocator through the boot memory HAL
+({need}`SYS_BOOT_0001`).
+```

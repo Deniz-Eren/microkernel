@@ -8,7 +8,9 @@
  *
  */
 
+#include <kernel/arch.h>
 #include <kernel/multiboot.h>
+#include <kernel/pmm.h>
 #include <stddef.h>
 #include <kernel/printk.h>
 #include <kernel/vmm.h>
@@ -18,7 +20,7 @@
 #define MAX_MMAP 32
 #define MAX_MODULES 8
 
-static mb_mmap_entry_t g_mmap[MAX_MMAP];
+static arch_mem_range_t g_mmap[MAX_MMAP];
 static size_t g_mmap_count;
 static mb_module_t g_modules[MAX_MODULES];
 static size_t g_module_count;
@@ -72,11 +74,11 @@ void multiboot_parse(uint64_t mbi_phys) {
                 __builtin_memcpy(&len, p + 8, 8);
                 __builtin_memcpy(&type, p + 16, 4);
                 if (g_mmap_count < MAX_MMAP) {
-                    mb_mmap_entry_t *e = &g_mmap[g_mmap_count++];
+                    arch_mem_range_t *e = &g_mmap[g_mmap_count++];
                     e->base = base;
                     e->len = len;
                     e->type = type;
-                    if (type == MB_MMAP_USABLE) {
+                    if (type == ARCH_MEM_USABLE) {
                         g_usable_total += len;
                     }
                 }
@@ -89,9 +91,29 @@ void multiboot_parse(uint64_t mbi_phys) {
     }
 }
 
-const mb_mmap_entry_t *mb_mmap(size_t *count) {
+const arch_mem_range_t *arch_boot_mem_map(size_t *count) {
     *count = g_mmap_count;
     return g_mmap;
+}
+
+void arch_boot_mem_reserve(void) {
+    /* Low memory: BIOS, real-mode IVT, EBDA, AP startup page. */
+    pmm_reserve(0, 0x100000);
+
+    /* The Multiboot2 info structure itself (64 KiB window). */
+    uint64_t mbi = multiboot_mbi_phys();
+    if (mbi) {
+        pmm_reserve(mbi & ~0xFFFULL, 0x10000);
+    }
+
+    /* Reserve all Multiboot2 boot modules (e.g. bootfs ustar archive). */
+    size_t nmods = 0;
+    const mb_module_t *mods = mb_modules(&nmods);
+    for (size_t i = 0; i < nmods; i++) {
+        if (mods[i].end > mods[i].start) {
+            pmm_reserve(mods[i].start, mods[i].end - mods[i].start);
+        }
+    }
 }
 
 const mb_module_t *mb_modules(size_t *count) {

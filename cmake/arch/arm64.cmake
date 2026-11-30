@@ -46,9 +46,12 @@ set(MICROKERNEL_KERNEL_LINKER_SCRIPT
 # The arm64 build compiles the Ring 0 kernel only. The portable core modules
 # join the arm64 kernel as the architecture port grows; libc, Ring 3 servers,
 # and the QEMU test suite stay x86-64 targets until the Ring 3 arm64 port
-# operates.
+# operates. The DTB parser in kernel/arch/arm64/dtb.c supplies the boot memory
+# map that kernel/core/pmm.c consumes through the boot memory HAL.
 set(MICROKERNEL_KERNEL_CORE_SRCS
     ${CMAKE_SOURCE_DIR}/kernel/core/channel.c
+    ${CMAKE_SOURCE_DIR}/kernel/core/kheap.c
+    ${CMAKE_SOURCE_DIR}/kernel/core/pmm.c
 )
 
 set(MICROKERNEL_KERNEL_ASM_SRCS

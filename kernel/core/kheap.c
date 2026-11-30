@@ -10,7 +10,6 @@
 
 #include <kernel/kheap.h>
 #include <kernel/panic.h>
-#include <kernel/pmm.h>
 #include <kernel/printk.h>
 #include <kernel/spinlock.h>
 #include <kernel/string.h>
@@ -24,7 +23,6 @@
  * KERNEL_HEAP_BASE. Pages are mapped on demand from the PMM. */
 
 #define HEAP_MAGIC 0x3130504145484B4DULL /* "MKHEAP01" */
-#define HEAP_MAX_SIZE (64ULL * 1024 * 1024)
 #define MIN_BLOCK 32
 
 typedef struct kblock {
@@ -40,20 +38,17 @@ static kblock_t *g_free_head;
 static uint64_t g_heap_mapped;
 
 static void heap_grow_locked(size_t need) {
-    while (g_heap_mapped < HEAP_MAX_SIZE &&
+    while (g_heap_mapped < KERNEL_HEAP_MAX_SIZE &&
            (g_heap_cursor + need) >
                (uint8_t *)(KERNEL_HEAP_BASE + g_heap_mapped)) {
-        uint64_t frame = pmm_alloc_frame();
-        if (!frame) {
+        uint64_t va = KERNEL_HEAP_BASE + g_heap_mapped;
+        if (vmm_map_heap_page(va) != 0) {
             panic("kheap: out of memory");
         }
-        uint64_t va = KERNEL_HEAP_BASE + g_heap_mapped;
-        vmm_map_page_to(vmm_kernel_pml4(), va, frame,
-                        VMM_PRESENT | VMM_WRITE | VMM_NX);
         g_heap_mapped += 4096;
     }
     if ((g_heap_cursor + need) >
-        (uint8_t *)(KERNEL_HEAP_BASE + HEAP_MAX_SIZE)) {
+        (uint8_t *)(KERNEL_HEAP_BASE + KERNEL_HEAP_MAX_SIZE)) {
         panic("kheap: heap exhausted");
     }
 }

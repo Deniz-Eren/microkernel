@@ -92,6 +92,17 @@ memory blocks and enable the MMU after the tables are complete
 ({need}`SYS_MEM_0001`).
 ```
 
+```{swr} Supply the arm64 frame allocator and kernel heap
+:id: SWR_MEM_0008
+:status: active
+:derives: SYS_MEM_0001
+:traces: ADR_0024
+
+The `arm64` kernel must start the bitmap frame allocator with 4 KiB frames from
+the boot memory HAL map. It must grow the kernel heap window through
+`vmm_map_heap_page` ({need}`SYS_MEM_0001`).
+```
+
 [hdr-mman]:
   https://pubs.opengroup.org/onlinepubs/9799919799/basedefs/sys_mman.h.html
 [fn-mmap]:

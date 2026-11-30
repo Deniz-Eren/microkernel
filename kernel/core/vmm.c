@@ -228,6 +228,15 @@ int vmm_map_page_to(uint64_t pml4_phys, uint64_t vaddr, uint64_t paddr,
     return rc;
 }
 
+int vmm_map_heap_page(uint64_t vaddr) {
+    uint64_t frame = pmm_alloc_frame();
+    if (!frame) {
+        return -1;
+    }
+    return vmm_map_page_to(vmm_kernel_pml4(), vaddr, frame,
+                           VMM_PRESENT | VMM_WRITE | VMM_NX);
+}
+
 int vmm_unmap_page(uint64_t vaddr) {
     uint64_t pml4 = vmm_get_cr3();
     uint64_t lf = spin_lock_irqsave(&g_vmm_lock);

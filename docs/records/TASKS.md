@@ -21,22 +21,6 @@ connects to the normative model through `:traces:`.
 :columns: id; title; status; traces as "Traces to"; traces_back as "Traced by"
 ```
 
-### TSK_0244 — Add arm64 DTB RAM discovery, PMM, and kernel heap
-
-```{task} Add arm64 DTB RAM discovery, PMM, and kernel heap
-:id: TSK_0244
-:status: open
-:traces: ADR_0024, WDR_0011, SYS_BOOT_0001, SYS_MEM_0001
-
-Parse the DTB `/memory` node and reserved ranges in `kernel/arch/arm64/` to
-supply physical RAM to `kernel/core/pmm.c`. Compile `kernel/core/pmm.c` and
-`kernel/core/kheap.c` in `cmake/arch/arm64.cmake`. Use skill `arm64-bcm2711-hw`
-to examine BCM2711 RAM limits and MMIO windows, and start `--audit-repo`. Add
-QEMU `-M raspi4b` tests (`boot.arm64`) for DTB discovery, 4 KiB frames, and
-`kheap` ({need}`ADR_0024`, {need}`WDR_0011`, {need}`SYS_BOOT_0001`,
-{need}`SYS_MEM_0001`).
-```
-
 ### TSK_0247 — Add arm64 4 KiB VMSAv8-64 W^X VMM and higher-half tables
 
 ```{task} Add arm64 4 KiB VMSAv8-64 W^X VMM and higher-half tables

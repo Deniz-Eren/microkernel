@@ -22,6 +22,13 @@ a Changelog](https://keepachangelog.com).
 
 ### Added
 
+- Added arm64 DTB RAM discovery, PMM bring-up, and kernel heap support
+  (`TSK_0244`). `kernel/arch/arm64/dtb.c` parses `/memory` nodes, `/memreserve/`
+  entries, and `/reserved-memory` ranges into the new `arch_boot_mem_map` boot
+  memory HAL, `cmake/arch/arm64.cmake` compiles `kernel/core/pmm.c` and
+  `kernel/core/kheap.c`, `kernel/arch/arm64/vmm.c` adds `vmm_map_heap_page`, and
+  CTest `boot.arm64` now boots a raw `kernel8.img` with a generated device tree
+  blob to verify discovery, 4 KiB frames, and heap allocation.
 - Added LLVM `compiler-rt` (`14.0.6`) bare-metal `aarch64` builtins
   (`libclang_rt.builtins-aarch64.a`, compiled with `-fPIC`) to `Containerfile`
   and `docs/THIRD-PARTY-NOTICES.md` so `arm64` `libc` (`fp128` `long double`)

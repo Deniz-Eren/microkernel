@@ -91,8 +91,9 @@ kernel into `build/arm64/` with the `aarch64-unknown-none-elf` triple and
 cores, sets the boot stack, and clears the BSS at `0x80000`.
 `kernel/arch/arm64/pl011.c` gives the `console_backend_pl011` backend for the
 BCM2711 `PL011` UART at `0xFE201000`. The `arm64` CMake tree produces
-`build/arm64/kernel.elf` and registers the `boot.arm64` QEMU test
-({need}`ICD_BOOT_0002`, {need}`ICD_BOOT_0003`, {need}`SWR_BOOT_0006`).
+`build/arm64/kernel.elf`, and the `boot.arm64` QEMU test boots a raw
+`kernel8.img` with a device tree blob ({need}`ICD_BOOT_0002`,
+{need}`ICD_BOOT_0003`, {need}`SWR_BOOT_0006`).
 ```
 
 ```{comp} arm64 EL3 and EL2 boot drop and EL1 exception vectors
@@ -119,4 +120,17 @@ interface, and gives the acknowledge and end-of-interrupt primitives.
 `kernel/arch/arm64/timer.c` programs the `CNTP` physical timer from `CNTFRQ_EL0`
 and re-arms the down-counter in the tick handler ({need}`ARC_BOOT_0001`,
 {need}`SWR_BOOT_0007`).
+```
+
+```{comp} arm64 device tree memory discovery
+:id: COMP_BOOT_0010
+:status: active
+:refines: ARC_BOOT_0001, ICD_BOOT_0002
+:satisfies: SWR_BOOT_0009
+
+`kernel/arch/arm64/dtb.c` validates the flattened device tree header and walks
+the structure block for `/memory` nodes and `/reserved-memory` children with
+`reg` properties. It reads `/memreserve/` entries to the `{0, 0}` terminator,
+subtracts reserved ranges, and gives the usable map through `arch_boot_mem_map`
+({need}`ICD_BOOT_0002`, {need}`SWR_BOOT_0009`).
 ```

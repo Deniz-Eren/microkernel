@@ -26,6 +26,24 @@
 
 struct cpu_local;
 
+/* Boot loader physical memory map. ARCH_MEM_USABLE marks RAM the kernel may
+ * allocate; every other type stays reserved. */
+#define ARCH_MEM_USABLE 1
+
+typedef struct {
+    uint64_t base;
+    uint64_t len;
+    uint32_t type;
+} arch_mem_range_t;
+
+/* Return the boot loader physical memory map and store the entry count in
+ * *count. The map stays valid for the kernel lifetime. */
+const arch_mem_range_t *arch_boot_mem_map(size_t *count);
+
+/* Reserve loader-owned physical ranges (boot info block, boot modules, DTB
+ * blob) in the PMM. The PMM bitmap must be active when this runs. */
+void arch_boot_mem_reserve(void);
+
 void arch_early_init(void);
 void arch_cpu_init(void);
 void arch_timer_init(void);

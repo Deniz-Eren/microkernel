@@ -8,8 +8,8 @@
  *
  */
 
+#include <kernel/arch.h>
 #include <kernel/pmm.h>
-#include <kernel/multiboot.h>
 #include <kernel/printk.h>
 #include <kernel/spinlock.h>
 #include <kernel/vmm.h>
@@ -85,11 +85,11 @@ uint64_t pmm_free_bytes(void) {
 
 void pmm_init(void) {
     size_t count;
-    const mb_mmap_entry_t *mmap = mb_mmap(&count);
+    const arch_mem_range_t *mmap = arch_boot_mem_map(&count);
 
     /* Determine usable top of memory. */
     for (size_t i = 0; i < count; i++) {
-        if (mmap[i].type == MB_MMAP_USABLE) {
+        if (mmap[i].type == ARCH_MEM_USABLE) {
             uint64_t top = mmap[i].base + mmap[i].len;
             if (top > PMM_MAX_BYTES) {
                 top = PMM_MAX_BYTES;
@@ -114,10 +114,10 @@ void pmm_init(void) {
     }
     g_free_frames = g_total_frames;
 
-    /* Reserve everything not covered by usable mmap regions. */
+    /* Reserve everything not covered by usable memory map regions. */
     uint64_t cursor = 0;
     for (size_t i = 0; i < count; i++) {
-        if (mmap[i].type != MB_MMAP_USABLE) {
+        if (mmap[i].type != ARCH_MEM_USABLE) {
             continue;
         }
         if (mmap[i].base > cursor) {
@@ -133,27 +133,14 @@ void pmm_init(void) {
         pmm_reserve(cursor, g_total_frames * FRAME_SIZE - cursor);
     }
 
-    /* Kernel-owned regions. */
+    /* Kernel-owned image region. */
     extern char __kernel_phys_start[], __kernel_phys_end[];
     pmm_reserve((uint64_t)(uintptr_t)__kernel_phys_start,
                 (uint64_t)(uintptr_t)__kernel_phys_end -
                     (uint64_t)(uintptr_t)__kernel_phys_start);
-    pmm_reserve(0, 0x100000); /* low memory: BIOS, real-mode IVT, EBDA, AP */
 
-    /* The Multiboot2 info structure itself (64 KiB window). */
-    uint64_t mbi = multiboot_mbi_phys();
-    if (mbi) {
-        pmm_reserve(mbi & ~0xFFFULL, 0x10000);
-    }
-
-    /* Reserve all Multiboot2 boot modules (e.g. bootfs ustar archive). */
-    size_t nmods = 0;
-    const mb_module_t *mods = mb_modules(&nmods);
-    for (size_t i = 0; i < nmods; i++) {
-        if (mods[i].end > mods[i].start) {
-            pmm_reserve(mods[i].start, mods[i].end - mods[i].start);
-        }
-    }
+    /* Loader-owned boot regions: boot info block, boot modules, DTB blob. */
+    arch_boot_mem_reserve();
 
     /* Allocate per-frame COW reference count table from usable RAM. */
     size_t ref_bytes = g_total_frames * sizeof(uint16_t);

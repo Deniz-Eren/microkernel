@@ -76,3 +76,15 @@ memory. `vectors.S` gives the `arm64_mmu_enable` primitive that installs `TTBR`,
 `TCR`, and `MAIR` and turns on the MMU with the caches ({need}`ARC_MEM_0001`,
 {need}`SWR_MEM_0007`).
 ```
+
+```{comp} arm64 frame allocator startup and kernel heap mapping
+:id: COMP_MEM_0007
+:status: active
+:refines: ARC_MEM_0001, ICD_MEM_0001
+:satisfies: SWR_MEM_0008
+
+`cmake/arch/arm64.cmake` compiles `kernel/core/pmm.c` and `kernel/core/kheap.c`
+into the arm64 kernel. `kernel/arch/arm64/vmm.c` gives `vmm_map_heap_page` and
+claims the identity-mapped backing frame of each new heap page in the PMM
+({need}`ICD_MEM_0001`, {need}`SWR_MEM_0008`).
+```
