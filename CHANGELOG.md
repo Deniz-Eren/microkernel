@@ -142,6 +142,11 @@ a Changelog](https://keepachangelog.com).
 
 ### Fixed
 
+- Fixed an SMP startup race in `servers/ttyserv/arch/x86-64/uart_16550.c` where
+  concurrent boot `printk()` bytes written during the 16550A loopback self-test
+  could remain in the RX FIFO and prepend stale characters to the first shell
+  command. Resetting (`FCR = 0x03`) and draining the RX FIFO after exiting
+  loopback prevents phantom input without discarding TX bytes.
 - Fixed `DWC2_PKTSTS_SETUP_COMP` in `servers/usbserv/dwc2_regs.h` from reserved
   value `7u` to `4u` (`0b0100`, Synopsys DWC2 SETUP completed) after auditing
   against the new `usb-device-host` manifest.

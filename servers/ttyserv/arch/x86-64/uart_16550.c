@@ -103,8 +103,13 @@ int tty_uart_init(uint32_t base, uint32_t irq, int chan) {
         }
     }
 
-    /* Restore normal UART operation (DTR | RTS | OUT2, no loopback). */
+    /* Restore normal UART operation (DTR | RTS | OUT2, no loopback), then reset
+     * and drain the RX FIFO so concurrent SMP boot printk() bytes that looped
+     * back during the self-test cannot leak into ttyserv input. */
     port_outb((uint16_t)(g_uart_port + 4u), 0x0Bu);
+    port_outb((uint16_t)(g_uart_port + 2u), 0x03u);
+    while (tty_uart_getc(&discard)) {
+    }
     (void)IntrUnmask(irq);
     if (!ok) {
         printf("[FAIL] ttyserv UART IRQ %u loopback self-test failed\n", irq);
