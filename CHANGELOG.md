@@ -84,6 +84,11 @@ a Changelog](https://keepachangelog.com).
 
 ### Changed
 
+- Reordered the 17 `arm64` parity milestones in `docs/records/TASKS.md` into
+  dependency-clean execution order (`TSK_0254` static core servers ahead of
+  `TSK_0252` and `TSK_0253`, and `TSK_0258` `sh`/`bin/` ahead of `TSK_0257`
+  `netserv`) and aligned `stdiotest`, `libctest`, and `forkpipetest` with their
+  runtime prerequisites.
 - Split `TSK_0244` in `docs/records/TASKS.md` into 17 incremental,
   QEMU-verifiable `arm64` parity milestones (`TSK_0244` and `TSK_0247` through
   `TSK_0262`) at the top of the backlog covering the full `x86-64` kernel,

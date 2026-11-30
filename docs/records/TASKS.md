@@ -116,8 +116,26 @@ Add `libc/arch/arm64/crt0.S` (`_start` and `__sigreturn_trampoline`),
 static `libc.a` builds in `cmake/arch/arm64.cmake` and `CMakeLists.txt`. Use
 skill `arm64-bcm2711-hw` (`AAPCS64`, `AAELF64`) to examine registers, `"+r"`
 syscall assembly, and alignment, and start `--audit-repo`. Add QEMU `-M raspi4b`
-tests (`libctest`, `heaptest`, `stdiotest`, `mathtest`, `simdtest`) with NEON/FP
-checks ({need}`ADR_0024`, {need}`WDR_0011`, {need}`SYS_LIBC_0001`).
+tests (`heaptest`, `mathtest`, `simdtest`) with NEON/FP checks
+({need}`ADR_0024`, {need}`WDR_0011`, {need}`SYS_LIBC_0001`).
+```
+
+### TSK_0254 — Add arm64 Ring 3 IRQ/MMIO/DMA, PL011 ttyserv, rtcdrv, and servers
+
+```{task} Add arm64 Ring 3 IRQ/MMIO/DMA, PL011 ttyserv, rtcdrv, and servers
+:id: TSK_0254
+:status: open
+:traces: ADR_0024, WDR_0011, SYS_IPC_0001, SYS_BOOT_0001
+
+Connect `kernel/core/intr.c` to GIC-400 SPIs (`INTID = 32 + SPI`),
+`CAP_SYS_INTR`, `SYS_VM_MAP_MMIO`, and `SYS_DMA_ALLOC` on `arm64`. Add
+`servers/ttyserv/arch/arm64/uart_pl011.c` and `servers/rtcdrv/arch/arm64/`, and
+build `sysproc`, `vfsserv`, `pipeserv`, `sockserv`, `ipcserv`, and `usbserv`
+under `CNV_0007`. Use skill `arm64-bcm2711-hw` (`GICV2_ARCH`, `GIC400_TRM`,
+`PL011_TRM`, `BCM2711_PERIPH`) to examine SPIs and registers, and start
+`--audit-repo`. Add QEMU `-M raspi4b` tests for `drvtest`, `vfstest`, `ttytest`,
+`socktest`, `ipccli`, and `usbtest` ({need}`ADR_0024`, {need}`WDR_0011`,
+{need}`SYS_IPC_0001`, {need}`SYS_BOOT_0001`).
 ```
 
 ### TSK_0252 — Add arm64 fork, execve, COW, signals, SHM, and pthreads
@@ -133,8 +151,9 @@ Connect `kernel/core/signal.c`, `kernel/core/shm.c`, `fork` COW, `execve`,
 with `VMSAv8-64` W^X tables. Use skill `arm64-bcm2711-hw` (`ARM_ARM` D1/D5,
 `AAPCS64`) to examine signal stacks and TLB barriers, and start `--audit-repo`.
 Add QEMU `-M raspi4b` tests for `proctest`, `sigtest`, `shmtest`, `pthreadtest`,
-`timetest`, `aiotest`, and `canceltest` ({need}`ADR_0024`, {need}`WDR_0011`,
-{need}`SYS_PROC_0001`, {need}`SYS_SIG_0001`, {need}`SYS_MEM_0001`).
+and `forkpipetest`. Also start `timetest`, `aiotest`, `canceltest`, `stdiotest`,
+and `libctest` ({need}`ADR_0024`, {need}`WDR_0011`, {need}`SYS_PROC_0001`,
+{need}`SYS_SIG_0001`, {need}`SYS_MEM_0001`).
 ```
 
 ### TSK_0253 — Add arm64 dynamic linker (ld.so), libc.so, and dlfcn
@@ -154,23 +173,20 @@ Add `EM_AARCH64` (`183`) and AArch64 relocations (`R_AARCH64_NONE`,
 {need}`SYS_LIBC_0001`, {need}`SYS_PROC_0001`).
 ```
 
-### TSK_0254 — Add arm64 Ring 3 IRQ/MMIO/DMA, PL011 ttyserv, rtcdrv, and servers
+### TSK_0258 — Enable arm64 Ring 3 sh and dynamically linked bin/ utilities
 
-```{task} Add arm64 Ring 3 IRQ/MMIO/DMA, PL011 ttyserv, rtcdrv, and servers
-:id: TSK_0254
+```{task} Enable arm64 Ring 3 sh and dynamically linked bin/ utilities
+:id: TSK_0258
 :status: open
-:traces: ADR_0024, WDR_0011, SYS_IPC_0001, SYS_BOOT_0001
+:traces: ADR_0024, WDR_0011, SYS_LIBC_0001, SYS_PROC_0001
 
-Connect `kernel/core/intr.c` to GIC-400 SPIs (`INTID = 32 + SPI`),
-`CAP_SYS_INTR`, `SYS_VM_MAP_MMIO`, and `SYS_DMA_ALLOC` on `arm64`. Add
-`servers/ttyserv/arch/arm64/uart_pl011.c` and `servers/rtcdrv/arch/arm64/`, and
-build `sysproc`, `vfsserv`, `pipeserv`, `sockserv`, `ipcserv`, and `usbserv`
-under `CNV_0007`. Use skill `arm64-bcm2711-hw` (`GICV2_ARCH`, `GIC400_TRM`,
-`PL011_TRM`, `BCM2711_PERIPH`) to examine SPIs and registers, and start
-`--audit-repo`. Add QEMU `-M raspi4b` tests for `drvtest`, `vfstest`,
-`forkpipetest`, `ttytest`, `socktest`, `ipccli`, and `usbtest`
-({need}`ADR_0024`, {need}`WDR_0011`, {need}`SYS_IPC_0001`,
-{need}`SYS_BOOT_0001`).
+Set `MICROKERNEL_USERLAND_SUPPORTED ON` in `cmake/arch/arm64.cmake` and compile
+`sh` and all `bin/` utilities dynamically against `libc.so` for `arm64`.
+Assemble `build/arm64/boot.tar` with `ld.so`, `libc.so`, servers, `sh`, and
+utilities. Use skill `arm64-bcm2711-hw` (`AAPCS64`, `AAELF64`) to examine ELF
+headers and dynamic ABI, and start `--audit-repo`. Add QEMU `-M raspi4b` tests
+(`shtest`, `utilstest`, `jobtest`, `stresstest`) ({need}`ADR_0024`,
+{need}`WDR_0011`, {need}`SYS_LIBC_0001`, {need}`SYS_PROC_0001`).
 ```
 
 ### TSK_0255 — Add arm64 SMP secondary core startup and GIC-400 SGI IPIs
@@ -221,22 +237,6 @@ Use skill `arm64-bcm2711-hw` (`BCM2711_PERIPH`, `GIC400_TRM`, `ARM_ARM`) to
 examine MMIO, DMA, and interrupt rules, and start `--audit-repo`. Add QEMU tests
 (`nettest` on `-M raspi4b` and `ipc.net_hostfwd` CTest) ({need}`ADR_0024`,
 {need}`WDR_0011`, {need}`SYS_IPC_0001`, {need}`SYS_LIBC_0001`).
-```
-
-### TSK_0258 — Enable arm64 Ring 3 sh and dynamically linked bin/ utilities
-
-```{task} Enable arm64 Ring 3 sh and dynamically linked bin/ utilities
-:id: TSK_0258
-:status: open
-:traces: ADR_0024, WDR_0011, SYS_LIBC_0001, SYS_PROC_0001
-
-Set `MICROKERNEL_USERLAND_SUPPORTED ON` in `cmake/arch/arm64.cmake` and compile
-`sh` and all `bin/` utilities dynamically against `libc.so` for `arm64`.
-Assemble `build/arm64/boot.tar` with `ld.so`, `libc.so`, servers, `sh`, and
-utilities. Use skill `arm64-bcm2711-hw` (`AAPCS64`, `AAELF64`) to examine ELF
-headers and dynamic ABI, and start `--audit-repo`. Add QEMU `-M raspi4b` tests
-(`shtest`, `utilstest`, `jobtest`, `stresstest`) ({need}`ADR_0024`,
-{need}`WDR_0011`, {need}`SYS_LIBC_0001`, {need}`SYS_PROC_0001`).
 ```
 
 ### TSK_0259 — Cross-compile zlib and OpenSSL shared libraries for arm64
