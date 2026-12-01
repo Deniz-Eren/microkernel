@@ -48,11 +48,13 @@ preemption, `sched_yield`, monotonic time, and NEON/FP isolation
 
 Compile `kernel/core/ipc.c` and connect futex wait and wake paths to the `arm64`
 scheduler and user-copy helpers. Add `MsgSend`, `MsgReceive`, `MsgReply`,
-scatter-gather IOV copy, priority inheritance, and pulse wakeups on `arm64`. Use
-skill `arm64-bcm2711-hw` (`ARM_ARM`) to examine `dmb ish` barriers, atomic
-sequence rules, and exceptions, and start `--audit-repo`. Add QEMU `-M raspi4b`
-tests for synchronous IPC, scatter-gather IOVs, pulses, and futex wakeups
-({need}`ADR_0024`, {need}`WDR_0011`, {need}`SYS_IPC_0001`).
+scatter-gather IOV copy, priority inheritance, and pulse wakeups on `arm64`.
+Remove the `ipc` stub and keep unported `proc`, `signal`, and `syscall` hooks as
+stubs in `kernel/arch/arm64/`. Use skill `arm64-bcm2711-hw` (`ARM_ARM`) to
+examine `dmb ish` barriers, atomic sequence rules, and exceptions, and start
+`--audit-repo`. Add QEMU `-M raspi4b` tests for synchronous IPC, scatter-gather
+IOVs, pulses, and futex wakeups ({need}`ADR_0024`, {need}`WDR_0011`,
+{need}`SYS_IPC_0001`).
 ```
 
 ### TSK_0250 — Add arm64 EL0 entry, svc #0 syscalls, and ELF64 loader
@@ -66,10 +68,13 @@ Add `Lower EL AArch64` sync and IRQ vectors in `vectors.S` and dispatch
 `ESR_EL1` `EC == 0x15` (`svc #0`). Change `kernel/arch/arm64/vmm.c` so
 `VMM_USER` maps without `VMM_NX` set `PXN` only and reset `UXN` for `EL0`
 execution. Parse DTB `/chosen` initrd (`boot.tar`) and compile `ustar.c`,
-`elf.c` (`EM_AARCH64`), `syscall.c`, and `proc.c`. Use skill `arm64-bcm2711-hw`
-(`ARM_ARM` D1, `AAPCS64`, `AAELF64`) to examine `EL0t`, `svc #0`, and alignment,
-and start `--audit-repo`. Add QEMU `-M raspi4b` tests for a static `EL0` binary
-from `boot.tar` ({need}`ADR_0024`, {need}`WDR_0011`, {need}`SYS_BOOT_0001`,
+`elf.c` (`EM_AARCH64`), `syscall.c`, and `proc.c`.
+
+Keep unported `signal`, `shm`, `intr`, and `smp` hooks as `-ENOSYS` stubs in
+`kernel/arch/arm64/` until their tasks. Use skill `arm64-bcm2711-hw` (`ARM_ARM`
+D1, `AAPCS64`, `AAELF64`) to examine `EL0t`, `svc #0`, and alignment, and start
+`--audit-repo`. Add QEMU `-M raspi4b` tests for a static `EL0` binary from
+`boot.tar` ({need}`ADR_0024`, {need}`WDR_0011`, {need}`SYS_BOOT_0001`,
 {need}`SYS_PROC_0001`).
 ```
 
@@ -100,10 +105,12 @@ Connect `kernel/core/intr.c` to GIC-400 SPIs (`INTID = 32 + SPI`),
 `CAP_SYS_INTR`, `SYS_VM_MAP_MMIO`, and `SYS_DMA_ALLOC` on `arm64`. Add
 `servers/ttyserv/arch/arm64/uart_pl011.c` and `servers/rtcdrv/arch/arm64/`, and
 build `sysproc`, `vfsserv`, `pipeserv`, `sockserv`, `ipcserv`, and `usbserv`
-under `CNV_0007`. Use skill `arm64-bcm2711-hw` (`GICV2_ARCH`, `GIC400_TRM`,
-`PL011_TRM`, `BCM2711_PERIPH`) to examine SPIs and registers, and start
-`--audit-repo`. Add QEMU `-M raspi4b` tests for `drvtest`, `vfstest`, `ttytest`,
-`socktest`, `ipccli`, and `usbtest` ({need}`ADR_0024`, {need}`WDR_0011`,
+under `CNV_0007`. Link servers statically against `libc.a`, remove the `intr`
+stub, and keep `signal`, `shm`, and `smp` stubs in `kernel/arch/arm64/`. Use
+skill `arm64-bcm2711-hw` (`GICV2_ARCH`, `GIC400_TRM`, `PL011_TRM`,
+`BCM2711_PERIPH`) to examine SPIs and registers, and start `--audit-repo`. Add
+QEMU `-M raspi4b` tests for `drvtest`, `vfstest`, `ttytest`, `socktest`,
+`ipccli`, and `usbtest` ({need}`ADR_0024`, {need}`WDR_0011`,
 {need}`SYS_IPC_0001`, {need}`SYS_BOOT_0001`).
 ```
 
@@ -117,11 +124,14 @@ under `CNV_0007`. Use skill `arm64-bcm2711-hw` (`GICV2_ARCH`, `GIC400_TRM`,
 Connect `kernel/core/signal.c`, `kernel/core/shm.c`, `fork` COW, `execve`,
 `aio`, cancellation, timers, and `pthreads` (`TPIDR_EL0`) on `arm64`. Keep
 `SYS_VM_MAP`, `SYS_VM_UNMAP`, `SYS_VM_PROTECT`, and `SYS_SHM_OP` operational
-with `VMSAv8-64` W^X tables. Use skill `arm64-bcm2711-hw` (`ARM_ARM` D1/D5,
-`AAPCS64`) to examine signal stacks and TLB barriers, and start `--audit-repo`.
-Add QEMU `-M raspi4b` tests for `proctest`, `sigtest`, `shmtest`, `pthreadtest`,
-and `forkpipetest`. Also start `timetest`, `aiotest`, `canceltest`, `stdiotest`,
-and `libctest` ({need}`ADR_0024`, {need}`WDR_0011`, {need}`SYS_PROC_0001`,
+with `VMSAv8-64` W^X tables. Remove the `signal` and `shm` stubs in
+`kernel/arch/arm64/` and keep the single-CPU `smp` stub until `TSK_0255`.
+
+Use skill `arm64-bcm2711-hw` (`ARM_ARM` D1/D5, `AAPCS64`) to examine signal
+stacks and TLB barriers, and start `--audit-repo`. Add QEMU `-M raspi4b` tests
+for `proctest`, `sigtest`, `shmtest`, `pthreadtest`, and `forkpipetest`. Also
+start `timetest`, `aiotest`, `canceltest`, `stdiotest`, and `libctest`
+({need}`ADR_0024`, {need}`WDR_0011`, {need}`SYS_PROC_0001`,
 {need}`SYS_SIG_0001`, {need}`SYS_MEM_0001`).
 ```
 
@@ -170,11 +180,12 @@ ABI, and start `--audit-repo`. Add QEMU `-M raspi4b` tests (`shtest`,
 Release secondary Cortex-A72 cores in `kernel/arch/arm64/` and initialize
 per-core EL1 MMU, `VBAR_EL1`, `GICC`, and Generic Timer state. Add GIC-400 SGI
 IPIs (`GICD_SGIR`) for reschedule and TLB shootdowns, and compile
-`kernel/core/smp.c`. Use skill `arm64-bcm2711-hw` (`ARM_ARM`, `GICV2_ARCH`,
-`GIC400_TRM`, `BCM2711_PERIPH`) to examine `MPIDR_EL1` and `GICD_SGIR`, and
-start `--audit-repo`. Add 4-core QEMU `-M raspi4b` tests (`smptest` and
-`proc.smp_cores` CTest) ({need}`ADR_0024`, {need}`WDR_0011`,
-{need}`SYS_PROC_0001`, {need}`SYS_MEM_0001`).
+`kernel/core/smp.c`. Remove the temporary single-CPU `smp` stubs in
+`kernel/arch/arm64/` when `kernel/core/smp.c` joins the build. Use skill
+`arm64-bcm2711-hw` (`ARM_ARM`, `GICV2_ARCH`, `GIC400_TRM`, `BCM2711_PERIPH`) to
+examine `MPIDR_EL1` and `GICD_SGIR`, and start `--audit-repo`. Add 4-core QEMU
+`-M raspi4b` tests (`smptest` and `proc.smp_cores` CTest) ({need}`ADR_0024`,
+{need}`WDR_0011`, {need}`SYS_PROC_0001`, {need}`SYS_MEM_0001`).
 ```
 
 ### TSK_0256 — Add arm64 Ring 3 BCM2711 EMMC2/SDHCI blkdrv and ext2 persistence

@@ -63,6 +63,12 @@ Obey these rules on each task before you examine files or start commands:
   offset, bit position, and sequencing order against the canonical hardware
   specification (refer to `docs/skills/arm64-bcm2711-hw/` and
   `docs/skills/usb-device-host/`) before you close the task.
+- **Incremental `arm64` scope and bit constants:** Add only the
+  `kernel/core/*.c` modules and targets named in the active `TSK_`. Do not pull
+  unscheduled core modules into an earlier task to resolve linker symbols. Put
+  temporary stubs in `kernel/arch/arm64/` and remove each stub when its real
+  module joins. Use shift expressions such as `(1ULL << 53)` in `arm64` code
+  instead of long raw hex constants.
 - **Debug procedure (no loops):** On a QEMU error, timeout, or incorrect output:
   (1) read [docs/skills/qemu-debug/SKILL.md](docs/skills/qemu-debug/SKILL.md),
   (2) use `llvm-addr2line` as an alternative to manual `objdump` offsets, (3)

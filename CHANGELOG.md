@@ -107,6 +107,10 @@ a Changelog](https://keepachangelog.com).
 
 ### Changed
 
+- Added incremental `arm64` milestone scope and shift-expression guardrails to
+  `AGENTS.md` and explicit stub-boundary rules to `TSK_0249`, `TSK_0250`,
+  `TSK_0254`, `TSK_0252`, and `TSK_0255` in `docs/records/TASKS.md` so each task
+  adds only its scheduled `kernel/core/*.c` modules.
 - Updated `TSK_0250` and `TSK_0258` in `docs/records/TASKS.md` to clear `UXN`
   (keeping `PXN`) for executable `VMM_USER` mappings in
   `kernel/arch/arm64/vmm.c` and to remove the `x86-64` early exit in
