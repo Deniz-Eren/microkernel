@@ -8,27 +8,54 @@
  *
  */
 
-/* need:: COMP_BOOT_0007 COMP_BOOT_0008 COMP_BOOT_0009 COMP_MEM_0006 */
+/* need:: COMP_BOOT_0007 COMP_BOOT_0008 COMP_BOOT_0009 COMP_MEM_0006
+ * need:: COMP_PROC_0001 */
 
 #include <stddef.h>
 #include <stdint.h>
 #include <kernel/arch.h>
 #include <kernel/console.h>
 #include <kernel/printk.h>
+#include <kernel/sched.h>
+#include <kernel/smp.h>
+#include <kernel/string.h>
+#include <kernel/time.h>
+#include <kernel/trapframe.h>
 #include <kernel/vmm.h>
 #include "arm64.h"
 
 /* ESR_EL1 exception classes and data-abort ISS fields (ARM_ARM D19.2.39). */
 #define ESR_EC_DABT_LOW 0x24u
 #define ESR_EC_DABT_CUR 0x25u
+#define ESR_EC_SVC64 0x15u      /* SVC from AArch64; the EL0 port dispatches */
 #define ESR_ISS_WNR (1u << 6)   /* write not read */
 #define ESR_ISS_DFSC_MASK 0x3Fu /* data fault status code */
+
+/* CPACR_EL1.FPEN: full FP/SIMD access at EL0 and EL1 (ARM_ARM D1.6.28). The
+ * kernel C code never executes FP instructions (-mgeneral-regs-only); the
+ * enablement serves the switch.S NEON/FP save/restore and the EL0 port. */
+#define CPACR_EL1_FPEN (3ULL << 20)
+
+/* The trapframe layout is shared with the vectors.S save stubs. */
+_Static_assert(sizeof(trapframe_t) == 288, "vectors.S trapframe size drift");
+_Static_assert(sizeof(trapframe_t) % 16 == 0,
+               "trapframe must keep 16-byte stack alignment");
+
+/* Last acknowledged interrupt, for the portable arch_irq_eoi() hook. */
+static uint32_t g_active_intid;
 
 void arch_early_init(void) {
     console_backend_init();
 }
 
 void arch_cpu_init(void) {
+    /* Enable FP/SIMD access before any NEON/FP save or restore runs. */
+    uint64_t cpacr;
+    __asm__ volatile("mrs %0, cpacr_el1" : "=r"(cpacr));
+    cpacr |= CPACR_EL1_FPEN;
+    __asm__ volatile("msr cpacr_el1, %0" : : "r"(cpacr) : "memory");
+    __asm__ volatile("isb" ::: "memory");
+
     /* Install the EL1 exception vector table and enforce the W^X kernel
      * image mapping in the TTBR1_EL1 higher half. */
     __asm__ volatile("msr vbar_el1, %0"
@@ -39,17 +66,24 @@ void arch_cpu_init(void) {
     vmm_init();
 }
 
-int arm64_sync_handler(const void *frame) {
-    uint64_t esr;
-    uint64_t far;
-    uint64_t elr;
-    __asm__ volatile("mrs %0, esr_el1" : "=r"(esr));
-    __asm__ volatile("mrs %0, far_el1" : "=r"(far));
-    __asm__ volatile("mrs %0, elr_el1" : "=r"(elr));
+void arch_user_entry_init(void) {
+    /* x86-64 sets up the TSS and per-CPU GDT here; the AArch64 EL model
+     * needs no extra per-thread Ring 0 tables. */
+}
+
+int arm64_sync_handler(const trapframe_t *tf) {
+    uint64_t esr = tf->esr;
+    uint64_t far = tf->far;
+    uint64_t elr = tf->elr;
 
     uint32_t ec = (uint32_t)(esr >> 26) & 0x3Fu;
+    if (ec == ESR_EC_SVC64) {
+        /* SVC dispatch joins the build with the EL0 syscall port. */
+        printk("!!! kernel exception SVC #0 without the EL0 port\n");
+        arch_cpu_halt();
+    }
     if (ec != ESR_EC_DABT_LOW && ec != ESR_EC_DABT_CUR) {
-        arm64_fatal(frame, esr, elr, far, (uint64_t)(uintptr_t)frame);
+        arm64_fatal(tf, esr, elr, far, (uint64_t)(uintptr_t)tf);
     }
 
     uint64_t iss = esr & 0x1FFFFFFULL;
@@ -57,16 +91,16 @@ int arm64_sync_handler(const void *frame) {
     /* Permission faults (DFSC 0xC..0xF) on a user write are the only
      * recoverable case: copy-on-write resolution. */
     if ((iss & ESR_ISS_WNR) == 0 || dfsc < 0xC || dfsc > 0xF) {
-        arm64_fatal(frame, esr, elr, far, (uint64_t)(uintptr_t)frame);
+        arm64_fatal(tf, esr, elr, far, (uint64_t)(uintptr_t)tf);
     }
     if ((far >> 48) != 0) {
         /* Kernel-space faults are never copy-on-write. */
-        arm64_fatal(frame, esr, elr, far, (uint64_t)(uintptr_t)frame);
+        arm64_fatal(tf, esr, elr, far, (uint64_t)(uintptr_t)tf);
     }
     if (vmm_resolve_cow_to(vmm_get_cr3(), far) == 0) {
         return 0; /* retry the faulting store */
     }
-    arm64_fatal(frame, esr, elr, far, (uint64_t)(uintptr_t)frame);
+    arm64_fatal(tf, esr, elr, far, (uint64_t)(uintptr_t)tf);
 }
 
 void arm64_fatal(const void *frame, uint64_t esr, uint64_t elr, uint64_t far,
@@ -78,12 +112,18 @@ void arm64_fatal(const void *frame, uint64_t esr, uint64_t elr, uint64_t far,
     arch_cpu_halt();
 }
 
-void arm64_irq_handler(const void *frame) {
-    (void)frame;
+void arm64_irq_handler(const trapframe_t *tf) {
     uint32_t intid = arm64_gic_ack();
+    g_active_intid = intid;
     if (intid == ARM64_GIC_PPI_CNTP) {
         arm64_timer_tick();
         arm64_gic_eoi(intid);
+        /* Mirror the x86-64 timer dispatch: per-CPU tick account, wall
+         * clocks, and the preemption check for the interrupted thread. */
+        cpu_local_t *cpu = smp_current_cpu();
+        cpu->ticks++;
+        time_tick();
+        sched_tick(arch_tf_is_user(tf));
         return;
     }
     if (intid != ARM64_GIC_SPURIOUS_ID) {
@@ -110,6 +150,84 @@ uint64_t arch_irq_save_disable(void) {
 
 void arch_irq_restore(uint64_t flags) {
     __asm__ volatile("msr daif, %0" : : "r"(flags) : "memory");
+}
+
+void arch_irq_eoi(void) {
+    if (g_active_intid != ARM64_GIC_SPURIOUS_ID && g_active_intid != 0u) {
+        arm64_gic_eoi(g_active_intid);
+    }
+}
+
+uint32_t arch_bsp_cpu_id(void) {
+    return 0u;
+}
+
+uint32_t arch_pci_cfg_read32(uint8_t bus, uint8_t slot, uint8_t func,
+                             uint8_t offset) {
+    /* BCM2711 exposes no Ring 0 PCI configuration space in this port. */
+    (void)bus;
+    (void)slot;
+    (void)func;
+    (void)offset;
+    return 0u;
+}
+
+void arch_pci_cfg_write32(uint8_t bus, uint8_t slot, uint8_t func,
+                          uint8_t offset, uint32_t val) {
+    (void)bus;
+    (void)slot;
+    (void)func;
+    (void)offset;
+    (void)val;
+}
+
+void arch_set_kernel_stack(uint64_t kstack_top) {
+    /* The lower-EL ERET path in vectors.S loads this value into SP_EL1 so the
+     * next Ring 3 exception builds its frame on the active kernel stack. */
+    cpu_local_t *cpu = arch_get_cpu_local();
+    if (cpu != NULL) {
+        cpu->syscall_kstack = kstack_top;
+    }
+}
+
+void arch_set_tls_base(uint64_t base) {
+    __asm__ volatile("msr tpidr_el0, %0" : : "r"(base) : "memory");
+}
+
+uint64_t arch_entropy_hw_sample(void) {
+    /* Cortex-A72 has no RNDR register: the Generic Timer counter is the
+     * hardware entropy source for the kernel mixer (ARM_ARM D11). */
+    return arm64_counter();
+}
+
+uint32_t arch_cpu_features(void) {
+    return 0u;
+}
+
+size_t arch_fpu_state_size(void) {
+    return ARM64_FPU_STATE_SIZE;
+}
+
+size_t arch_fpu_state_align(void) {
+    return ARM64_FPU_STATE_ALIGN;
+}
+
+void arch_fpu_init_template(uint8_t *fpu_area) {
+    /* A zeroed image matches the ARM reset default: q registers clear,
+     * FPCR/FPSR with no trap or rounding overrides. */
+    memset(fpu_area, 0, ARM64_FPU_STATE_SIZE);
+}
+
+void arch_fpu_save_current(uint8_t *fpu_area) {
+    arm64_fpu_save(fpu_area);
+}
+
+void arch_fpu_restore_current(const uint8_t *fpu_area) {
+    arm64_fpu_restore(fpu_area);
+}
+
+void arch_cpu_idle_wait(void) {
+    __asm__ volatile("wfi");
 }
 
 void arch_cpu_halt(void) {

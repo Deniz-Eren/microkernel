@@ -153,3 +153,16 @@ check of the `AT_BASE`, `AT_ENTRY`, `AT_PHDR`, `AT_PHENT`, and `AT_PHNUM` auxv
 entries. It also does a check of mapped program headers for the two images and
 the kernel W^X `mprotect` rule ({need}`SWR_PROC_0013`).
 ```
+
+```{ver} Test of arm64 scheduler, preemption, clocks, and NEON/FP isolation
+:id: VER_PROC_0012
+:status: active
+:tags: integration
+:verifies: SWR_PROC_0014
+
+The QEMU test `boot.arm64` (`tests/boot/test_arm64_boot.py`) boots the `arm64`
+kernel on `raspi4b`. `EL1` kernel threads alternate through `sys_sched_yield()`.
+A blocked thread forces preemption switches through `sched_unblock()`. The
+monotonic clock tracks four `CNTP` ticks. Two threads keep distinct `q0..q31`
+patterns and `FPCR` bits across context switches ({need}`SWR_PROC_0014`).
+```

@@ -50,7 +50,8 @@
 static spinlock_t g_vmm_lock = SPINLOCK_INIT;
 static uint64_t g_kernel_root;
 static uint64_t g_user_root;
-static uint64_t g_device_l2; /* shared device-window L2 physical */
+static uint64_t g_boot_user_root; /* boot TTBR0 root with the device window */
+static uint64_t g_device_l2;      /* shared device-window L2 physical */
 
 /* ------------------------------------------------------------------ */
 /* Helpers                                                            */
@@ -345,6 +346,7 @@ static int remap_range(uint64_t vstart, uint64_t vend, uint64_t flags) {
 void vmm_init(void) {
     g_kernel_root = root_mask(read_ttbr1());
     g_user_root = root_mask(read_ttbr0());
+    g_boot_user_root = g_user_root;
 
     /* Locate the shared device-window L2 from the boot TTBR0 root: the
      * root is L0, so walk L0[0] to the boot L1 first. */
@@ -440,6 +442,13 @@ void vmm_destroy_user_pml4(uint64_t pml4_phys) {
 
 void vmm_set_cr3(uint64_t root) {
     root = root_mask(root);
+    if (root == g_kernel_root) {
+        /* The portable scheduler loads the kernel root for idle threads. The
+         * kernel image lives in TTBR1_EL1, so TTBR0_EL1 keeps the boot root
+         * whose shared device window serves the GIC-400 and PL011 MMIO
+         * accesses of EL1 code. */
+        root = g_boot_user_root;
+    }
     uint64_t irq = spin_lock_irqsave(&g_vmm_lock);
     g_user_root = root;
     spin_unlock_irqrestore(&g_vmm_lock, irq);

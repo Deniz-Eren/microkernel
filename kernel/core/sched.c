@@ -229,6 +229,8 @@ void sched_unblock(tcb_t *t) {
 /* switch.S accesses the TCB at fixed offsets; fail the build if they drift. */
 _Static_assert(offsetof(tcb_t, kernel_rsp) == 32, "switch.S TCB_KRSP mismatch");
 _Static_assert(offsetof(tcb_t, fpu_area) == 40, "switch.S TCB_FPU mismatch");
+_Static_assert(sizeof(trapframe_t) % 16 == 0,
+               "trapframe must keep 16-byte stack alignment");
 
 void sched_init_cpu_idle(cpu_local_t *cpu) {
     tcb_t *idle = kzalloc(sizeof(tcb_t));
@@ -607,12 +609,11 @@ tcb_t *thread_create_embryo(pcb_t *p, uint8_t priority) {
 /* Synthesize the initial Ring 3 frame at the top of the kernel stack:
  * [switch_to frame: 6 callee slots + bootstrap address][trapframe]. */
 void thread_arm(tcb_t *t, uint64_t entry_rip, uint64_t arg, uint64_t user_rsp) {
-    uint64_t *sp = (uint64_t *)(t->kstack_top - 56 - sizeof(trapframe_t));
-    t->kernel_rsp = (uint64_t)sp;
+    uint64_t kernel_rsp;
+    trapframe_t *tf = arch_thread_stack_init(
+        t->kstack_top, (uint64_t)thread_bootstrap, &kernel_rsp);
+    t->kernel_rsp = kernel_rsp;
 
-    sp[6] = (uint64_t)thread_bootstrap;
-
-    trapframe_t *tf = (trapframe_t *)(sp + 7);
     memset(tf, 0, sizeof(*tf));
     arch_tf_init_user(tf, entry_rip, arg, user_rsp, 0);
 
@@ -625,14 +626,14 @@ void thread_arm(tcb_t *t, uint64_t entry_rip, uint64_t arg, uint64_t user_rsp) {
 void thread_arm_fork(tcb_t *t, const trapframe_t *tf) {
     arch_fpu_save_current(t->fpu_area);
 
-    uint64_t *sp = (uint64_t *)(t->kstack_top - 56 - sizeof(trapframe_t));
-    t->kernel_rsp = (uint64_t)sp;
-    sp[6] = (uint64_t)thread_bootstrap;
+    uint64_t kernel_rsp;
+    trapframe_t *ctf = arch_thread_stack_init(
+        t->kstack_top, (uint64_t)thread_bootstrap, &kernel_rsp);
+    t->kernel_rsp = kernel_rsp;
 
-    trapframe_t *ctf = (trapframe_t *)(sp + 7);
     arch_tf_setup_fork_child(ctf, tf, t->iopl);
 
-    t->start_rip = ctf->rip;
+    t->start_rip = arch_tf_pc(ctf);
     t->start_arg = 0;
     t->start_rsp = arch_tf_user_sp(ctf);
     sched_ready(t);

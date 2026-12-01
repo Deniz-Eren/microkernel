@@ -13,7 +13,10 @@
 #include <stdint.h>
 #include "arm64.h"
 
-#define ARM64_TIMER_HZ 10ULL
+/* 1 kHz matches the 1 ms TICK_NS accounting period in kernel/core/time.c and
+ * the x86-64 LAPIC periodic tick, so sched.c slice accounting and the POSIX
+ * clocks advance at the same rate on both architectures. */
+#define ARM64_TIMER_HZ 1000ULL
 
 static uint64_t g_timer_interval;
 static volatile uint64_t g_timer_ticks;

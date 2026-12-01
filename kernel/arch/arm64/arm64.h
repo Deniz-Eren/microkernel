@@ -13,6 +13,7 @@
 /* need:: COMP_BOOT_0008 COMP_BOOT_0009 COMP_MEM_0006 */
 
 #include <stdint.h>
+#include <kernel/trapframe.h>
 
 /* BCM2711 MMIO window (bus 0x7E000000 maps to 0xFE000000). */
 #define ARM64_MMIO_BASE 0xFE000000ULL
@@ -70,6 +71,13 @@ static inline void arm64_irq_enable(void) {
 /* vectors.S: EL1 exception vector table. */
 extern const uint8_t arm64_vectors[];
 
+/* vectors.S: shared Ring 3 resume path; sp points at the trapframe. */
+void arm64_eret_user(void);
+
+/* switch.S: NEON/FP image save/restore (q0..q31 + fpcr/fpsr, 528 bytes). */
+void arm64_fpu_save(uint8_t *area);
+void arm64_fpu_restore(const uint8_t *area);
+
 /* boot.S: boot page-table builder and MMU enable primitive (identity-linked
  * boot code; not called from C). */
 
@@ -80,7 +88,7 @@ int arm64_dtb_present(void);
 
 /* arch.c: recoverable synchronous exception dispatcher. Returns 0 to retry
  * the faulting instruction and 1 to skip it; fatal faults never return. */
-int arm64_sync_handler(const void *frame);
+int arm64_sync_handler(const trapframe_t *tf);
 
 /* gic.c */
 void arm64_gic_init(void);
@@ -97,4 +105,4 @@ uint64_t arm64_timer_ticks(void);
 /* arch.c */
 void arm64_fatal(const void *frame, uint64_t esr, uint64_t elr, uint64_t far,
                  uint64_t isp) __attribute__((noreturn));
-void arm64_irq_handler(const void *frame);
+void arm64_irq_handler(const trapframe_t *tf);

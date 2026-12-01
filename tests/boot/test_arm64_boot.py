@@ -14,12 +14,15 @@ The test converts the arm64 kernel ELF into a raw ``kernel8.img`` with
 ``/memreserve/`` entry, and a ``/reserved-memory`` child, and boots both in QEMU
 ``-M raspi4b`` with ``-dtb`` so the kernel receives the standard ``x0`` DTB
 pointer. It pipes the PL011 serial output (``-serial stdio``) and matches an
-ordered list of anchored expectations. It terminates QEMU immediately once every
-expectation matches or a fatal fault appears, and fails on QEMU errors,
-timeouts, or missing lines.
+ordered list of anchored expectations. The expectations cover the boot path, the
+W^X memory map, and the ``EL1`` scheduler self tests: ``sys_sched_yield``
+alternation, forced preemption switches, the ``CNTP``-driven monotonic clock,
+and ``NEON/FP`` state isolation across context switches. It terminates QEMU
+immediately once every expectation matches or a fatal fault appears, and fails
+on QEMU errors, timeouts, or missing lines.
 """
 
-# need:: VER_BOOT_0005 VER_BOOT_0006 VER_BOOT_0008 VER_MEM_0005
+# need:: VER_BOOT_0005 VER_BOOT_0006 VER_BOOT_0008 VER_MEM_0005 VER_PROC_0012
 
 from __future__ import annotations
 
@@ -46,6 +49,11 @@ EXPECTATIONS = (
     r"\[OK\] arm64 IPC channel round trip verified",
     r"\[microkernel\] arm64 timer tick 3 delivered",
     r"\[OK\] arm64 raspi4b GIC timer MMU IPC verified",
+    r"\[OK\] arm64 monotonic clock tracks CNTP ticks",
+    r"\[sched\] 256-level SMP bitmap scheduler ready \(fpu=528 align=16\)",
+    r"\[OK\] arm64 sched_yield alternation verified",
+    r"\[OK\] arm64 priority preemption verified",
+    r"\[OK\] arm64 NEON/FP isolation verified",
 )
 
 _FATAL = re.compile(r"!!! kernel exception|!!! system halted|\bPANIC:")

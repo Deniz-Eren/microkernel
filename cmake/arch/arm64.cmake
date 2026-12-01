@@ -52,9 +52,14 @@ set(MICROKERNEL_KERNEL_CORE_SRCS
     ${CMAKE_SOURCE_DIR}/kernel/core/channel.c
     ${CMAKE_SOURCE_DIR}/kernel/core/kheap.c
     ${CMAKE_SOURCE_DIR}/kernel/core/pmm.c
+    ${CMAKE_SOURCE_DIR}/kernel/core/sched.c
+    ${CMAKE_SOURCE_DIR}/kernel/core/time.c
+    ${CMAKE_SOURCE_DIR}/kernel/core/entropy.c
 )
 
 set(MICROKERNEL_KERNEL_ASM_SRCS
     ${CMAKE_SOURCE_DIR}/kernel/arch/arm64/boot.S
     ${CMAKE_SOURCE_DIR}/kernel/arch/arm64/vectors.S
+    ${CMAKE_SOURCE_DIR}/kernel/arch/arm64/switch.S
+    ${CMAKE_SOURCE_DIR}/kernel/arch/arm64/selftest.S
 )

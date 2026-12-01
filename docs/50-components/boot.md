@@ -105,8 +105,9 @@ BCM2711 `PL011` UART at `0xFE201000`. The `arm64` CMake tree produces
 `kernel/arch/arm64/boot.S` drops from `EL3` or `EL2` to `EL1`, parks the
 secondary cores, sets the boot stack, and clears the BSS at `0x80000`. It sets
 `SCR_EL3.RW` and `HCR_EL2.RW` so the `EL1` register width stays `AArch64`.
-`kernel/arch/arm64/vectors.S` gives the `EL1` vector table with the IRQ entry
-and the fatal exception entries ({need}`ARC_BOOT_0001`, {need}`SWR_BOOT_0007`).
+`kernel/arch/arm64/vectors.S` gives the `EL1` vector table with 128-byte slots,
+the full `trapframe_t` save in the current-EL entries, and the fatal exception
+entries ({need}`ARC_BOOT_0001`, {need}`SWR_BOOT_0007`).
 ```
 
 ```{comp} arm64 GIC-400 interrupt controller and generic timer

@@ -22,6 +22,10 @@ a Changelog](https://keepachangelog.com).
 
 ### Added
 
+- Added the arm64 `EL1` trapframe, callee-saved context switch, `TPIDR_EL1`
+  per-CPU state, `TPIDR_EL0` TLS switch, eager `NEON/FP` save and restore, and
+  the portable scheduler with `kernel/core/sched.c`, `time.c`, and `entropy.c`
+  on `CNTP` 1 ms ticks (`TSK_0248`).
 - Added the arm64 4 KiB `VMSAv8-64` W^X VMM and higher-half tables (`TSK_0247`).
   `kernel/arch/arm64/boot.S` builds boot page tables and boots the kernel in the
   `TTBR1_EL1` higher half, `kernel/arch/arm64/vmm.c` translates semantic `VMM_`

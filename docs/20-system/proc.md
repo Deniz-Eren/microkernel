@@ -181,6 +181,20 @@ syscalls. It must write the SysV `auxv` entries `AT_PHDR`, `AT_PHENT`,
 static executables ({need}`SYS_PROC_0001`, {need}`SYS_BOOT_0001`).
 ```
 
+```{swr} Run the arm64 scheduler with saved NEON/FP state and CNTP ticks
+:id: SWR_PROC_0014
+:status: active
+:derives: SYS_PROC_0001
+:traces: ADR_0024, WDR_0011
+
+The `arm64` build must run the portable scheduler behind a full `EL1` trapframe,
+a callee-saved `switch_to`, `TPIDR_EL1` per-CPU state, and `TPIDR_EL0` TLS
+switch code. The context switch must save and restore the `q0..q31` registers
+plus `fpcr` and `fpsr` eagerly. The `CNTP` physical timer on `GIC` `PPI` `30`
+must drive the 1 ms accounting tick, and the build must compile
+`kernel/core/sched.c`, `time.c`, and `entropy.c` ({need}`SYS_PROC_0001`).
+```
+
 [hdr-wait]:
   https://pubs.opengroup.org/onlinepubs/9799919799/basedefs/sys_wait.h.html
 [fn-waitpid]:

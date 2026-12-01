@@ -21,24 +21,6 @@ connects to the normative model through `:traces:`.
 :columns: id; title; status; traces as "Traces to"; traces_back as "Traced by"
 ```
 
-### TSK_0248 — Add arm64 trapframe, context switch, NEON/FP, and scheduler
-
-```{task} Add arm64 trapframe, context switch, NEON/FP, and scheduler
-:id: TSK_0248
-:status: open
-:traces: ADR_0024, WDR_0011, SYS_PROC_0001
-
-Add `kernel/arch/arm64/arch_trapframe.h`, full register save in `vectors.S`, and
-callee-saved context switch code in `switch.S`. Add `TPIDR_EL1` CPU state,
-`TPIDR_EL0` TLS switch code, `CPACR_EL1` NEON/FP save/restore, and
-`arch_entropy_hw_sample`. Compile `kernel/core/sched.c`, `time.c`, and
-`entropy.c` with Generic Timer (`CNTP_*_EL0`, PPI `30`) ticks. Use skill
-`arm64-bcm2711-hw` (`ARM_ARM` D1/D11, `AAPCS64`) to examine vectors, alignment,
-and timers, and start `--audit-repo`. Add QEMU `-M raspi4b` tests for
-preemption, `sched_yield`, monotonic time, and NEON/FP isolation
-({need}`ADR_0024`, {need}`WDR_0011`, {need}`SYS_PROC_0001`).
-```
-
 ### TSK_0249 — Add arm64 synchronous IPC, scatter-gather, and futexes
 
 ```{task} Add arm64 synchronous IPC, scatter-gather, and futexes

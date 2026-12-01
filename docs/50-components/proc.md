@@ -9,9 +9,10 @@ thread control, syscall dispatch, and `waitpid` wrappers.
 :refines: ARC_PROC_0001
 :satisfies: SWR_PROC_0001
 
-`kernel/core/sched.c` and `kernel/arch/x86-64/switch.S` keep 256 priority ready
-queues, count slice ticks on LAPIC timer interrupts, and change kernel stacks
-and FPU state ({need}`ARC_PROC_0001`).
+`kernel/core/sched.c` keeps the 256 priority ready queues and counts slice ticks
+on timer interrupts. The `switch.S` files under `kernel/arch/x86-64` and
+`kernel/arch/arm64` change kernel stacks and extended state
+({need}`ARC_PROC_0001`).
 ```
 
 ```{comp} Process manager and syscall dispatcher
@@ -145,4 +146,18 @@ dynamic linkers at `ELF_INTERP_BASE` with segment W^X page permissions.
 `kernel/core/proc.c` finds the dynamic linker in `bootfs` and makes the initial
 stack with `AT_PHDR`, `AT_PHENT`, `AT_PHNUM`, `AT_BASE`, and `AT_ENTRY` `auxv`
 entries ({need}`ARC_PROC_0001`, {need}`SWR_PROC_0013`).
+```
+
+```{comp} arm64 scheduler bring-up, context switch, and NEON/FP state helpers
+:id: COMP_PROC_0012
+:status: active
+:refines: ARC_PROC_0001
+:satisfies: SWR_PROC_0014
+
+`kernel/arch/arm64/switch.S` saves `x19` to `x30` and switches the eager
+`NEON/FP` image on every context switch. `kernel/arch/arm64/arch_trapframe.h`
+gives the `EL1` trapframe and portable accessors. `kernel/arch/arm64/smp.c`
+addresses the `BSP` `cpu_local` block through `TPIDR_EL1`.
+`kernel/arch/arm64/bringup.c` keeps minimal single-CPU hooks for the modules
+that join in later tasks ({need}`SWR_PROC_0014`).
 ```
