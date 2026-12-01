@@ -24,6 +24,31 @@
 #define ARM64_GIC_SPURIOUS_ID 1023u
 #define ARM64_GIC_PPI_CNTP 30u
 
+/* MAIR_EL1 attribute indices (ARM_ARM D19.2.88). */
+#define ARM64_MAIR_ATTR_DEVICE 0u /* Attr0: Device-nGnRnE (0x00) */
+#define ARM64_MAIR_ATTR_NORMAL 1u /* Attr1: Normal WB-RWA (0xFF) */
+
+/* VMSAv8-64 stage 1 descriptor bits (ARM_ARM D5.3.3). */
+#define ARM64_DESC_VALID (1ULL << 0)
+#define ARM64_DESC_TABLE (1ULL << 1) /* table L0-L2, page L3 */
+#define ARM64_DESC_ATTR_IDX_SHIFT 2
+#define ARM64_DESC_AP_SHIFT 6
+#define ARM64_DESC_AP_MASK (3ULL << 6)
+#define ARM64_DESC_AP_RW_EL1 (0ULL << 6)
+#define ARM64_DESC_AP_RW_ALL (1ULL << 6)
+#define ARM64_DESC_AP_RO_EL1 (2ULL << 6)
+#define ARM64_DESC_AP_RO_ALL (3ULL << 6)
+#define ARM64_DESC_SH_SHIFT 8
+#define ARM64_DESC_SH_INNER (3ULL << 8)
+#define ARM64_DESC_AF (1ULL << 10)
+#define ARM64_DESC_PXN (1ULL << 53)
+#define ARM64_DESC_UXN (1ULL << 54)
+/* Stage 1 descriptors reserve bits [58:55] for software use. */
+#define ARM64_DESC_SW_COW (1ULL << 55)
+#define ARM64_DESC_SW_SHARED (1ULL << 56)
+#define ARM64_DESC_SW_LOCKED (1ULL << 57)
+#define ARM64_DESC_ADDR_MASK 0x0000FFFFFFFFF000ULL /* OA bits [47:12] */
+
 static inline uint32_t arm64_mmio_r32(uint64_t addr) {
     return *(volatile uint32_t *)(uintptr_t)addr;
 }
@@ -42,18 +67,20 @@ static inline void arm64_irq_enable(void) {
     __asm__ volatile("msr daifclr, #2" ::: "memory");
 }
 
-/* vectors.S: EL1 exception vector table and MMU enable primitive. */
+/* vectors.S: EL1 exception vector table. */
 extern const uint8_t arm64_vectors[];
-void arm64_mmu_enable(uint64_t ttbr0, uint64_t ttbr1, uint64_t tcr,
-                      uint64_t mair);
 
-/* mmu.c */
-void arm64_mmu_init(void);
+/* boot.S: boot page-table builder and MMU enable primitive (identity-linked
+ * boot code; not called from C). */
 
-/* dtb.c: flattened device tree RAM discovery. Call arm64_dtb_init before the
- * MMU is enabled so the blob stays readable at its physical address. */
+/* dtb.c: flattened device tree RAM discovery. Call arm64_dtb_init once the
+ * MMU is up; the blob is read through the higher-half direct map. */
 void arm64_dtb_init(uint64_t dtb_phys);
 int arm64_dtb_present(void);
+
+/* arch.c: recoverable synchronous exception dispatcher. Returns 0 to retry
+ * the faulting instruction and 1 to skip it; fatal faults never return. */
+int arm64_sync_handler(const void *frame);
 
 /* gic.c */
 void arm64_gic_init(void);

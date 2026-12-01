@@ -37,6 +37,23 @@ QEMU `-M raspi4b` tests (`boot.arm64`) for DTB discovery, 4 KiB frames, and
 {need}`SYS_MEM_0001`).
 ```
 
+### TSK_0247 — Add arm64 4 KiB VMSAv8-64 W^X VMM and higher-half tables
+
+```{task} Add arm64 4 KiB VMSAv8-64 W^X VMM and higher-half tables
+:id: TSK_0247
+:status: done
+:traces: ADR_0024, WDR_0011, SYS_MEM_0001
+
+Isolate page-table bits behind the VMM HAL and add 4 KiB `VMSAv8-64` L0 to L3
+tables for `arm64`. Map the kernel and HHDM in `TTBR1_EL1` and user space in
+`TTBR0_EL1` with `MAIR_EL1`, `Device-nGnRnE`, and W^X (`PXN`, `UXN`, `AP`). Add
+`TTBR0_EL1` lifecycle, `TLBI` invalidation, and `ESR_EL1`/`FAR_EL1` COW
+data-abort logic. Use skill `arm64-bcm2711-hw` (`ARM_ARM` D5) to examine
+`TCR_EL1`, `MAIR_EL1`, descriptors, and barriers, and start `--audit-repo`. Add
+QEMU `-M raspi4b` tests for higher-half boot, W^X maps, `TTBR0_EL1`, and COW
+faults ({need}`ADR_0024`, {need}`WDR_0011`, {need}`SYS_MEM_0001`).
+```
+
 ### RDM_0009 — Ring 3 dynamic ELF loader and shared libraries
 
 ```{roadmap} Ring 3 dynamic ELF loader and shared libraries

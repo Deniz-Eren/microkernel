@@ -100,7 +100,8 @@ evaluation, the failure reports, and the `tools/hil/hil.py` exit codes
 :verifies: SWR_BOOT_0009, SWR_MEM_0008
 
 CTest `boot.arm64` (`tests/boot/test_arm64_boot.py`) boots a raw `kernel8.img`
-and a device tree blob in QEMU `-M raspi4b`. It matches the DTB discovery, PMM
-frame, and kernel heap markers and fails on kernel faults or timeouts
-({need}`SWR_BOOT_0009`, {need}`SWR_MEM_0008`).
+and a device tree blob in QEMU `-M raspi4b`. It matches the higher-half, W^X,
+DTB discovery, PMM frame, kernel heap, `TTBR0_EL1`, and copy-on-write markers
+and fails on kernel faults or timeouts ({need}`SWR_BOOT_0009`,
+{need}`SWR_MEM_0008`).
 ```

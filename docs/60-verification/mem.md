@@ -54,3 +54,15 @@ The QEMU test harness `tests/test_runner.py` starts `shmtest`
 `mlock`, and `mlockall`. CTest `posix.headers` and `posix.symbol_diff` do a
 check of option macros ({need}`SWR_MEM_0005`).
 ```
+
+```{ver} Test of arm64 W^X and address-space boot markers
+:id: VER_MEM_0005
+:status: active
+:tags: integration
+:verifies: SWR_MEM_0009
+
+CTest `boot.arm64` (`tests/boot/test_arm64_boot.py`) boots the arm64 kernel in
+QEMU `-M raspi4b`. It matches the higher-half, W^X, `TTBR0_EL1`, and
+copy-on-write markers and fails on kernel faults or timeouts
+({need}`SWR_MEM_0009`).
+```

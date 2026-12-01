@@ -19,7 +19,7 @@ expectation matches or a fatal fault appears, and fails on QEMU errors,
 timeouts, or missing lines.
 """
 
-# need:: VER_BOOT_0005 VER_BOOT_0006 VER_BOOT_0008
+# need:: VER_BOOT_0005 VER_BOOT_0006 VER_BOOT_0008 VER_MEM_0005
 
 from __future__ import annotations
 
@@ -36,9 +36,13 @@ from pathlib import Path
 # Ordered regex expectations anchored to [OK] lines and boot banners.
 EXPECTATIONS = (
     r"\[microkernel\] Microkernel \(arm64, ARM64\) booting",
+    r"\[OK\] arm64 higher-half kernel image verified",
+    r"\[OK\] arm64 W\^X VMSAv8-64 maps verified",
     r"\[OK\] arm64 DTB RAM discovery",
     r"\[OK\] arm64 PMM 4 KiB frame allocator verified",
     r"\[OK\] arm64 kheap alloc and free verified",
+    r"\[OK\] arm64 TTBR0_EL1 address space lifecycle verified",
+    r"\[OK\] arm64 COW data abort and copy verified",
     r"\[OK\] arm64 IPC channel round trip verified",
     r"\[microkernel\] arm64 timer tick 3 delivered",
     r"\[OK\] arm64 raspi4b GIC timer MMU IPC verified",

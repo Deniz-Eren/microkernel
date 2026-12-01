@@ -70,11 +70,11 @@ merged slabs, and large page regions, and `free` keeps `errno` unchanged
 :refines: ARC_MEM_0001
 :satisfies: SWR_MEM_0007
 
-`kernel/arch/arm64/mmu.c` fills the identity page tables and maps the kernel
-image as normal write-back memory and the BCM2711 device window as Device
-memory. `vectors.S` gives the `arm64_mmu_enable` primitive that installs `TTBR`,
-`TCR`, and `MAIR` and turns on the MMU with the caches ({need}`ARC_MEM_0001`,
-{need}`SWR_MEM_0007`).
+`kernel/arch/arm64/boot.S` builds the boot `VMSAv8-64` tables and turns on the
+MMU with the identity transition window and the higher-half kernel window.
+`vectors.S` dispatches recoverable data aborts to the C fault handler.
+`kernel/arch/arm64/arch.c` reads `ESR_EL1` and `FAR_EL1` and resolves
+copy-on-write faults ({need}`ARC_MEM_0001`, {need}`SWR_MEM_0007`).
 ```
 
 ```{comp} arm64 frame allocator startup and kernel heap mapping
@@ -85,6 +85,19 @@ memory. `vectors.S` gives the `arm64_mmu_enable` primitive that installs `TTBR`,
 
 `cmake/arch/arm64.cmake` compiles `kernel/core/pmm.c` and `kernel/core/kheap.c`
 into the arm64 kernel. `kernel/arch/arm64/vmm.c` gives `vmm_map_heap_page` and
-claims the identity-mapped backing frame of each new heap page in the PMM
-({need}`ICD_MEM_0001`, {need}`SWR_MEM_0008`).
+maps each new heap page read-write and non-executable into the higher-half heap
+window ({need}`ICD_MEM_0001`, {need}`SWR_MEM_0008`).
+```
+
+```{comp} arm64 VMSAv8-64 VMM HAL
+:id: COMP_MEM_0008
+:status: active
+:refines: ARC_MEM_0001
+:satisfies: SWR_MEM_0009
+
+`kernel/arch/arm64/vmm.c` walks 4 KiB level 0 to level 3 tables and translates
+the semantic `VMM_` flags into `PXN`, `UXN`, and `AP` descriptor bits. It
+enforces W^X and resolves copy-on-write faults. It gives `TTBR0_EL1` roots to
+user spaces, shares the device window, and invalidates with `TLBI`
+({need}`SWR_MEM_0009`).
 ```

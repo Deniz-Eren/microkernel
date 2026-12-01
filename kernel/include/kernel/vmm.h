@@ -14,38 +14,48 @@
 #include <stddef.h>
 #include <stdint.h>
 
-/* PTE flag bits (raw x86 page-table bits). */
+/* Semantic protection flags at the VMM HAL boundary. Each architecture's VMM
+ * translates them into its native page-table encodings; portable code never
+ * touches raw descriptor bits. */
 #define VMM_PRESENT (1ULL << 0)
 #define VMM_WRITE (1ULL << 1)
 #define VMM_USER (1ULL << 2)
-#define VMM_PWT (1ULL << 3)
-#define VMM_PCD (1ULL << 4)
-#define VMM_HUGE (1ULL << 7)
-#define VMM_GLOBAL (1ULL << 8)
-#define VMM_COW (1ULL << 9)     /* software-defined copy-on-write PTE marker */
-#define VMM_SHARED (1ULL << 10) /* software-defined MAP_SHARED PTE marker */
-#define VMM_LOCKED (1ULL << 11) /* software-defined mlock PTE marker */
+#define VMM_HUGE (1ULL << 7)    /* large-page mapping where the arch allows */
+#define VMM_COW (1ULL << 9)     /* software-defined copy-on-write marker */
+#define VMM_SHARED (1ULL << 10) /* software-defined MAP_SHARED marker */
+#define VMM_LOCKED (1ULL << 11) /* software-defined mlock marker */
+#define VMM_DEVICE (1ULL << 12) /* device (strongly-ordered) memory */
 #define VMM_NX (1ULL << 63)
 
 #if defined(__aarch64__)
-/* arm64 identity-map stage: the kernel runs identity-mapped, so physical
- * addresses equal virtual addresses for all mapped RAM. The higher-half HHDM
- * window and per-process TTBR0 spaces arrive with the full arm64 VMM. The
- * kernel heap window stays inside the identity-mapped low RAM until then. */
-#define KERNEL_HEAP_BASE 0x10000000ULL
+/* arm64 higher-half layout: the kernel executes at KERNEL_VIRT_BASE through
+ * TTBR1_EL1, the HHDM exposes all RAM, and user space lives in TTBR0_EL1
+ * below 0x0000FFFFFFFFFFFF (T0SZ = T1SZ = 16, 4 KiB granules). */
+#define HHDM_OFFSET 0xFFFF800000000000ULL
+#define KERNEL_VIRT_BASE 0xFFFFFFFF80000000ULL
+#define KERNEL_PHYS_BASE 0x00080000ULL
+#define KERNEL_HEAP_BASE 0xFFFFC00000000000ULL
 
 static inline void *phys_to_virt(uint64_t p) {
-    return (void *)(uintptr_t)p;
+    return (void *)(uintptr_t)(p + HHDM_OFFSET);
 }
 
 static inline uint64_t virt_to_phys(const void *v) {
-    return (uint64_t)(uintptr_t)v;
+    return (uint64_t)(uintptr_t)v - HHDM_OFFSET;
+}
+
+static inline uint64_t kern_virt_to_phys(uint64_t vaddr) {
+    return vaddr - KERNEL_VIRT_BASE + KERNEL_PHYS_BASE;
 }
 #else
 /* x86-64 higher-half layout. */
 
 /* Higher-half direct map: virt = phys + HHDM_OFFSET (valid for all RAM). */
 #define HHDM_OFFSET 0xFFFF800000000000ULL
+
+/* Raw x86 cache-policy PTE bits used by the x86-64 MMIO mappings. */
+#define VMM_PWT (1ULL << 3)
+#define VMM_PCD (1ULL << 4)
 
 static inline void *phys_to_virt(uint64_t p) {
     return (void *)(uintptr_t)(p + HHDM_OFFSET);

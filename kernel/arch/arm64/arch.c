@@ -8,27 +8,65 @@
  *
  */
 
-/* need:: COMP_BOOT_0007 COMP_BOOT_0008 COMP_BOOT_0009 */
+/* need:: COMP_BOOT_0007 COMP_BOOT_0008 COMP_BOOT_0009 COMP_MEM_0006 */
 
 #include <stddef.h>
 #include <stdint.h>
 #include <kernel/arch.h>
 #include <kernel/console.h>
 #include <kernel/printk.h>
+#include <kernel/vmm.h>
 #include "arm64.h"
+
+/* ESR_EL1 exception classes and data-abort ISS fields (ARM_ARM D19.2.39). */
+#define ESR_EC_DABT_LOW 0x24u
+#define ESR_EC_DABT_CUR 0x25u
+#define ESR_ISS_WNR (1u << 6)   /* write not read */
+#define ESR_ISS_DFSC_MASK 0x3Fu /* data fault status code */
 
 void arch_early_init(void) {
     console_backend_init();
 }
 
 void arch_cpu_init(void) {
-    /* Install the EL1 exception vector table and enable the identity MMU. */
+    /* Install the EL1 exception vector table and enforce the W^X kernel
+     * image mapping in the TTBR1_EL1 higher half. */
     __asm__ volatile("msr vbar_el1, %0"
                      :
                      : "r"((uint64_t)arm64_vectors)
                      : "memory");
     __asm__ volatile("isb" ::: "memory");
-    arm64_mmu_init();
+    vmm_init();
+}
+
+int arm64_sync_handler(const void *frame) {
+    uint64_t esr;
+    uint64_t far;
+    uint64_t elr;
+    __asm__ volatile("mrs %0, esr_el1" : "=r"(esr));
+    __asm__ volatile("mrs %0, far_el1" : "=r"(far));
+    __asm__ volatile("mrs %0, elr_el1" : "=r"(elr));
+
+    uint32_t ec = (uint32_t)(esr >> 26) & 0x3Fu;
+    if (ec != ESR_EC_DABT_LOW && ec != ESR_EC_DABT_CUR) {
+        arm64_fatal(frame, esr, elr, far, (uint64_t)(uintptr_t)frame);
+    }
+
+    uint64_t iss = esr & 0x1FFFFFFULL;
+    uint32_t dfsc = (uint32_t)(iss & ESR_ISS_DFSC_MASK);
+    /* Permission faults (DFSC 0xC..0xF) on a user write are the only
+     * recoverable case: copy-on-write resolution. */
+    if ((iss & ESR_ISS_WNR) == 0 || dfsc < 0xC || dfsc > 0xF) {
+        arm64_fatal(frame, esr, elr, far, (uint64_t)(uintptr_t)frame);
+    }
+    if ((far >> 48) != 0) {
+        /* Kernel-space faults are never copy-on-write. */
+        arm64_fatal(frame, esr, elr, far, (uint64_t)(uintptr_t)frame);
+    }
+    if (vmm_resolve_cow_to(vmm_get_cr3(), far) == 0) {
+        return 0; /* retry the faulting store */
+    }
+    arm64_fatal(frame, esr, elr, far, (uint64_t)(uintptr_t)frame);
 }
 
 void arm64_fatal(const void *frame, uint64_t esr, uint64_t elr, uint64_t far,

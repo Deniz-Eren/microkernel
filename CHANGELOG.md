@@ -22,6 +22,14 @@ a Changelog](https://keepachangelog.com).
 
 ### Added
 
+- Added the arm64 4 KiB `VMSAv8-64` W^X VMM and higher-half tables (`TSK_0247`).
+  `kernel/arch/arm64/boot.S` builds boot page tables and boots the kernel in the
+  `TTBR1_EL1` higher half, `kernel/arch/arm64/vmm.c` translates semantic `VMM_`
+  flags into `PXN`, `UXN`, and `AP` descriptor bits, gives `TTBR0_EL1` roots to
+  user spaces, invalidates with `TLBI`, and resolves copy-on-write data aborts
+  through `ESR_EL1` and `FAR_EL1`, and CTest `boot.arm64` now verifies
+  higher-half boot, W^X maps, the `TTBR0_EL1` lifecycle, and COW faults in QEMU
+  `-M raspi4b`.
 - Added arm64 DTB RAM discovery, PMM bring-up, and kernel heap support
   (`TSK_0244`). `kernel/arch/arm64/dtb.c` parses `/memory` nodes, `/memreserve/`
   entries, and `/reserved-memory` ranges into the new `arch_boot_mem_map` boot

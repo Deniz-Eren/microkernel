@@ -8,13 +8,14 @@
  *
  */
 
-/* need:: COMP_BOOT_0010 */
+/* need:: COMP_BOOT_0010 COMP_MEM_0006 */
 
 #include <stddef.h>
 #include <stdint.h>
 #include <kernel/arch.h>
 #include <kernel/pmm.h>
 #include <kernel/printk.h>
+#include <kernel/vmm.h>
 #include "arm64.h"
 
 /* Flattened device tree tokens and header layout (device tree specification).
@@ -350,7 +351,8 @@ void arm64_dtb_init(uint64_t dtb_phys) {
                "PMM and kheap stay disabled\n");
         return;
     }
-    const uint8_t *blob = (const uint8_t *)(uintptr_t)dtb_phys;
+    /* The MMU is up: read the blob through the higher-half direct map. */
+    const uint8_t *blob = (const uint8_t *)phys_to_virt(dtb_phys);
     uint64_t totalsize = 0;
     if (dtb_parse(blob, &totalsize) != 0 || g_ram_count == 0) {
         printk("[microkernel] arm64 DTB at phys %p is not a usable FDT: "

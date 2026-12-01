@@ -80,16 +80,17 @@ blocks through `free` and `munmap`, and lock access for concurrent threads
 safely ({need}`SYS_MEM_0001`).
 ```
 
-```{swr} Map arm64 identity page tables for the kernel-only build
+```{swr} Map the arm64 boot and kernel windows with VMSAv8-64 tables
 :id: SWR_MEM_0007
 :status: active
 :derives: SYS_MEM_0001
 :traces: ADR_0024
 
-The `arm64` kernel must identity map its text, data, stack, and BSS with 2 MiB
-normal write-back blocks. It must map the BCM2711 device window with Device
-memory blocks and enable the MMU after the tables are complete
-({need}`SYS_MEM_0001`).
+The `arm64` boot code must build 4 KiB `VMSAv8-64` level 0 to level 3 tables
+before it enables the MMU. It must map the boot region as an identity transition
+window for the MMU switch. It must map the kernel image at the higher-half base
+in `TTBR1_EL1` and all RAM as the higher-half direct map. It must map the
+BCM2711 device window as Device-nGnRnE blocks ({need}`SYS_MEM_0001`).
 ```
 
 ```{swr} Supply the arm64 frame allocator and kernel heap
@@ -101,6 +102,20 @@ memory blocks and enable the MMU after the tables are complete
 The `arm64` kernel must start the bitmap frame allocator with 4 KiB frames from
 the boot memory HAL map. It must grow the kernel heap window through
 `vmm_map_heap_page` ({need}`SYS_MEM_0001`).
+```
+
+```{swr} Enforce W^X and copy-on-write in the arm64 VMM HAL
+:id: SWR_MEM_0009
+:status: active
+:derives: SYS_MEM_0001
+:traces: ADR_0024, WDR_0011
+
+The `arm64` VMM HAL must translate semantic protection flags into `VMSAv8-64`
+descriptors with `PXN`, `UXN`, and `AP` bits. It must keep kernel pages writable
+and non-executable or read-only and executable. It must give each user space a
+`TTBR0_EL1` root with create, switch, and destroy operations. It must invalidate
+translations with `TLBI`. It must resolve copy-on-write data aborts through
+`ESR_EL1` and `FAR_EL1` ({need}`SYS_MEM_0001`).
 ```
 
 [hdr-mman]:
