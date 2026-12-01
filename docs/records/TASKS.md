@@ -63,12 +63,14 @@ tests for synchronous IPC, scatter-gather IOVs, pulses, and futex wakeups
 :traces: ADR_0024, WDR_0011, SYS_BOOT_0001, SYS_PROC_0001
 
 Add `Lower EL AArch64` sync and IRQ vectors in `vectors.S` and dispatch
-`ESR_EL1` `EC == 0x15` (`svc #0`). Parse DTB `/chosen` initrd (`boot.tar`) and
-compile `ustar.c`, `elf.c` (`EM_AARCH64`), `syscall.c`, and `proc.c`. Use skill
-`arm64-bcm2711-hw` (`ARM_ARM` D1, `AAPCS64`, `AAELF64`) to examine `EL0t`, `svc
-#0`, and alignment, and start `--audit-repo`. Add QEMU `-M raspi4b` tests for a
-static `EL0` binary from `boot.tar` ({need}`ADR_0024`, {need}`WDR_0011`,
-{need}`SYS_BOOT_0001`, {need}`SYS_PROC_0001`).
+`ESR_EL1` `EC == 0x15` (`svc #0`). Change `kernel/arch/arm64/vmm.c` so
+`VMM_USER` maps without `VMM_NX` set `PXN` only and reset `UXN` for `EL0`
+execution. Parse DTB `/chosen` initrd (`boot.tar`) and compile `ustar.c`,
+`elf.c` (`EM_AARCH64`), `syscall.c`, and `proc.c`. Use skill `arm64-bcm2711-hw`
+(`ARM_ARM` D1, `AAPCS64`, `AAELF64`) to examine `EL0t`, `svc #0`, and alignment,
+and start `--audit-repo`. Add QEMU `-M raspi4b` tests for a static `EL0` binary
+from `boot.tar` ({need}`ADR_0024`, {need}`WDR_0011`, {need}`SYS_BOOT_0001`,
+{need}`SYS_PROC_0001`).
 ```
 
 ### TSK_0251 — Add arm64 libc runtime (crt0, setjmp, fenv, and libc.a)
@@ -150,10 +152,12 @@ Add `EM_AARCH64` (`183`) and AArch64 relocations (`R_AARCH64_NONE`,
 Set `MICROKERNEL_USERLAND_SUPPORTED ON` in `cmake/arch/arm64.cmake` and compile
 `sh` and all `bin/` utilities dynamically against `libc.so` for `arm64`.
 Assemble `build/arm64/boot.tar` with `ld.so`, `libc.so`, servers, `sh`, and
-utilities. Use skill `arm64-bcm2711-hw` (`AAPCS64`, `AAELF64`) to examine ELF
-headers and dynamic ABI, and start `--audit-repo`. Add QEMU `-M raspi4b` tests
-(`shtest`, `utilstest`, `jobtest`, `stresstest`) ({need}`ADR_0024`,
-{need}`WDR_0011`, {need}`SYS_LIBC_0001`, {need}`SYS_PROC_0001`).
+utilities. Remove the `x86-64` exit in `scripts/env.sh` so `./scripts/env.sh
+--arch arm64 run` starts an interactive `arm64` `sh` console. Use skill
+`arm64-bcm2711-hw` (`AAPCS64`, `AAELF64`) to examine ELF headers and dynamic
+ABI, and start `--audit-repo`. Add QEMU `-M raspi4b` tests (`shtest`,
+`utilstest`, `jobtest`, `stresstest`) ({need}`ADR_0024`, {need}`WDR_0011`,
+{need}`SYS_LIBC_0001`, {need}`SYS_PROC_0001`).
 ```
 
 ### TSK_0255 — Add arm64 SMP secondary core startup and GIC-400 SGI IPIs

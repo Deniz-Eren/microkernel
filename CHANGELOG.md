@@ -107,6 +107,11 @@ a Changelog](https://keepachangelog.com).
 
 ### Changed
 
+- Updated `TSK_0250` and `TSK_0258` in `docs/records/TASKS.md` to clear `UXN`
+  (keeping `PXN`) for executable `VMM_USER` mappings in
+  `kernel/arch/arm64/vmm.c` and to remove the `x86-64` early exit in
+  `scripts/env.sh` `run` so `./scripts/env.sh --arch arm64 run` starts an
+  interactive `arm64` `sh` console.
 - Reordered the 17 `arm64` parity milestones in `docs/records/TASKS.md` into
   dependency-clean execution order (`TSK_0254` static core servers ahead of
   `TSK_0252` and `TSK_0253`, and `TSK_0258` `sh`/`bin/` ahead of `TSK_0257`
