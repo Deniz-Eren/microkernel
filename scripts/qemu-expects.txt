@@ -139,7 +139,7 @@ TTY ISIG Ctrl-C SIGINT and tcgetpgrp/tcsetpgrp verified
 Ring 3 core utilities \(mkdir, rm, cp, mv, uname, env, wc, head\) verified
 x86-64-v3 AVX2, FMA, BMI1/BMI2, and bootinfo flags verified
 preemptive XSAVE/XRSTOR YMM and MXCSR thread isolation verified
-<fenv\.h> MXCSR rounding, exceptions, and math rounding verified
+<fenv\.h> rounding modes, exceptions, and math rounding verified
 <math\.h> classification, hardware FMA, sqrt, cbrt, and hypot verified
 <math\.h> exp, log, pow, erf/erfc, tgamma, and lgamma\* verified
 <math\.h> trig, inverse trig \(acos/asin/atan2\), and hyperbolic verified

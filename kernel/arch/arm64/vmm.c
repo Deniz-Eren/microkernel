@@ -331,12 +331,8 @@ uint64_t vmm_get_pte_to(uint64_t pml4_phys, uint64_t vaddr) {
     return desc;
 }
 
-uint64_t vmm_get_flags_to(uint64_t pml4_phys, uint64_t vaddr) {
-    uint64_t irq = spin_lock_irqsave(&g_vmm_lock);
-    uint64_t *slot = walk_locked(pml4_phys, vaddr, 0);
-    uint64_t desc = (slot != NULL) ? *slot : 0;
-    spin_unlock_irqrestore(&g_vmm_lock, irq);
-
+/* Decode a level 3 descriptor into the semantic VMM flag HAL bits. */
+static uint64_t desc_to_flags(uint64_t desc) {
     if ((desc & ARM64_DESC_VALID) == 0) {
         return 0;
     }
@@ -366,6 +362,14 @@ uint64_t vmm_get_flags_to(uint64_t pml4_phys, uint64_t vaddr) {
         flags |= VMM_DEVICE;
     }
     return flags;
+}
+
+uint64_t vmm_get_flags_to(uint64_t pml4_phys, uint64_t vaddr) {
+    uint64_t irq = spin_lock_irqsave(&g_vmm_lock);
+    uint64_t *slot = walk_locked(pml4_phys, vaddr, 0);
+    uint64_t desc = (slot != NULL) ? *slot : 0;
+    spin_unlock_irqrestore(&g_vmm_lock, irq);
+    return desc_to_flags(desc);
 }
 
 /* ------------------------------------------------------------------ */
@@ -602,4 +606,221 @@ int vmm_resolve_cow_to(uint64_t pml4_phys, uint64_t vaddr) {
     arm64_tlb_inval_va(vaddr);
     spin_unlock_irqrestore(&g_vmm_lock, irq);
     return 0;
+}
+
+/* ------------------------------------------------------------------ */
+/* Cross-CPU TLB shootdown and portable VMMap HAL                     */
+/* ------------------------------------------------------------------ */
+
+void vmm_tlb_shootdown(uint64_t pml4_phys, uint64_t vaddr) {
+    /* Single-CPU contract of the portable hook: with one CPU online no peer
+     * needs a shootdown, and every mapping primitive already invalidates the
+     * local TLB with the broadcast tlbi ...is variants. */
+    (void)pml4_phys;
+    (void)vaddr;
+}
+
+void vmm_tlb_shootdown_handler(void) {
+    /* The IPI-backed shootdown joins with the IRQ event port; the IS-variant
+     * TLBI operations above already reach every online PE. */
+}
+
+/* ------------------------------------------------------------------ */
+/* mprotect and mlock HAL (kernel/core/vmm.c portable VMMap)           */
+/* ------------------------------------------------------------------ */
+
+int arch_vmm_protect_range(uint64_t pml4_phys, uint64_t va, uint64_t npages,
+                           uint64_t want_flags, int want_write) {
+    uint64_t irq = spin_lock_irqsave(&g_vmm_lock);
+    for (uint64_t i = 0; i < npages; i++) {
+        uint64_t *slot = walk_locked(pml4_phys, va + i * PAGE_SIZE, 0);
+        if (slot == NULL || desc_is_block(*slot) ||
+            (*slot & ARM64_DESC_VALID) == 0) {
+            spin_unlock_irqrestore(&g_vmm_lock, irq);
+            return -1;
+        }
+    }
+    for (uint64_t i = 0; i < npages; i++) {
+        uint64_t page = va + i * PAGE_SIZE;
+        uint64_t *slot = walk_locked(pml4_phys, page, 0);
+        uint64_t desc = *slot;
+        uint64_t old_flags = desc_to_flags(desc);
+        uint64_t nflags = want_flags | (old_flags & (VMM_SHARED | VMM_LOCKED));
+        if ((old_flags & VMM_COW) != 0 && want_write) {
+            nflags = (nflags & ~VMM_WRITE) | VMM_COW;
+        }
+        uint64_t new_desc;
+        if (make_desc(desc & DESC_ADDR, nflags, &new_desc) != 0) {
+            spin_unlock_irqrestore(&g_vmm_lock, irq);
+            return -1;
+        }
+        *slot = new_desc;
+        arm64_tlb_inval_va(page);
+    }
+    spin_unlock_irqrestore(&g_vmm_lock, irq);
+    return 0;
+}
+
+void arch_vmm_set_all_user_lock(uint64_t pml4_phys, int lock) {
+    uint64_t irq = spin_lock_irqsave(&g_vmm_lock);
+    uint64_t *l0 = table_at(root_mask(pml4_phys));
+    for (int i0 = 0; i0 < 512; i0++) {
+        uint64_t d0 = l0[i0];
+        if ((d0 & ARM64_DESC_VALID) == 0 || (d0 & ARM64_DESC_TABLE) == 0 ||
+            desc_is_block(d0)) {
+            continue;
+        }
+        uint64_t *l1 = table_at(d0 & DESC_ADDR);
+        for (int i1 = 0; i1 < 512; i1++) {
+            uint64_t d1 = l1[i1];
+            if ((d1 & ARM64_DESC_VALID) == 0 || (d1 & ARM64_DESC_TABLE) == 0 ||
+                desc_is_block(d1)) {
+                continue;
+            }
+            if (i1 == (int)DEVICE_L1_INDEX && (d1 & DESC_ADDR) == g_device_l2) {
+                continue; /* shared device window: never locked */
+            }
+            uint64_t *l2 = table_at(d1 & DESC_ADDR);
+            for (int i2 = 0; i2 < 512; i2++) {
+                uint64_t d2 = l2[i2];
+                if ((d2 & ARM64_DESC_VALID) == 0 ||
+                    (d2 & ARM64_DESC_TABLE) == 0 || desc_is_block(d2)) {
+                    continue;
+                }
+                uint64_t *l3 = table_at(d2 & DESC_ADDR);
+                for (int i3 = 0; i3 < 512; i3++) {
+                    uint64_t d3 = l3[i3];
+                    if ((d3 & ARM64_DESC_VALID) == 0) {
+                        continue;
+                    }
+                    if (lock) {
+                        l3[i3] = d3 | DESC_LOCKED;
+                    } else {
+                        l3[i3] = d3 & ~DESC_LOCKED;
+                    }
+                }
+            }
+        }
+    }
+    spin_unlock_irqrestore(&g_vmm_lock, irq);
+}
+
+int arch_vmm_set_range_lock(uint64_t pml4_phys, uint64_t start, uint64_t end,
+                            int lock) {
+    uint64_t irq = spin_lock_irqsave(&g_vmm_lock);
+    for (uint64_t pg = start; pg < end; pg += PAGE_SIZE) {
+        uint64_t *slot = walk_locked(pml4_phys, pg, 0);
+        if (slot == NULL || desc_is_block(*slot) ||
+            (*slot & ARM64_DESC_VALID) == 0) {
+            spin_unlock_irqrestore(&g_vmm_lock, irq);
+            return -1;
+        }
+    }
+    for (uint64_t pg = start; pg < end; pg += PAGE_SIZE) {
+        uint64_t *slot = walk_locked(pml4_phys, pg, 0);
+        if (lock) {
+            *slot |= DESC_LOCKED;
+        } else {
+            *slot &= ~DESC_LOCKED;
+        }
+    }
+    spin_unlock_irqrestore(&g_vmm_lock, irq);
+    return 0;
+}
+
+/* ------------------------------------------------------------------ */
+/* Copy-on-write fork HAL                                             */
+/* ------------------------------------------------------------------ */
+
+static int clone_cow_page_locked(uint64_t src_pml4, uint64_t dst_pml4,
+                                 uint64_t page) {
+    uint64_t *src_slot = walk_locked(src_pml4, page, 0);
+    if (src_slot == NULL) {
+        return 0;
+    }
+    uint64_t desc = *src_slot;
+    if (desc_is_block(desc)) {
+        return 0; /* boot-owned blocks never participate in COW */
+    }
+    uint64_t flags = desc_to_flags(desc);
+    if ((flags & VMM_PRESENT) == 0) {
+        return 0;
+    }
+    uint64_t phys = desc & DESC_ADDR;
+    if ((flags & VMM_WRITE) != 0 && (flags & VMM_SHARED) == 0) {
+        flags = (flags & ~VMM_WRITE) | VMM_COW;
+        uint64_t ro_desc;
+        if (make_desc(phys, flags, &ro_desc) != 0) {
+            return -1;
+        }
+        *src_slot = ro_desc;
+        arm64_tlb_inval_va(page);
+    }
+    /* POSIX: memory locks are not inherited across fork(). */
+    uint64_t dst_flags = flags & ~VMM_LOCKED;
+    pmm_frame_inc(phys);
+    uint64_t old = unmap_page_to_locked(dst_pml4, page);
+    if (old != 0) {
+        pmm_free_frame(old);
+    }
+    if (map_page_to_locked(dst_pml4, page, phys, dst_flags) != 0) {
+        pmm_free_frame(phys);
+        return -1;
+    }
+    return 0;
+}
+
+int arch_vmm_clone_cow_range(uint64_t src_pml4, uint64_t dst_pml4, uint64_t va,
+                             uint64_t npages) {
+    uint64_t irq = spin_lock_irqsave(&g_vmm_lock);
+    int rc = 0;
+    for (uint64_t i = 0; i < npages && rc == 0; i++) {
+        rc = clone_cow_page_locked(src_pml4, dst_pml4, va + i * PAGE_SIZE);
+    }
+    spin_unlock_irqrestore(&g_vmm_lock, irq);
+    return rc;
+}
+
+int vmm_clone_user_cow(uint64_t src_pml4, uint64_t dst_pml4) {
+    uint64_t irq = spin_lock_irqsave(&g_vmm_lock);
+    uint64_t *l0 = table_at(root_mask(src_pml4));
+    int rc = 0;
+    for (int i0 = 0; i0 < 512 && rc == 0; i0++) {
+        uint64_t d0 = l0[i0];
+        if ((d0 & ARM64_DESC_VALID) == 0 || (d0 & ARM64_DESC_TABLE) == 0 ||
+            desc_is_block(d0)) {
+            continue;
+        }
+        uint64_t *l1 = table_at(d0 & DESC_ADDR);
+        for (int i1 = 0; i1 < 512 && rc == 0; i1++) {
+            uint64_t d1 = l1[i1];
+            if ((d1 & ARM64_DESC_VALID) == 0 || (d1 & ARM64_DESC_TABLE) == 0 ||
+                desc_is_block(d1)) {
+                continue;
+            }
+            if (i1 == (int)DEVICE_L1_INDEX && (d1 & DESC_ADDR) == g_device_l2) {
+                continue; /* shared device window: never cloned */
+            }
+            uint64_t *l2 = table_at(d1 & DESC_ADDR);
+            for (int i2 = 0; i2 < 512 && rc == 0; i2++) {
+                uint64_t d2 = l2[i2];
+                if ((d2 & ARM64_DESC_VALID) == 0 ||
+                    (d2 & ARM64_DESC_TABLE) == 0 || desc_is_block(d2)) {
+                    continue;
+                }
+                for (int i3 = 0; i3 < 512; i3++) {
+                    uint64_t page = ((uint64_t)i0 << 39) |
+                                    ((uint64_t)i1 << 30) |
+                                    ((uint64_t)i2 << 21) | ((uint64_t)i3 << 12);
+                    rc = clone_cow_page_locked(src_pml4, dst_pml4, page);
+                    if (rc != 0) {
+                        break;
+                    }
+                }
+            }
+        }
+    }
+    spin_unlock_irqrestore(&g_vmm_lock, irq);
+    vmm_tlb_shootdown(src_pml4, 0ULL);
+    return rc;
 }

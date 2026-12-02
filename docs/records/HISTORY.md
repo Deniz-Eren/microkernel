@@ -21,6 +21,24 @@ initial IDs or links.
 :columns: id; title; status; traces as "Traces to"; traces_back as "Traced by"
 ```
 
+### TSK_0251 — Add arm64 libc runtime (crt0, setjmp, fenv, and libc.a)
+
+```{task} Add arm64 libc runtime (crt0, setjmp, fenv, and libc.a)
+:id: TSK_0251
+:status: done
+:traces: ADR_0024, WDR_0011, SYS_LIBC_0001
+
+Add `libc/arch/arm64/crt0.S` (`_start` and `__sigreturn_trampoline`),
+`setjmp.S`, `fenv.c` (`FPCR`/`FPSR`), `user.ld`, `user-dyn.ld`, and `arm64`
+implementations for `utsname` and math helpers in `libc/arch/arm64/`. Turn on
+static `libc.a` builds in `cmake/arch/arm64.cmake` and `CMakeLists.txt`. Add
+`tests/simdtest/arch/arm64/` for NEON/FP checks instead of `#ifdef` blocks in
+common test code. Use skill `arm64-bcm2711-hw` (`AAPCS64`, `AAELF64`) to examine
+registers, `"+r"` syscall assembly, and alignment, and start `--audit-repo`. Add
+QEMU `-M raspi4b` tests (`heaptest`, `mathtest`, `simdtest`) ({need}`ADR_0024`,
+{need}`WDR_0011`, {need}`SYS_LIBC_0001`).
+```
+
 ### TSK_0263 — Isolate all remaining arch-specific code into arch folders
 
 ```{task} Isolate all remaining arch-specific code into arch folders

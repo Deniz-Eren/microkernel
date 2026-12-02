@@ -13,9 +13,9 @@
 
 /* need:: ICD_LIBC_0012 */
 
-#define __need_wint_t
 #include <stddef.h>
 #include <sys/_locale_t.h>
+#include <sys/_wint_t.h>
 
 #ifndef WEOF
 #define WEOF ((wint_t)-1)

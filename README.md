@@ -2,12 +2,12 @@
 
 Microkernel is a preemptive 64-bit operating system in freestanding C17 that
 targets `x86-64` and `arm64`. The `x86-64` build runs the full Ring 3 system in
-QEMU. The `arm64` build runs the Ring 0 kernel on QEMU `-M raspi4b`, with the
-full Ring 3 port on the [roadmap](docs/records/ROADMAP.md). User space targets
-compatibility with interfaces from **POSIX.1-2024 (IEEE Std 1003.1-2024 /
-ISO/IEC/IEEE 9945:2026)**. The Ring 0 kernel stays small. System servers and
-executables operate as isolated Ring 3 processes that communicate through
-synchronous IPC channels.
+QEMU. The `arm64` build runs the Ring 0 kernel on QEMU `-M raspi4b` and the
+static `libc.a` Ring 3 tests. The full Ring 3 port stays on the
+[roadmap](docs/records/ROADMAP.md). User space targets interfaces from
+**POSIX.1-2024 (IEEE Std 1003.1-2024 / ISO/IEC/IEEE 9945:2026)**. The Ring 0
+kernel stays small, and system servers and executables operate as isolated Ring
+3 processes that communicate through synchronous IPC channels.
 
 The project uses a closed **Blueprint -> Fabricator -> Testbed -> Checks** loop.
 AI agents operate this loop in a repeatable **Podman** container
@@ -98,7 +98,9 @@ missing pattern gives exit code 1.
 
 CTest `boot.arm64` in `build/arm64/` boots `build/arm64/kernel.elf` in QEMU `-M
 raspi4b` over `-serial stdio`. It checks the `EL1` boot, the GIC-400 dispatch,
-the timer tick, and the IPC round trip markers.
+the timer tick, and the IPC round trip markers. It then loads the static
+`libc.a` runtime (`crt0.o`, `setjmp`, `fenv`, `math`) and verifies `heaptest`,
+`mathtest`, and `simdtest` at `EL0`.
 
 ### 4. Quality checks and the agent workflow
 

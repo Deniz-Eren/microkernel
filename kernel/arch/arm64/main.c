@@ -713,6 +713,8 @@ static void futex_waker_thread(uint64_t arg) {
     test_thread_exit();
 }
 
+static void arm64_spawn_and_wait(const char *name);
+
 static void ipc_monitor_thread(uint64_t arg) {
     (void)arg;
     /* Keep the serial verdict order stable: wait for the scheduler monitor. */
@@ -748,11 +750,34 @@ static void ipc_monitor_thread(uint64_t arg) {
     printk("[OK] arm64 IPC pulse wakeup verified\n");
     printk("[OK] arm64 futex wait and wake verified\n");
 
-    /* EL0 port: spawn the svc #0 test binary from the DTB initrd bootfs.
-     * Spawning here keeps the [elf] and [proc] load lines after every EL1
-     * scheduler and IPC verdict on the serial log. */
-    proc_spawn_bootfs("el0test", 100);
+    /* EL0 port: spawn the svc #0 test binary from the DTB initrd bootfs, then
+     * the static libc Ring 3 tests (heaptest, mathtest, simdtest). Spawning and
+     * waiting here keeps the [elf] and [proc] load lines after every EL1
+     * scheduler and IPC verdict and serializes the Ring 3 verdict order on the
+     * serial log. */
+    arm64_spawn_and_wait("el0test");
+    arm64_spawn_and_wait("heaptest");
+    arm64_spawn_and_wait("mathtest");
+    arm64_spawn_and_wait("simdtest");
     test_thread_exit();
+}
+
+/* Spawn one bootfs Ring 3 image and yield until it turns zombie. A nonzero exit
+ * code halts the machine with a fatal marker so the QEMU boot test fails on
+ * [FAIL] verdicts even when every [OK] line already matched. */
+static void arm64_spawn_and_wait(const char *name) {
+    pcb_t *p = proc_spawn_bootfs(name, 100);
+    if (!p) {
+        printk("!!! system halted arm64 spawn failed: %s\n", name);
+        arch_cpu_halt();
+    }
+    while (p->state == PROC_ALIVE) {
+        sys_sched_yield();
+    }
+    if (p->state != PROC_ZOMBIE || p->exit_code != 0) {
+        printk("!!! system halted arm64 %s exited %d\n", name, p->exit_code);
+        arch_cpu_halt();
+    }
 }
 
 /* Create the IPC and futex test processes, map their user buffers in private
@@ -882,6 +907,13 @@ void kmain_arm64(uint64_t dtb_phys) {
 
     /* The Generic Timer ticks feed the portable 1 ms accounting clocks. */
     arm64_monotonic_self_test();
+
+    /* Reserve IPC channel 1 with a placeholder owner: on x86-64 the pid 1
+     * sysproc name server owns (pid 1, channel 1), and Ring 3 libc tty probes
+     * target that identity. The arm64 boot has no name server, and without the
+     * reservation the first self-test process (pid 1) would claim channel 1 and
+     * a blocking libc probe would hang against its zombie. */
+    (void)channel_precreate_sysproc(0u);
 
     /* Start the 256-level scheduler and hand the CPU to the EL1 kernel test
      * threads: sched_yield alternation, forced priority preemption, and NEON/FP

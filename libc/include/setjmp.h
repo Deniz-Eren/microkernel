@@ -13,7 +13,9 @@
 
 /* need:: ICD_LIBC_0006 */
 
-typedef unsigned long jmp_buf[8];
+#include <sys/arch/setjmp.h>
+
+typedef unsigned long jmp_buf[ARCH_JMP_BUF_LEN];
 
 typedef struct __sigjmp_buf_tag {
     jmp_buf __jb;

@@ -22,6 +22,19 @@ a Changelog](https://keepachangelog.com).
 
 ### Added
 
+- Added the arm64 static `libc.a` runtime and Ring 3 test coverage (`TSK_0251`).
+  `libc/arch/arm64/` gains `crt0.S`, `setjmp.S` (`AAPCS64` callee-saved state
+  including `d8` to `d15`), `fenv.c` (`FPCR`/`FPSR`), `math_arch.c` (scalar
+  `FP/SIMD` rounding, `FMA`, `sqrt`, and IEEE-754 binary128 bit layouts), and
+  the `user.ld` and `user-dyn.ld` scripts. `libc/include/setjmp.h` and
+  `libc/include/fenv.h` move the buffer sizing and `FE_*` encodings into
+  `sys/arch/` headers, `sys/_wint_t.h` gives an unsigned `wint_t` for every
+  target, and static user executables link the freestanding compiler-rt `fp128`
+  builtins archive. `kernel/arch/arm64/vmm.c` joins the portable `VMMap` port
+  (`sys_vm_*`, `mprotect`, `mlock`, and `COW` fork helpers), and the arm64 boot
+  reserves IPC channel 1 so Ring 3 libc tty probes cannot block against a
+  self-test zombie. CTest `boot.arm64` now packs `heaptest`, `mathtest`, and
+  `simdtest` into `boot.tar` and verifies all three in QEMU `-M raspi4b`.
 - Added arm64 `EL0` entry, `svc #0` syscalls, and the `EM_AARCH64` ELF64 loader
   (`TSK_0250`). `cmake/arch/arm64.cmake` compiles `kernel/core/ustar.c`,
   `elf.c`, `syscall.c`, and `proc.c`. The lower-EL `AArch64` vector slots

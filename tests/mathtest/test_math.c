@@ -123,7 +123,7 @@ static int test_fenv_and_rounding(void) {
         return -1;
     }
 
-    printf("[OK] <fenv.h> MXCSR rounding, exceptions, and math rounding"
+    printf("[OK] <fenv.h> rounding modes, exceptions, and math rounding"
            " verified\n");
     return 0;
 }

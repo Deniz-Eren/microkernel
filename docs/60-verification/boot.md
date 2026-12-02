@@ -105,3 +105,16 @@ DTB discovery, PMM frame, kernel heap, `TTBR0_EL1`, and copy-on-write markers
 and fails on kernel faults or timeouts ({need}`SWR_BOOT_0009`,
 {need}`SWR_MEM_0008`).
 ```
+
+```{ver} Test of the static arm64 libc runtime and Ring 3 tests in QEMU
+:id: VER_BOOT_0009
+:status: active
+:tags: integration
+:verifies: SWR_LIBC_0041
+
+CTest `boot.arm64` (`tests/boot/test_arm64_boot.py`) spawns the static `libc.a`
+images `heaptest`, `mathtest`, and `simdtest` from the `arm64` `boot.tar` after
+the `EL0` test and waits for each exit. It matches the slab reclamation,
+realloc, thread stress, `fenv` and `math` rounding, `NEON`, and `FPCR` isolation
+markers. It fails on a nonzero exit or a fault ({need}`SWR_LIBC_0041`).
+```

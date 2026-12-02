@@ -14,9 +14,11 @@
 
 /* need:: COMP_LIBC_0006 */
 
-_Static_assert(offsetof(struct __sigjmp_buf_tag, __savemask) == 64,
+_Static_assert(offsetof(struct __sigjmp_buf_tag, __savemask) ==
+                   ARCH_SIGJMP_SAVEMASK_OFF,
                "setjmp.S __savemask offset mismatch");
-_Static_assert(offsetof(struct __sigjmp_buf_tag, __sigmask) == 68,
+_Static_assert(offsetof(struct __sigjmp_buf_tag, __sigmask) ==
+                   ARCH_SIGJMP_SIGMASK_OFF,
                "setjmp.S __sigmask offset mismatch");
 _Static_assert(SIG_SETMASK == 2, "setjmp.S SIG_SETMASK constant mismatch");
 

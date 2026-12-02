@@ -15,10 +15,9 @@
 
 #include <stdarg.h>
 #include <stddef.h>
-#define __need_wint_t
-#include <stddef.h>
 #include <sys/_locale_t.h>
 #include <sys/_mbstate_t.h>
+#include <sys/_wint_t.h>
 
 #ifndef _FILE_DEFINED
 #define _FILE_DEFINED

@@ -534,6 +534,21 @@ must link `tar` dynamically to `libc.so` and `libz.so.1`. It must install
 keep upstream source in git ({need}`SYS_LIBC_0001`).
 ```
 
+```{swr} Give the static arm64 libc runtime for Ring 3 tests
+:id: SWR_LIBC_0041
+:status: active
+:derives: SYS_LIBC_0001
+:traces: ADR_0024, WDR_0011
+
+The `arm64` build must compile a static `libc.a` with the `AArch64` runtime:
+`crt0.S` (`_start` and `__sigreturn_trampoline`), `setjmp.S` (`AAPCS64`
+callee-saved state with `d8` to `d15`), `fenv.c` (`FPCR`/`FPSR`), and
+`math_arch.c` (scalar `FP/SIMD` rounding, `FMA`, `sqrt`, and binary128 bit
+layouts). It must link the freestanding compiler-rt `fp128` builtins archive
+into static user executables. It must pack the static `heaptest`, `mathtest`,
+and `simdtest` images into the `arm64` `boot.tar` ({need}`SYS_LIBC_0001`).
+```
+
 [xbd-13]:
   https://pubs.opengroup.org/onlinepubs/9799919799/basedefs/V1_chap13.html
 [xbd-14]:

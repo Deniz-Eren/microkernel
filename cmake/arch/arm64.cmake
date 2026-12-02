@@ -10,6 +10,13 @@
 set(MICROKERNEL_TARGET_TRIPLE "aarch64-unknown-none-elf")
 set(MICROKERNEL_USERLAND_SUPPORTED OFF)
 
+# The arm64 build compiles the static libc.a, crt0.o, and the static Ring 3 QEMU
+# test executables while the full userland (libc.so, ld.so, servers, and dynamic
+# executables) stays x86-64 until the Ring 3 port tasks land (ADR_0024).
+set(MICROKERNEL_STATIC_LIBC_SUPPORTED ON)
+set(MICROKERNEL_USER_LINK_BUILTINS ON)
+set(MICROKERNEL_USER_MAX_PAGE_SIZE 4096)
+
 set(MICROKERNEL_USER_ARCH_CFLAGS
     -march=armv8-a
     -DMICROKERNEL_ARCH="arm64"
@@ -24,7 +31,7 @@ set(MICROKERNEL_KERNEL_ARCH_CFLAGS
 )
 
 set(MICROKERNEL_CRT0_SRC
-    ""
+    ${CMAKE_SOURCE_DIR}/libc/arch/arm64/crt0.S
 )
 
 set(MICROKERNEL_LDSO_START_SRC
@@ -32,27 +39,26 @@ set(MICROKERNEL_LDSO_START_SRC
 )
 
 set(MICROKERNEL_LIBC_ASM_SRCS
-    ""
+    ${CMAKE_SOURCE_DIR}/libc/arch/arm64/setjmp.S
 )
 
 set(MICROKERNEL_USER_LINKER_SCRIPT
-    ""
+    ${CMAKE_SOURCE_DIR}/libc/arch/arm64/user.ld
 )
 
 set(MICROKERNEL_USER_DYN_LINKER_SCRIPT
-    ""
+    ${CMAKE_SOURCE_DIR}/libc/arch/arm64/user-dyn.ld
 )
 
 set(MICROKERNEL_KERNEL_LINKER_SCRIPT
     ${CMAKE_SOURCE_DIR}/kernel/arch/arm64/linker.ld
 )
 
-# The arm64 build compiles the Ring 0 kernel only. The portable core modules
-# join the arm64 kernel as the architecture port grows; libc, Ring 3 servers,
-# and the QEMU test suite stay x86-64 targets until the Ring 3 arm64 port
-# operates. The DTB parser in kernel/arch/arm64/dtb.c supplies the boot memory
-# map that kernel/core/pmm.c consumes through the boot memory HAL, and the
-# signal, SHM, VMMap, IRQ event, and coverage hooks stay as -ENOSYS stubs in
+# The arm64 kernel compiles the portable core modules the EL0 port needs. The
+# DTB parser in kernel/arch/arm64/dtb.c supplies the boot memory map that
+# kernel/core/pmm.c consumes through the boot memory HAL. kernel/core/vmm.c
+# serves the portable VMMap syscalls for the static Ring 3 libc tests, and the
+# signal, SHM, IRQ event, and coverage hooks stay as -ENOSYS stubs in
 # kernel/arch/arm64/bringup.c until their port tasks.
 set(MICROKERNEL_KERNEL_CORE_SRCS
     ${CMAKE_SOURCE_DIR}/kernel/core/channel.c
@@ -66,6 +72,7 @@ set(MICROKERNEL_KERNEL_CORE_SRCS
     ${CMAKE_SOURCE_DIR}/kernel/core/elf.c
     ${CMAKE_SOURCE_DIR}/kernel/core/syscall.c
     ${CMAKE_SOURCE_DIR}/kernel/core/proc.c
+    ${CMAKE_SOURCE_DIR}/kernel/core/vmm.c
 )
 
 set(MICROKERNEL_KERNEL_ASM_SRCS

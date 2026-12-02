@@ -3,20 +3,14 @@
  * @brief    arm64 bring-up hooks for portable core modules not yet compiled
  *
  * @details  The arm64 EL0 task links kernel/core/ustar.c, elf.c, syscall.c,
- * and proc.c before the signal, SHM, IRQ event, VMMap, and coverage ports
+ * vmm.c, and proc.c before the signal, SHM, IRQ event, and coverage ports
  * join the build. The hooks here keep those modules linking and behave
  * safely on the single-CPU bring-up build. Later port tasks remove them one
  * for one:
- *   vmm_tlb_shootdown           : single-CPU no-op with the same contract as
- *                                 the portable kernel/core/vmm.c hook.
- *   vmm_clone_user_cow          : -ENOSYS; kernel/core/vmm.c joins with the
- *                                 VMMap port.
  *   signal_* and sys_sig*       : no-op or -ENOSYS; kernel/core/signal.c
  *                                 joins with the signal port.
  *   sys_intr_* and sys_iopl_set : -ENOSYS; kernel/core/intr.c joins with the
  *                                 IRQ event port.
- *   sys_vm_*                    : -ENOSYS; kernel/core/vmm.c joins with the
- *                                 VMMap port.
  *   sys_shm_* and shm_*         : -ENOSYS or no-op; kernel/core/shm.c joins
  *                                 with the SHM port.
  *   sys_cov_write               : -ENOSYS; the coverage build switch joins
@@ -41,19 +35,6 @@
 #include <kernel/vmm.h>
 #include <sys/errno.h>
 #include "arm64.h"
-
-void vmm_tlb_shootdown(uint64_t pml4_phys, uint64_t vaddr) {
-    /* Single-CPU contract of the portable hook: with one CPU online no peer
-     * needs a shootdown, and every vmm_set_cr3 flushes the local TLB. */
-    (void)pml4_phys;
-    (void)vaddr;
-}
-
-int vmm_clone_user_cow(uint64_t src_pml4, uint64_t dst_pml4) {
-    (void)src_pml4;
-    (void)dst_pml4;
-    return -ENOSYS; /* COW fork joins with the VMMap port */
-}
 
 void signal_post_to_proc(uint32_t pid, int sig) {
     (void)pid;
@@ -150,54 +131,6 @@ long sys_intr_unmask(uint64_t irq) {
 long sys_iopl_set(trapframe_t *tf, uint64_t level) {
     (void)tf;
     (void)level;
-    return -ENOSYS;
-}
-
-long sys_vm_map(uint64_t va_hint, uint64_t len, uint64_t prot, uint64_t flags) {
-    (void)va_hint;
-    (void)len;
-    (void)prot;
-    (void)flags;
-    return -ENOSYS;
-}
-
-long sys_vm_unmap(uint64_t va, uint64_t len) {
-    (void)va;
-    (void)len;
-    return -ENOSYS;
-}
-
-long sys_vm_clone_cow(uint64_t dst_pid, uint64_t va, uint64_t len) {
-    (void)dst_pid;
-    (void)va;
-    (void)len;
-    return -ENOSYS;
-}
-
-long sys_vm_protect(uint64_t va, uint64_t len, uint64_t prot) {
-    (void)va;
-    (void)len;
-    (void)prot;
-    return -ENOSYS;
-}
-
-long sys_vm_mlock(uint64_t op, uint64_t a1, uint64_t a2) {
-    (void)op;
-    (void)a1;
-    (void)a2;
-    return -ENOSYS;
-}
-
-long sys_vm_map_mmio(uint64_t phys_addr, uint64_t len, uint64_t flags) {
-    (void)phys_addr;
-    (void)len;
-    (void)flags;
-    return -ENOSYS;
-}
-
-long sys_dma_alloc(uint64_t len, uint64_t phys_out_va) {
-    (void)len;
-    (void)phys_out_va;
     return -ENOSYS;
 }
 

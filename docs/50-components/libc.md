@@ -75,22 +75,25 @@ pipefail`, and `read -d`. `bin/utils/` gives `echo`, `cat`, `ls`, `true`,
 :satisfies: SWR_LIBC_0008
 
 `libc/src/` (`utsname.c`, `endian.c`, `sched.c`, `setjmp.c`, `fnmatch.c`,
-`getopt.c`, `stdlib.c`, `time.c`, `vfs.c`) and `libc/arch/x86-64/setjmp.S` give
-`uname`, endian conversions, `sched_yield`, `setjmp`/`sigsetjmp`, `times`,
-`fnmatch`, `atexit`, `qsort`, `bsearch`, `getopt`, `alarm`, `rename`,
-`renameat`, and `realpath` ({need}`ICD_LIBC_0006`, {need}`SWR_LIBC_0008`).
+`getopt.c`, `stdlib.c`, `time.c`, `vfs.c`) with `libc/arch/<arch>/setjmp.S`
+(`x86-64` SysV and `arm64` `AAPCS64` with `d8` to `d15`) give `uname`, endian
+conversions, `sched_yield`, `setjmp`/`sigsetjmp`, `times`, `fnmatch`, `atexit`,
+`qsort`, `bsearch`, `getopt`, `alarm`, `rename`, `renameat`, and `realpath`
+({need}`ICD_LIBC_0006`, {need}`SWR_LIBC_0008`).
 ```
 
-```{comp} POSIX.1-2024 IEEE-754 environment and x86-64-v3 math library
+```{comp} POSIX.1-2024 IEEE-754 environment and per-arch math library
 :id: COMP_LIBC_0007
 :status: active
 :posix: XBD/fenv.h (CX), XBD/math.h (CX)
 :refines: ARC_LIBC_0001, ICD_LIBC_0007
 :satisfies: SWR_LIBC_0009
 
-`libc/arch/x86-64/fenv.c` gives `<fenv.h>` `FE_*` modes and IEEE-754 error flags
-through `MXCSR` and x87 control words. `libc/src/math_{basic,round,exp,trig}.c`
-gives `<math.h>` class, hardware `FMA`/`sqrt`/`vround`, exponential,
+`libc/arch/<arch>/fenv.c` gives `<fenv.h>` `FE_*` modes and IEEE-754 error flags
+through `MXCSR` and x87 control words (`x86-64`) or `FPCR`/`FPSR` (`arm64`).
+`libc/arch/<arch>/math_arch.c` gives hardware `FMA`, `sqrt`, rounding, and
+binary128 (`arm64`) or 80-bit (`x86-64`) long double bit layouts.
+`libc/src/math_{basic,round,exp,trig}.c` gives `<math.h>` class, exponential,
 logarithmic, `pow`, error, gamma, trigonometric, and hyperbolic functions
 ({need}`ICD_LIBC_0007`, {need}`SWR_LIBC_0009`).
 ```

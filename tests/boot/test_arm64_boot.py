@@ -15,20 +15,22 @@ The test converts the arm64 kernel ELF into a raw ``kernel8.img`` with
 ``-M raspi4b`` with ``-dtb`` so the kernel receives the standard ``x0`` DTB
 pointer. The ``-initrd`` option loads the ``boot.tar`` ustar bootfs; QEMU
 publishes its physical window through ``/chosen`` ``linux,initrd-start`` and
-``linux,initrd-end``, which the kernel DTB parser reads. It pipes the PL011
-serial output (``-serial stdio``) and matches an ordered list of anchored
-expectations. The expectations cover the boot path, the W^X memory map, the
-``EL1`` scheduler self tests (``sys_sched_yield`` alternation, forced preemption
-switches, the ``CNTP``-driven monotonic clock, and ``NEON/FP`` state isolation
-across context switches), and the ``EL0`` port: the ELF64 loader maps the
-``el0test`` binary from ``boot.tar`` and the binary enters Ring 3 and exercises
-``svc #0`` syscalls. It terminates QEMU immediately once every expectation
-matches or a fatal fault appears, and fails on QEMU errors, timeouts, or missing
-lines.
+``linux,initrd-end``, which the kernel DTB parser reads. The bootfs also carries
+the static arm64 ``libc.a`` Ring 3 tests (``heaptest``, ``mathtest``,
+``simdtest``), which the kernel spawns and waits for after the ``EL0`` test. It
+pipes the PL011 serial output (``-serial stdio``) and matches an ordered list of
+anchored expectations. The expectations cover the boot path, the W^X memory map,
+the ``EL1`` scheduler self tests (``sys_sched_yield`` alternation, forced
+preemption switches, the ``CNTP``-driven monotonic clock, and ``NEON/FP`` state
+isolation across context switches), and the ``EL0`` port: the ELF64 loader maps
+the ``el0test`` binary from ``boot.tar`` and the binary enters Ring 3 and
+exercises ``svc #0`` syscalls. It terminates QEMU immediately once every
+expectation matches or a fatal fault appears, and fails on QEMU errors,
+timeouts, or missing lines.
 """
 
-# need:: VER_BOOT_0005 VER_BOOT_0006 VER_BOOT_0008 VER_IPC_0017 VER_MEM_0005
-# need:: VER_PROC_0012
+# need:: VER_BOOT_0005 VER_BOOT_0006 VER_BOOT_0008 VER_BOOT_0009 VER_IPC_0017
+# need:: VER_MEM_0005 VER_PROC_0012
 
 from __future__ import annotations
 
@@ -71,6 +73,19 @@ EXPECTATIONS = (
     r"\[OK\] arm64 EL0 svc #0 debug log verified",
     r"\[OK\] arm64 EL0 getpid verified \(pid=",
     r"\[OK\] arm64 EL0 test completed",
+    r"\[proc\] spawned 'heaptest' pid=",
+    r"\[OK\] mmap slab coalescing, alignment, and 20 MiB churn verified",
+    r"\[OK\] large munmap reclamation, free errno, and realloc boundaries",
+    r"\[OK\] 4-thread concurrent mmap malloc/calloc/realloc/free stress",
+    r"\[proc\] spawned 'mathtest' pid=",
+    r"\[OK\] <fenv\.h> rounding modes, exceptions, and math rounding",
+    r"\[OK\] <math\.h> classification, hardware FMA, sqrt, cbrt, and hypot",
+    r"\[OK\] <math\.h> exp, log, pow, erf/erfc, tgamma, and lgamma",
+    r"\[OK\] <math\.h> trig, inverse trig \(acos/asin/atan2\), and hyperbolic",
+    r"\[OK\] <complex\.h> and <tgmath\.h> arithmetic, trig, hyperbolic, and",
+    r"\[proc\] spawned 'simdtest' pid=",
+    r"\[OK\] arm64 NEON vectors, FMA, and FP rounding verified",
+    r"\[OK\] preemptive FPCR and NEON q-register thread isolation verified",
 )
 
 _FATAL = re.compile(r"!!! kernel exception|!!! system halted|\bPANIC:")
@@ -248,7 +263,7 @@ def main() -> int:
     ap.add_argument("--boot-tar", default="build/arm64/boot.tar")
     ap.add_argument("--qemu", default="qemu-system-aarch64")
     ap.add_argument("--objcopy", default="llvm-objcopy")
-    ap.add_argument("--timeout", type=float, default=30.0)
+    ap.add_argument("--timeout", type=float, default=120.0)
     args, _ = ap.parse_known_args()
 
     kernel = Path(args.kernel)

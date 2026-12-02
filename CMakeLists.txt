@@ -20,6 +20,9 @@ set(CMAKE_C_EXTENSIONS OFF)
 
 set(MICROKERNEL_ARCH "x86-64" CACHE STRING
     "Target 64-bit platform (x86-64 or arm64)")
+# Architecture files turn this on when the static libc.a + crt0.o stage may
+# build without the full userland (arm64, ADR_0024).
+set(MICROKERNEL_STATIC_LIBC_SUPPORTED OFF)
 if(NOT EXISTS "${CMAKE_SOURCE_DIR}/cmake/arch/${MICROKERNEL_ARCH}.cmake")
     message(FATAL_ERROR
         "Unsupported MICROKERNEL_ARCH='${MICROKERNEL_ARCH}'. "
@@ -68,6 +71,17 @@ execute_process(
 
 find_package(Python3 REQUIRED COMPONENTS Interpreter)
 
+# Freestanding fp128 and 128-bit integer builtins for static user executables
+# (arm64 links the bare-metal compiler-rt archive; x86-64 needs none).
+if(MICROKERNEL_USER_LINK_BUILTINS)
+    string(REGEX MATCH "^[^-]+" _microkernel_builtins_arch
+                 "${MICROKERNEL_TARGET_TRIPLE}")
+    set(MICROKERNEL_BUILTINS_LIB
+        "${CLANG_RESOURCE_DIR}/lib/baremetal/")
+    string(APPEND MICROKERNEL_BUILTINS_LIB
+        "libclang_rt.builtins-${_microkernel_builtins_arch}.a")
+endif()
+
 # Link directly with ld.lld (no GCC driver involvement). <LINK_LIBRARIES> is
 # empty for the kernel and carries libc.a for userland targets.
 set(CMAKE_C_LINK_EXECUTABLE
@@ -95,9 +109,12 @@ add_custom_target(install_headers
 )
 
 #------------------------------------------------------------------------------
-# Stage 2: cross-compile libc + crt0 against the sysroot
+# Stage 2: cross-compile libc + crt0 against the sysroot. The full userland
+# (libc.so, ld.so, servers) needs MICROKERNEL_BUILD_USERLAND; the static libc.a
+# and crt0.o stage also builds for architectures with
+# MICROKERNEL_STATIC_LIBC_SUPPORTED (arm64, ADR_0024).
 #------------------------------------------------------------------------------
-if(MICROKERNEL_BUILD_USERLAND)
+if(MICROKERNEL_BUILD_USERLAND OR MICROKERNEL_STATIC_LIBC_SUPPORTED)
 set(USER_CFLAGS
     -ffreestanding
     -nostdlib
@@ -156,7 +173,9 @@ add_custom_command(
 )
 add_custom_target(crt0 DEPENDS ${SYSROOT_DIR}/usr/lib/crt0.o)
 add_dependencies(c crt0)
+endif() # MICROKERNEL_BUILD_USERLAND OR MICROKERNEL_STATIC_LIBC_SUPPORTED
 
+if(MICROKERNEL_BUILD_USERLAND)
 #------------------------------------------------------------------------------
 # Stage 2: shared libc.so (-fPIC) alongside static libc.a. Dynamic Ring 3
 # executables link against libc.so and load /boot/ld.so; static executables keep
@@ -215,6 +234,12 @@ include(cmake/tar.cmake)
 set(CMAKE_C_LINK_EXECUTABLE
     "${CMAKE_LINKER} <LINK_FLAGS> <OBJECTS> <LINK_LIBRARIES> -o <TARGET>")
 
+endif() # MICROKERNEL_BUILD_USERLAND
+
+#------------------------------------------------------------------------------
+# Stage 3: static Ring 3 executable helper (used by x86-64 userland targets and
+# by the arm64 static libc test executables)
+#------------------------------------------------------------------------------
 function(microkernel_add_user_executable name)
     set(boot_name "${name}")
     set(srcs ${ARGN})
@@ -240,14 +265,23 @@ function(microkernel_add_user_executable name)
         --build-id=none
         ${SYSROOT_DIR}/usr/lib/crt0.o
     )
+    if(MICROKERNEL_USER_MAX_PAGE_SIZE)
+        target_link_options(${name} PRIVATE
+            -zmax-page-size=${MICROKERNEL_USER_MAX_PAGE_SIZE})
+    endif()
     set_target_properties(${name} PROPERTIES LINK_DEPENDS
         ${MICROKERNEL_USER_LINKER_SCRIPT})
     target_link_libraries(${name} PRIVATE c)
+    if(MICROKERNEL_USER_LINK_BUILTINS)
+        target_link_libraries(${name} PRIVATE "${MICROKERNEL_BUILTINS_LIB}")
+    endif()
     add_dependencies(${name} c)
     set_property(GLOBAL APPEND PROPERTY MICROKERNEL_BOOT_MODULES
         "${boot_name}=$<TARGET_FILE:${name}>")
     set_property(GLOBAL APPEND PROPERTY MICROKERNEL_BOOT_DEPS ${name})
 endfunction()
+
+if(MICROKERNEL_BUILD_USERLAND)
 
 function(microkernel_add_user_shared_library name)
     set(boot_name "${name}")
@@ -520,9 +554,15 @@ set_target_properties(kernel.elf PROPERTIES
 add_dependencies(kernel.elf install_headers)
 
 #------------------------------------------------------------------------------
-# arm64 EL0 bring-up: freestanding svc #0 test binary and boot.tar bootfs
+# arm64 EL0 bring-up: static libc test executables, the freestanding svc #0 test
+# binary, and the boot.tar bootfs
 #------------------------------------------------------------------------------
 if(MICROKERNEL_ARCH STREQUAL "arm64" AND NOT MICROKERNEL_COVERAGE)
+    # Static Ring 3 libc tests link libc.a and crt0.o through user.ld.
+    add_subdirectory(tests/heaptest)
+    add_subdirectory(tests/mathtest)
+    add_subdirectory(tests/simdtest)
+
     add_executable(el0test EXCLUDE_FROM_ALL
         ${CMAKE_SOURCE_DIR}/tests/boot/arch/arm64/test_el0.c
     )
@@ -549,13 +589,17 @@ if(MICROKERNEL_ARCH STREQUAL "arm64" AND NOT MICROKERNEL_COVERAGE)
         -zmax-page-size=4096
         -zseparate-loadable-segments
     )
+    get_property(ARM64_BOOT_MODULES GLOBAL PROPERTY MICROKERNEL_BOOT_MODULES)
+    get_property(ARM64_BOOT_DEPS GLOBAL PROPERTY MICROKERNEL_BOOT_DEPS)
     add_custom_command(
         OUTPUT ${CMAKE_BINARY_DIR}/boot.tar
         COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/scripts/mk_boot_tar.py
                 --output ${CMAKE_BINARY_DIR}/boot.tar
                 el0test=$<TARGET_FILE:el0test>
-        DEPENDS el0test ${CMAKE_SOURCE_DIR}/scripts/mk_boot_tar.py
-        COMMENT "Packing arm64 boot.tar (EL0 test bootfs)"
+                ${ARM64_BOOT_MODULES}
+        DEPENDS el0test ${ARM64_BOOT_DEPS}
+                ${CMAKE_SOURCE_DIR}/scripts/mk_boot_tar.py
+        COMMENT "Packing arm64 boot.tar (EL0 and static libc test bootfs)"
         VERBATIM
     )
     add_custom_target(boot_tar ALL DEPENDS ${CMAKE_BINARY_DIR}/boot.tar)
