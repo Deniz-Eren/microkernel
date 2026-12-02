@@ -39,7 +39,7 @@ Engineers, Inc. This operating system targets interfaces from IEEE Std
   built-in commands.
 
 ```{toctree}
-:maxdepth: 2
+:maxdepth: 3
 :caption: Manual Contents
 
 getting-started/index

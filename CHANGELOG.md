@@ -172,6 +172,11 @@ a Changelog](https://keepachangelog.com).
 
 ### Changed
 
+- Increased Sphinx root `toctree` `:maxdepth:` from `2` to `3` in
+  `docs/index.md` and `docs/manual/index.md` so the left navigation sidebar
+  displays one additional heading depth in both the full documentation and the
+  standalone manual, and cleared `build/docs/manual-doctrees` during
+  `./scripts/env.sh docs`.
 - Reorganized `docs/records/TASKS.md` into optimal milestone sequence while
   keeping `TSK_0254` unchanged. Placed real Pi 400 bring-up (`TSK_0245`,
   `TSK_0246`, `TSK_0072`, `TSK_0073`) right after `arm64` `sh` (`TSK_0258`), and

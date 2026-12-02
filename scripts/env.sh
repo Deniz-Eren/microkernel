@@ -109,7 +109,7 @@ case "${1:-shell}" in
         if [ ! -f "$ROOT/build/docs/build.ninja" ]; then
             crun cmake -S docs -B build/docs -G Ninja -DDOCS_AUTO_INSTALL=ON
         fi
-        crun rm -rf build/docs/doctrees
+        crun rm -rf build/docs/doctrees build/docs/manual-doctrees
         crun cmake --build build/docs "$@"
         ;;
     lint)

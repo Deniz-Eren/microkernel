@@ -28,7 +28,7 @@ decisions through verification and project records.
 - [Records](records/index.md): Conventions, tasks, roadmap, and history.
 
 ```{toctree}
-:maxdepth: 2
+:maxdepth: 3
 :caption: Contents
 
 manual/index
