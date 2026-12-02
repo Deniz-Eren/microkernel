@@ -31,11 +31,11 @@ a Changelog](https://keepachangelog.com).
   `ipc_detach_thread` stub is gone. CTest `boot.arm64` now verifies
   cross-address-space IPC, scatter-gather `IOV` copies, priority inheritance,
   pulses, and `FUTEX_WAIT`/`FUTEX_WAKE` in QEMU `-M raspi4b`, and the scheduler
-  startup guards against no-DTB boots.- Added the arm64 `EL1` trapframe,
-  callee-saved context switch, `TPIDR_EL1` per-CPU state, `TPIDR_EL0` TLS
-  switch, eager `NEON/FP` save and restore, and the portable scheduler with
-  `kernel/core/sched.c`, `time.c`, and `entropy.c` on `CNTP` 1 ms ticks
-  (`TSK_0248`).
+  startup guards against no-DTB boots.
+- Added the arm64 `EL1` trapframe, callee-saved context switch, `TPIDR_EL1`
+  per-CPU state, `TPIDR_EL0` TLS switch, eager `NEON/FP` save and restore, and
+  the portable scheduler with `kernel/core/sched.c`, `time.c`, and `entropy.c`
+  on `CNTP` 1 ms ticks (`TSK_0248`).
 - Added the arm64 4 KiB `VMSAv8-64` W^X VMM and higher-half tables (`TSK_0247`).
   `kernel/arch/arm64/boot.S` builds boot page tables and boots the kernel in the
   `TTBR1_EL1` higher half, `kernel/arch/arm64/vmm.c` translates semantic `VMM_`
@@ -121,6 +121,9 @@ a Changelog](https://keepachangelog.com).
 
 ### Changed
 
+- Updated `docs/skills/git/SKILL.md` to pre-validate draft commit messages with
+  `./scripts/hooks/commit-msg build/commit-msg.txt` before `git commit` so
+  message formatting errors do not repeat the full `pre-commit` CTest run.
 - Added incremental `arm64` milestone scope and shift-expression guardrails to
   `AGENTS.md` and explicit stub-boundary rules to `TSK_0249`, `TSK_0250`,
   `TSK_0254`, `TSK_0252`, and `TSK_0255` in `docs/records/TASKS.md` so each task
