@@ -87,7 +87,10 @@ matched before the timeout:
    automatically.
 3. Add the copyright header to each new file (refer to
    [docs/records/CONVENTIONS.md](../../records/CONVENTIONS.md), `CNV_0003`).
-4. Start the build agent.
+4. Always pass joined `-z<opt>` linker flags (such as `-zmax-page-size=4096` and
+   `-znoseparate-code`) in `target_link_options()` because CMake deduplicates
+   repeated `-z` tokens.
+5. Start the build agent.
 
 ## Static analysis
 

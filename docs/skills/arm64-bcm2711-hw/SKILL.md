@@ -165,3 +165,7 @@ python3 docs/skills/arm64-bcm2711-hw/scripts/validate_skill.py --audit-repo
   register or DMA descriptor requires.
 - BCM2711 GIC SPI numbers in the peripheral manual are zero-based SPI offsets,
   not raw GIC INTIDs. Always add `32` for GIC-400 programming.
+- In AArch64 scalar FP inline assembly with `"w"` constraints, always use `%d0`
+  (double) or `%s0` (float) operand modifiers. Bare `%0` expands to `v0` and
+  fails assembly. Also use `__asm__ volatile` for rounding-mode-dependent FP
+  instructions.

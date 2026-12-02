@@ -49,8 +49,8 @@ longjmp:
     b.ne 1f
     mov w1, #1
 1:
-    mov x0, x1
-    br x30
+    mov w0, w1
+    ret
 .size longjmp, . - longjmp
 
 .globl sigsetjmp

@@ -146,6 +146,14 @@ a Changelog](https://keepachangelog.com).
 
 ### Changed
 
+- Added `./scripts/env.sh check-commit-msg [--fix] <file>` to auto-wrap and
+  validate draft commit messages, documented CMake joined `-z<opt>` flags,
+  AArch64 scalar FP `%d0`/`%s0` operand modifiers, container-only `arm64` CTest
+  execution, and the no-`TSK_`/no-`RDM_` code-comment rule across `AGENTS.md`,
+  `docs/00-overview/codebase-map.md`, `docs/skills/arm64-bcm2711-hw/SKILL.md`,
+  `docs/skills/cmake/SKILL.md`, and `docs/skills/git/SKILL.md`, and updated
+  `TSK_0254` to remove the temporary `channel_precreate_sysproc(0u)` workaround
+  once PID 1 `sysproc` runs.
 - Isolated all remaining architecture-specific code into `arch/<arch>/` folders
   (`TSK_0263`). Moved `kernel/main.c`, `multiboot.{c,h}`, and `acpi.{c,h}` into
   `kernel/arch/x86-64/`, split x86-64 PML4 page tables and IOAPIC logic out of
@@ -232,6 +240,14 @@ a Changelog](https://keepachangelog.com).
 
 ### Fixed
 
+- Fixed `arm64` VMM and `libc` runtime edge cases from `TSK_0251`: returned
+  `-ENOMEM`/`-EACCES` instead of `-1` (`-EPERM`) from `arch_vmm_*` range helpers
+  in `kernel/arch/arm64/vmm.c`, normalized binary128 exponents in `sqrtl()` so
+  values outside `double` range do not overflow or underflow the Newton seed,
+  marked rounding-mode-dependent FP inline assembly `volatile` in
+  `libc/arch/arm64/math_arch.c`, switched `longjmp` in
+  `libc/arch/arm64/setjmp.S` to `mov w0, w1; ret`, and added `sqrtl(1e400L)` and
+  `sqrtl(1e-400L)` checks to `tests/mathtest/test_math.c`.
 - Fixed orphaned background QEMU containers in `scripts/env.sh` by passing
   `--init` to `podman run` in `crun()` and `crun_tty()` so container PID 1
   forwards `SIGTERM`/`SIGINT` to child process groups instead of ignoring

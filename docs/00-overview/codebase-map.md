@@ -29,9 +29,15 @@ you know the core layout rules.
 ## Arm64 Toolchain and ABI Notes
 
 - Use `./scripts/env.sh --arch arm64 build-code`, `./scripts/env.sh --arch arm64
-  test`, and `./scripts/env.sh --arch arm64 ctest` for `arm64` work. The
-  `build-code` command builds `kernel.elf` and also builds `boot_tar` once that
-  target exists.
+  test`, and `./scripts/env.sh --arch arm64 ctest` for `arm64` work. Never start
+  `tests/boot/test_arm64_boot.py` directly on the host because it needs
+  container `llvm-objcopy` and `qemu-system-aarch64`. The `build-code` command
+  builds `kernel.elf` and also builds `boot_tar` once that target exists.
+- Always pass joined `-z<opt>` flags (such as `-zmax-page-size=4096` and
+  `-znoseparate-code`) in CMake `target_link_options()` because CMake
+  deduplicates repeated `-z` tokens.
+- Do not put `TSK_` or `RDM_` IDs in code or CMake comments. Sphinx rejects
+  non-normative planning IDs in code.
 - The container provides LLVM `compiler-rt` bare-metal builtins at `$(clang
   -print-resource-dir)/lib/baremetal/libclang_rt.builtins-aarch64.a` compiled
   with `-fPIC`. Link this archive for `arm64` `fp128` (`long double`) and

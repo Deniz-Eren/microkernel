@@ -152,6 +152,8 @@ static int test_basic_fma_and_classification(void) {
         !approx(sqrt(2.0), 1.4142135623730951, 1e-15) ||
         !approx((double)sqrtf(9.0f), 3.0, 1e-6) ||
         !approx((double)sqrtl(16.0L), 4.0, 1e-12) ||
+        !approx((double)(sqrtl(1e400L) / 1e200L), 1.0, 1e-12) ||
+        !approx((double)(sqrtl(1e-400L) / 1e-200L), 1.0, 1e-12) ||
         !approx(cbrt(27.0), 3.0, 1e-14) || !approx(cbrt(-8.0), -2.0, 1e-14) ||
         !approx(hypot(3.0, 4.0), 5.0, 1e-15) ||
         !approx(hypot(1e200, 1e200), 1.4142135623730951e200, 1e-14) ||

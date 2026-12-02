@@ -26,6 +26,7 @@
 #include <kernel/spinlock.h>
 #include <kernel/string.h>
 #include <kernel/vmm.h>
+#include <sys/errno.h>
 
 #define PAGE_SIZE 4096UL
 
@@ -637,7 +638,7 @@ int arch_vmm_protect_range(uint64_t pml4_phys, uint64_t va, uint64_t npages,
         if (slot == NULL || desc_is_block(*slot) ||
             (*slot & ARM64_DESC_VALID) == 0) {
             spin_unlock_irqrestore(&g_vmm_lock, irq);
-            return -1;
+            return -ENOMEM;
         }
     }
     for (uint64_t i = 0; i < npages; i++) {
@@ -652,7 +653,7 @@ int arch_vmm_protect_range(uint64_t pml4_phys, uint64_t va, uint64_t npages,
         uint64_t new_desc;
         if (make_desc(desc & DESC_ADDR, nflags, &new_desc) != 0) {
             spin_unlock_irqrestore(&g_vmm_lock, irq);
-            return -1;
+            return -EACCES;
         }
         *slot = new_desc;
         arm64_tlb_inval_va(page);
@@ -713,7 +714,7 @@ int arch_vmm_set_range_lock(uint64_t pml4_phys, uint64_t start, uint64_t end,
         if (slot == NULL || desc_is_block(*slot) ||
             (*slot & ARM64_DESC_VALID) == 0) {
             spin_unlock_irqrestore(&g_vmm_lock, irq);
-            return -1;
+            return -ENOMEM;
         }
     }
     for (uint64_t pg = start; pg < end; pg += PAGE_SIZE) {
@@ -751,7 +752,7 @@ static int clone_cow_page_locked(uint64_t src_pml4, uint64_t dst_pml4,
         flags = (flags & ~VMM_WRITE) | VMM_COW;
         uint64_t ro_desc;
         if (make_desc(phys, flags, &ro_desc) != 0) {
-            return -1;
+            return -EACCES;
         }
         *src_slot = ro_desc;
         arm64_tlb_inval_va(page);
@@ -765,7 +766,7 @@ static int clone_cow_page_locked(uint64_t src_pml4, uint64_t dst_pml4,
     }
     if (map_page_to_locked(dst_pml4, page, phys, dst_flags) != 0) {
         pmm_free_frame(phys);
-        return -1;
+        return -ENOMEM;
     }
     return 0;
 }

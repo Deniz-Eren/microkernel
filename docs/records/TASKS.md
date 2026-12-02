@@ -33,8 +33,9 @@ to GIC-400 SPIs (`INTID = 32 + SPI`), `CAP_SYS_INTR`, `SYS_VM_MAP_MMIO`, and
 `SYS_DMA_ALLOC` on `arm64`. Add `servers/ttyserv/arch/arm64/uart_pl011.c` and
 `servers/rtcdrv/arch/arm64/`, and build `sysproc`, `vfsserv`, `pipeserv`,
 `sockserv`, `ipcserv`, and `usbserv` under `CNV_0007`. Link servers statically
-against `libc.a`, compile portable `kernel/core/vmm.c` and `kernel/core/intr.c`,
-remove the `intr` stub, and keep `signal`, `shm`, and `smp` stubs in
+against `libc.a`, compile portable `kernel/core/intr.c`, and remove the `intr`
+stub. Replace `channel_precreate_sysproc(0u)` in `kernel/arch/arm64/main.c` once
+PID 1 `sysproc` runs, and keep `signal`, `shm`, and `smp` stubs in
 `kernel/arch/arm64/`. Use skill `arm64-bcm2711-hw` (`GICV2_ARCH`, `GIC400_TRM`,
 `PL011_TRM`, `BCM2711_PERIPH`) to examine SPIs and registers, and start
 `--audit-repo`. Add QEMU `-M raspi4b` tests for `drvtest`, `vfstest`, `ttytest`,

@@ -100,10 +100,10 @@ repair the problem and commit again.
    state documents, refer to the [state-management
    skill](../state-management/SKILL.md).
 5. Write the commit message to a temporary file (for example
-   `build/commit-msg.txt`) and test it with `./scripts/hooks/commit-msg
-   build/commit-msg.txt`. Repair any format errors before you commit so a
-   message error does not repeat the full `pre-commit` run. Remove the temporary
-   file after the commit succeeds.
+   `build/commit-msg.txt`) and pack and validate it with `./scripts/env.sh
+   check-commit-msg --fix build/commit-msg.txt`. Repair any format errors before
+   you commit so a message error does not repeat the full `pre-commit` run.
+   Remove the temporary file after the commit succeeds.
 6. Make a commit with the identity command in the Identity section (`-F
    build/commit-msg.txt`). The `pre-commit` and `commit-msg` hooks start
    automatically.

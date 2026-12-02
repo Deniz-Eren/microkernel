@@ -46,9 +46,12 @@ Obey these rules on each task before you examine files or start commands:
   `libc.so` symbols. Use `./scripts/formatter-agent.sh --fix` for C format and
   `./scripts/env.sh check-text --fix <path...>` for prose and comment packing
   (explicit file paths only; do not write ad-hoc Python text-wrapping scripts).
-  Start `./scripts/env.sh next-ids` for traceability IDs. Start
-  `./scripts/env.sh check-fast` until clean, then start
-  `./scripts/build-agent.sh` before each commit.
+  Do not write `TSK_` or `RDM_` IDs in C, assembly, or CMake comments (Sphinx
+  rejects planning IDs in code). Start `./scripts/env.sh next-ids` for
+  traceability IDs. Start `./scripts/env.sh check-fast` and `./scripts/env.sh
+  docs` until clean before you start `./scripts/build-agent.sh` (do not loop
+  `build-agent.sh` to repair prose, STE, or docs errors). Use `./scripts/env.sh
+  check-commit-msg --fix build/commit-msg.txt` before `git commit`.
 - **Architecture naming, task closure, and hardware accuracy:** Always use
   `x86-64` and `arm64` for directory, CMake, and document names (use `aarch64`
   only in LLVM target triples and `qemu-system-aarch64`). Read

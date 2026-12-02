@@ -13,8 +13,8 @@
 # Usage: ./scripts/env.sh [--arch x86-64|arm64]
 #                         <configure|build|build-code|docs|lint|ctest|test|
 #                          test-fast|run|coverage|clean|next-ids|task|
-#                          libc-exports|check-text|check-ste|check-fast|shell|
-#                          cmd...>
+#                          libc-exports|check-text|check-ste|check-fast|
+#                          check-commit-msg|shell|cmd...>
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -109,6 +109,7 @@ case "${1:-shell}" in
         if [ ! -f "$ROOT/build/docs/build.ninja" ]; then
             crun cmake -S docs -B build/docs -G Ninja -DDOCS_AUTO_INSTALL=ON
         fi
+        crun rm -rf build/docs/doctrees
         crun cmake --build build/docs "$@"
         ;;
     lint)
@@ -395,6 +396,61 @@ PY
     check-ste)
         shift
         exec python3 "$ROOT/tools/check_ste.py" --root "$ROOT" "$@"
+        ;;
+    check-commit-msg)
+        shift
+        _fix_msg=0
+        if [ "${1:-}" = "--fix" ]; then
+            _fix_msg=1
+            shift
+        fi
+        if [ "$#" -ne 1 ] || [ ! -f "$1" ]; then
+            echo "[env.sh] usage: ./scripts/env.sh check-commit-msg [--fix]" \
+                "<message-file>" >&2
+            exit 2
+        fi
+        if [ "$_fix_msg" -eq 1 ]; then
+            python3 - "$1" <<'PY'
+import sys, textwrap
+path = sys.argv[1]
+lines = open(path, encoding="utf-8").read().splitlines()
+if not lines:
+    sys.exit(0)
+out = [lines[0]]
+para = []
+def flush():
+    if para:
+        wrapped = textwrap.fill(
+            " ".join(para),
+            width=80,
+            break_long_words=False,
+            break_on_hyphens=False,
+        )
+        out.extend(wrapped.splitlines())
+        para.clear()
+trailers = (
+    "Assisted-by:",
+    "Signed-off-by:",
+    "Co-authored-by:",
+    "BREAKING CHANGE:",
+    "- ",
+    "* ",
+)
+for ln in lines[1:]:
+    s = ln.strip()
+    if not s:
+        flush()
+        out.append("")
+    elif ln.startswith(trailers):
+        flush()
+        out.append(ln)
+    else:
+        para.append(s)
+flush()
+open(path, "w", encoding="utf-8").write("\n".join(out) + "\n")
+PY
+        fi
+        exec "$ROOT/scripts/hooks/commit-msg" "$1"
         ;;
     check-fast)
         shift
