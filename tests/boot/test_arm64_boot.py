@@ -22,7 +22,8 @@ immediately once every expectation matches or a fatal fault appears, and fails
 on QEMU errors, timeouts, or missing lines.
 """
 
-# need:: VER_BOOT_0005 VER_BOOT_0006 VER_BOOT_0008 VER_MEM_0005 VER_PROC_0012
+# need:: VER_BOOT_0005 VER_BOOT_0006 VER_BOOT_0008 VER_IPC_0017 VER_MEM_0005
+# need:: VER_PROC_0012
 
 from __future__ import annotations
 
@@ -54,6 +55,11 @@ EXPECTATIONS = (
     r"\[OK\] arm64 sched_yield alternation verified",
     r"\[OK\] arm64 priority preemption verified",
     r"\[OK\] arm64 NEON/FP isolation verified",
+    r"\[OK\] arm64 cross-address-space IPC round trip verified",
+    r"\[OK\] arm64 scatter-gather IOV IPC copy verified",
+    r"\[OK\] arm64 IPC priority inheritance verified",
+    r"\[OK\] arm64 IPC pulse wakeup verified",
+    r"\[OK\] arm64 futex wait and wake verified",
 )
 
 _FATAL = re.compile(r"!!! kernel exception|!!! system halted|\bPANIC:")

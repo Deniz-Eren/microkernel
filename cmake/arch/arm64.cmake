@@ -50,6 +50,7 @@ set(MICROKERNEL_KERNEL_LINKER_SCRIPT
 # map that kernel/core/pmm.c consumes through the boot memory HAL.
 set(MICROKERNEL_KERNEL_CORE_SRCS
     ${CMAKE_SOURCE_DIR}/kernel/core/channel.c
+    ${CMAKE_SOURCE_DIR}/kernel/core/ipc.c
     ${CMAKE_SOURCE_DIR}/kernel/core/kheap.c
     ${CMAKE_SOURCE_DIR}/kernel/core/pmm.c
     ${CMAKE_SOURCE_DIR}/kernel/core/sched.c

@@ -21,6 +21,24 @@ initial IDs or links.
 :columns: id; title; status; traces as "Traces to"; traces_back as "Traced by"
 ```
 
+### TSK_0249 — Add arm64 synchronous IPC, scatter-gather, and futexes
+
+```{task} Add arm64 synchronous IPC, scatter-gather, and futexes
+:id: TSK_0249
+:status: done
+:traces: ADR_0024, WDR_0011, SYS_IPC_0001
+
+Compile `kernel/core/ipc.c` and connect futex wait and wake paths to the `arm64`
+scheduler and user-copy helpers. Add `MsgSend`, `MsgReceive`, `MsgReply`,
+scatter-gather IOV copy, priority inheritance, and pulse wakeups on `arm64`.
+Remove the `ipc` stub and keep unported `proc`, `signal`, and `syscall` hooks as
+stubs in `kernel/arch/arm64/`. Use skill `arm64-bcm2711-hw` (`ARM_ARM`) to
+examine `dmb ish` barriers, atomic sequence rules, and exceptions, and start
+`--audit-repo`. Add QEMU `-M raspi4b` tests for synchronous IPC, scatter-gather
+IOVs, pulses, and futex wakeups ({need}`ADR_0024`, {need}`WDR_0011`,
+{need}`SYS_IPC_0001`).
+```
+
 ### TSK_0248 — Add arm64 trapframe, context switch, NEON/FP, and scheduler
 
 ```{task} Add arm64 trapframe, context switch, NEON/FP, and scheduler

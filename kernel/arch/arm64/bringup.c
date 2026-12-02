@@ -9,10 +9,11 @@
  *   copy_from_user/copy_to_user : page-walk copies through the HHDM; the
  *                                 portable kernel/core/syscall.c replaces
  *                                 them with the EL0 port.
+ *   copy_from/to_user_pml4      : cross-address-space page-walk copies; the
+ *                                 portable kernel/core/syscall.c replaces
+ *                                 them with the EL0 port.
  *   vmm_tlb_shootdown           : single-CPU no-op with the same contract as
  *                                 the portable kernel/core/vmm.c hook.
- *   ipc_detach_thread           : no-op; kernel/core/ipc.c joins with the
- *                                 IPC port.
  *   signal_notify_child_locked  : no-op; kernel/core/signal.c joins with
  *                                 the signal port.
  *   signal_post_to_proc         : no-op; kernel/core/signal.c joins with
@@ -45,13 +46,18 @@
 #include <sys/errno.h>
 #include "arm64.h"
 
-/* Copy between the active user address space and the kernel through the
- * higher-half direct map. Each page is translated in the TTBR0_EL1 root and
- * permission-checked; user VAs are never dereferenced directly. */
-static long copy_user_page_walk(void *kbuf, uint64_t uaddr, size_t n,
-                                int to_user) {
+/* Copy between an ARBITRARY user address space and the kernel through the
+ * higher-half direct map. Each page is translated in the given TTBR0 root and
+ * permission-checked; user VAs are never dereferenced directly. User ranges
+ * must stay inside the lower half: an overflow or a kernel-range pointer
+ * fails with -EFAULT before the walk starts. */
+static long copy_user_page_walk(uint64_t root, void *kbuf, uint64_t uaddr,
+                                size_t n, int to_user) {
     size_t done = 0;
-    uint64_t root = vmm_get_cr3();
+    if (n != 0 &&
+        (uaddr > UINT64_MAX - (uint64_t)n || ((uaddr + n - 1) >> 48) != 0)) {
+        return -EFAULT;
+    }
     while (done < n) {
         uint64_t page = (uaddr + done) & ~0xFFFULL;
         uint64_t desc = vmm_get_pte_to(root, page);
@@ -92,11 +98,20 @@ static long copy_user_page_walk(void *kbuf, uint64_t uaddr, size_t n,
 }
 
 long copy_from_user(void *kdst, uint64_t usrc, size_t n) {
-    return copy_user_page_walk(kdst, usrc, n, 0);
+    return copy_user_page_walk(vmm_get_cr3(), kdst, usrc, n, 0);
 }
 
 long copy_to_user(uint64_t udst, const void *ksrc, size_t n) {
-    return copy_user_page_walk((void *)ksrc, udst, n, 1);
+    return copy_user_page_walk(vmm_get_cr3(), (void *)ksrc, udst, n, 1);
+}
+
+long copy_from_user_pml4(uint64_t root, void *kdst, uint64_t usrc, size_t n) {
+    return copy_user_page_walk(root, kdst, usrc, n, 0);
+}
+
+long copy_to_user_pml4(uint64_t root, uint64_t udst, const void *ksrc,
+                       size_t n) {
+    return copy_user_page_walk(root, (void *)ksrc, udst, n, 1);
 }
 
 void vmm_tlb_shootdown(uint64_t pml4_phys, uint64_t vaddr) {
@@ -104,10 +119,6 @@ void vmm_tlb_shootdown(uint64_t pml4_phys, uint64_t vaddr) {
      * needs a shootdown, and every vmm_set_cr3 flushes the local TLB. */
     (void)pml4_phys;
     (void)vaddr;
-}
-
-void ipc_detach_thread(tcb_t *t) {
-    (void)t; /* synchronous IPC joins with the IPC port */
 }
 
 void signal_post_to_proc(uint32_t pid, int sig) {

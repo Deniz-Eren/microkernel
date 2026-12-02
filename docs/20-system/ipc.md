@@ -248,6 +248,21 @@ must name the controller interrupt line. The kernel must carry no DWC2 code and
 must record no allowlist entries ({need}`SYS_IPC_0001`).
 ```
 
+```{swr} Run the arm64 synchronous IPC, scatter-gather, and futex port
+:id: SWR_IPC_0020
+:status: active
+:derives: SYS_IPC_0001
+:traces: ADR_0024, WDR_0011
+
+The `arm64` build must compile `kernel/core/ipc.c` with `channel.c` and connect
+the futex wait and wake paths in `kernel/core/sched.c` to the `arm64` scheduler
+and user-copy helpers. `MsgSend`, `MsgReceive`, `MsgReply`, scatter-gather
+`ReadMsgV` and `WriteMsgV`, priority inheritance, and pulse wakeups must operate
+across private `VMM_USER` address spaces. The port must remove the `ipc` stub
+and keep the `proc`, `signal`, and `syscall` hooks as stubs
+({need}`SYS_IPC_0001`).
+```
+
 [fn-pipe2]:
   https://pubs.opengroup.org/onlinepubs/9799919799/functions/pipe2.html
 [fn-ppoll]:

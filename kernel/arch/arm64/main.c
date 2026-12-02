@@ -23,7 +23,10 @@
 #include <kernel/smp.h>
 #include <kernel/time.h>
 #include <kernel/trapframe.h>
+#include <kernel/uaccess.h>
 #include <kernel/vmm.h>
+#include <sys/errno.h>
+#include <sys/microkernel.h>
 #include "../../core/channel.h"
 #include "arm64.h"
 
@@ -242,6 +245,7 @@ static volatile uint64_t g_yield_rounds[2];
 static volatile uint64_t g_preempt_rounds[2];
 static volatile uint64_t g_neon_rounds[2];
 static volatile uint64_t g_neon_fail[2];
+static volatile uint32_t g_sched_verdicts_done;
 
 /* Kernel test threads must leave the CPU through the scheduler: a thread that
  * spins idle while still RUNNING would strand a single-CPU build because the
@@ -375,6 +379,7 @@ static void monitor_thread(uint64_t arg) {
     if (!ok) {
         arch_cpu_halt();
     }
+    __atomic_store_n(&g_sched_verdicts_done, 1u, __ATOMIC_RELEASE);
     printk("[OK] arm64 sched_yield alternation verified\n");
     printk("[OK] arm64 priority preemption verified\n");
     printk("[OK] arm64 NEON/FP isolation verified\n");
@@ -445,6 +450,361 @@ static void arm64_sched_self_test_start(void) {
             g_preempt_high = t;
         }
         arm64_arm_kthread(t, spec[i].entry, spec[i].arg);
+    }
+}
+
+/* ------------------------------------------------------------------ */
+/* Synchronous IPC, scatter-gather IOV, and futex self tests          */
+/* ------------------------------------------------------------------ */
+
+/* need:: COMP_IPC_0001 */
+
+#define IPC_TEST_SEND_UVA 0x40000000ULL  /* client: 1 KiB send buffer */
+#define IPC_TEST_REPLY_UVA 0x40002000ULL /* client: writable reply buffer */
+#define IPC_TEST_RO_UVA 0x40003000ULL    /* client: read-only reply target */
+#define IPC_TEST_RECV_UVA 0x40000000ULL  /* server: receive buffer */
+#define IPC_TEST_IOV_UVA 0x40001000ULL   /* server: ipc_iov_t array */
+#define IPC_TEST_DATA_UVA 0x40004000ULL  /* server: 1 KiB ReadMsgV target */
+#define IPC_TEST_RSRC_UVA 0x40002000ULL  /* server: reply source bytes */
+#define IPC_TEST_FUTEX_UVA 0x40000000ULL /* futex word */
+
+static pcb_t *g_ipc_srv_proc;
+static pcb_t *g_ipc_cli_proc;
+static pcb_t *g_futex_proc;
+static volatile int g_ipc_chanid;
+static volatile uint32_t g_ipc_srv_done;
+static volatile uint32_t g_ipc_cli_done;
+static volatile uint32_t g_futex_waiter_done;
+static volatile uint32_t g_futex_waker_done;
+static volatile uint32_t g_futex_waiter_armed;
+static volatile uint32_t g_ipc_fail;
+static volatile uint32_t g_futex_fail;
+static volatile uint32_t g_ipc_pi_boost;
+static volatile uint32_t g_ipc_pi_restore;
+
+static void ipc_fail(const char *what, long got, long want) {
+    printk("!!! arm64 IPC %s got=%ld want=%ld\n", what, got, want);
+    __atomic_fetch_add(&g_ipc_fail, 1u, __ATOMIC_ACQ_REL);
+}
+
+static void futex_fail(const char *what, long got, long want) {
+    printk("!!! arm64 futex %s got=%ld want=%ld\n", what, got, want);
+    __atomic_fetch_add(&g_futex_fail, 1u, __ATOMIC_ACQ_REL);
+}
+
+static int ipc_map_user_buf(uint64_t root, uint64_t uva, uint32_t npages,
+                            int writable) {
+    uint64_t flags = VMM_PRESENT | VMM_USER | VMM_NX;
+    if (writable) {
+        flags |= VMM_WRITE;
+    }
+    for (uint32_t i = 0; i < npages; i++) {
+        uint64_t frame = pmm_alloc_frame();
+        if (!frame || frame > 0x7FFFFFFFULL ||
+            vmm_map_page_to(root, uva + i * 4096ULL, frame, flags) != 0) {
+            return -1;
+        }
+    }
+    return 0;
+}
+
+/* Server: staged receive, PI boost, readv/writev, reply, RO-reply EFAULT,
+ * and a pulse wakeup. Prints actual vs expected values on any failure. */
+static void ipc_server_thread(uint64_t arg) {
+    (void)arg;
+    uint8_t kbuf[1024];
+
+    long msgid = ipc_msg_receive(g_ipc_chanid, IPC_TEST_RECV_UVA, 512, 0);
+    if (msgid <= 0) {
+        ipc_fail("receive msgid", msgid, 1);
+        goto exit;
+    }
+    g_ipc_pi_boost = sched_current()->effective_priority;
+    if (copy_from_user_pml4(g_ipc_srv_proc->pml4_phys, kbuf, IPC_TEST_RECV_UVA,
+                            512) == 512) {
+        for (int i = 0; i < 512; i++) {
+            if (kbuf[i] != (uint8_t)(i * 7u + 3u)) {
+                ipc_fail("staged byte", kbuf[i], (long)((i * 7u + 3u) & 0xFF));
+                break;
+            }
+        }
+    } else {
+        ipc_fail("staged copy", 0, 512);
+    }
+
+    ipc_iov_t iov[2] = {
+        {.base = (void *)(uintptr_t)IPC_TEST_DATA_UVA, .len = 512},
+        {.base = (void *)(uintptr_t)(IPC_TEST_DATA_UVA + 512), .len = 512},
+    };
+    if (copy_to_user(IPC_TEST_IOV_UVA, iov, sizeof(iov)) != (long)sizeof(iov)) {
+        ipc_fail("iov stage", 0, (long)sizeof(iov));
+    }
+    long rv = ipc_msg_readv(msgid, 0, IPC_TEST_IOV_UVA, 2);
+    if (rv != 1024) {
+        ipc_fail("readv total", rv, 1024);
+    } else if (copy_from_user_pml4(g_ipc_srv_proc->pml4_phys, kbuf,
+                                   IPC_TEST_DATA_UVA, 1024) == 1024) {
+        for (int i = 0; i < 1024; i++) {
+            if (kbuf[i] != (uint8_t)(i * 7u + 3u)) {
+                ipc_fail("readv byte", kbuf[i], (long)((i * 7u + 3u) & 0xFF));
+                break;
+            }
+        }
+    } else {
+        ipc_fail("readv verify copy", 0, 1024);
+    }
+
+    uint8_t rpat[128];
+    for (int i = 0; i < 128; i++) {
+        rpat[i] = (uint8_t)(i * 5u + 11u);
+    }
+    if (copy_to_user(IPC_TEST_RSRC_UVA, rpat, sizeof(rpat)) != 128) {
+        ipc_fail("reply source stage", 0, 128);
+    }
+    ipc_iov_t wiov[2] = {
+        {.base = (void *)(uintptr_t)IPC_TEST_RSRC_UVA, .len = 64},
+        {.base = (void *)(uintptr_t)(IPC_TEST_RSRC_UVA + 64), .len = 64},
+    };
+    if (copy_to_user(IPC_TEST_IOV_UVA, wiov, sizeof(wiov)) !=
+        (long)sizeof(wiov)) {
+        ipc_fail("writev iov stage", 0, (long)sizeof(wiov));
+    }
+    rv = ipc_msg_writev(msgid, 0, IPC_TEST_IOV_UVA, 2);
+    if (rv != 128) {
+        ipc_fail("writev total", rv, 128);
+    }
+    if (ipc_msg_reply(msgid, IPC_TEST_RSRC_UVA, 128) != 0) {
+        ipc_fail("reply", -1, 0);
+    }
+    g_ipc_pi_restore = sched_current()->effective_priority;
+
+    /* Round 2: a reply into a read-only client page fails the client with
+     * -EFAULT through copy_to_user_pml4. */
+    msgid = ipc_msg_receive(g_ipc_chanid, IPC_TEST_RECV_UVA, 64, 0);
+    if (msgid <= 0) {
+        ipc_fail("receive 2 msgid", msgid, 1);
+        goto exit;
+    }
+    if (ipc_msg_reply(msgid, IPC_TEST_RSRC_UVA, 64) != 0) {
+        ipc_fail("reply 2", -1, 0);
+    }
+
+    /* Round 3: a pulse wakes the receive with msgid 0 and its payload. */
+    msgid = ipc_msg_receive(g_ipc_chanid, IPC_TEST_RECV_UVA, 512, 0);
+    if (msgid != 0) {
+        ipc_fail("pulse msgid", msgid, 0);
+        goto exit;
+    }
+    ipc_pulse_t pulse = {0};
+    if (copy_from_user_pml4(g_ipc_srv_proc->pml4_phys, &pulse,
+                            IPC_TEST_RECV_UVA,
+                            sizeof(pulse)) == (long)sizeof(pulse)) {
+        if (pulse.code != 0x42u || pulse.value != 7u) {
+            ipc_fail("pulse code", (long)pulse.code, 0x42);
+        }
+    } else {
+        ipc_fail("pulse copy", 0, (long)sizeof(pulse));
+    }
+
+exit:
+    __atomic_fetch_add(&g_ipc_srv_done, 1u, __ATOMIC_ACQ_REL);
+    test_thread_exit();
+}
+
+/* Client: send/reply round trip, read-only and invalid pointer EFAULT, and
+ * the pulse send. Prints actual vs expected values on any failure. */
+static void ipc_client_thread(uint64_t arg) {
+    (void)arg;
+    uint8_t pat[1024];
+    for (int i = 0; i < 1024; i++) {
+        pat[i] = (uint8_t)(i * 7u + 3u);
+    }
+    if (copy_to_user(IPC_TEST_SEND_UVA, pat, sizeof(pat)) != 1024) {
+        ipc_fail("send stage", 0, 1024);
+        goto exit;
+    }
+
+    long connid = ipc_conn_attach(g_ipc_srv_proc->pid, g_ipc_chanid);
+    if (connid < 0) {
+        ipc_fail("conn attach", connid, 0);
+        goto exit;
+    }
+
+    long r = ipc_msg_send((int)connid, IPC_TEST_SEND_UVA, 1024,
+                          IPC_TEST_REPLY_UVA, 256);
+    if (r != 128) {
+        ipc_fail("send round trip", r, 128);
+        goto exit;
+    }
+    uint8_t rbuf[128];
+    if (copy_from_user_pml4(g_ipc_cli_proc->pml4_phys, rbuf, IPC_TEST_REPLY_UVA,
+                            sizeof(rbuf)) == 128) {
+        for (int i = 0; i < 128; i++) {
+            if (rbuf[i] != (uint8_t)(i * 5u + 11u)) {
+                ipc_fail("reply byte", rbuf[i], (long)((i * 5u + 11u) & 0xFF));
+                break;
+            }
+        }
+    } else {
+        ipc_fail("reply verify copy", 0, 128);
+    }
+
+    r = ipc_msg_send((int)connid, IPC_TEST_SEND_UVA, 16, IPC_TEST_RO_UVA, 64);
+    if (r != -EFAULT) {
+        ipc_fail("read-only reply", r, -EFAULT);
+    }
+
+    r = ipc_msg_send_pulse((int)connid, 0x42u, 7u);
+    if (r != 0) {
+        ipc_fail("pulse send", r, 0);
+    }
+
+    r = ipc_msg_send((int)connid, 0x8, 32, IPC_TEST_REPLY_UVA, 64);
+    if (r != -EFAULT) {
+        ipc_fail("bad send pointer", r, -EFAULT);
+    }
+
+exit:
+    __atomic_fetch_add(&g_ipc_cli_done, 1u, __ATOMIC_ACQ_REL);
+    test_thread_exit();
+}
+
+/* Waiter: value mismatch gives -EAGAIN, unmapped word gives -EFAULT, and a
+ * matched FUTEX_WAIT blocks until the waker stores and wakes it. */
+static void futex_waiter_thread(uint64_t arg) {
+    (void)arg;
+    long r = sys_futex(IPC_TEST_FUTEX_UVA, FUTEX_WAIT, 0xDEADBEEFu, 0, 0);
+    if (r != -EAGAIN) {
+        futex_fail("value mismatch", r, -EAGAIN);
+    }
+    r = sys_futex(0x8, FUTEX_WAIT, 1, 0, 0);
+    if (r != -EFAULT) {
+        futex_fail("bad pointer", r, -EFAULT);
+    }
+    __atomic_store_n(&g_futex_waiter_armed, 1u, __ATOMIC_RELEASE);
+    r = sys_futex(IPC_TEST_FUTEX_UVA, FUTEX_WAIT, 1, 0, 0);
+    if (r != 0) {
+        futex_fail("wait", r, 0);
+    }
+    __atomic_fetch_add(&g_futex_waiter_done, 1u, __ATOMIC_ACQ_REL);
+    test_thread_exit();
+}
+
+static void futex_waker_thread(uint64_t arg) {
+    (void)arg;
+    while (!__atomic_load_n(&g_futex_waiter_armed, __ATOMIC_ACQUIRE)) {
+        sys_sched_yield();
+    }
+    uint32_t nv = 2u;
+    if (copy_to_user(IPC_TEST_FUTEX_UVA, &nv, sizeof(nv)) != 4) {
+        futex_fail("word store", 0, 4);
+    }
+    long woken = 0;
+    for (int i = 0; i < 10000 && woken != 1; i++) {
+        woken = sys_futex(IPC_TEST_FUTEX_UVA, FUTEX_WAKE, 1, 0, 0);
+        if (woken != 1) {
+            sys_sched_yield();
+        }
+    }
+    if (woken != 1) {
+        futex_fail("wake", woken, 1);
+    }
+    __atomic_fetch_add(&g_futex_waker_done, 1u, __ATOMIC_ACQ_REL);
+    test_thread_exit();
+}
+
+static void ipc_monitor_thread(uint64_t arg) {
+    (void)arg;
+    /* Keep the serial verdict order stable: wait for the scheduler monitor. */
+    while (!__atomic_load_n(&g_sched_verdicts_done, __ATOMIC_ACQUIRE)) {
+        sys_sched_yield();
+    }
+    while (__atomic_load_n(&g_ipc_srv_done, __ATOMIC_ACQUIRE) == 0u ||
+           __atomic_load_n(&g_ipc_cli_done, __ATOMIC_ACQUIRE) == 0u) {
+        sys_sched_yield();
+    }
+    while (__atomic_load_n(&g_futex_waiter_done, __ATOMIC_ACQUIRE) == 0u ||
+           __atomic_load_n(&g_futex_waker_done, __ATOMIC_ACQUIRE) == 0u) {
+        sys_sched_yield();
+    }
+
+    int ok = g_ipc_fail == 0u && g_futex_fail == 0u;
+    if (g_ipc_pi_boost != 200u) {
+        printk("!!! arm64 IPC priority boost got=%u want=200\n",
+               g_ipc_pi_boost);
+        ok = 0;
+    }
+    if (g_ipc_pi_restore != 100u) {
+        printk("!!! arm64 IPC priority restore got=%u want=100\n",
+               g_ipc_pi_restore);
+        ok = 0;
+    }
+    if (!ok) {
+        arch_cpu_halt();
+    }
+    printk("[OK] arm64 cross-address-space IPC round trip verified\n");
+    printk("[OK] arm64 scatter-gather IOV IPC copy verified\n");
+    printk("[OK] arm64 IPC priority inheritance verified\n");
+    printk("[OK] arm64 IPC pulse wakeup verified\n");
+    printk("[OK] arm64 futex wait and wake verified\n");
+    test_thread_exit();
+}
+
+/* Create the IPC and futex test processes, map their user buffers in private
+ * VMM_USER roots, and arm the EL1 kernel test threads. */
+static void arm64_ipc_self_test_start(void) {
+    g_ipc_srv_proc = proc_create(NULL);
+    g_ipc_cli_proc = proc_create(NULL);
+    g_futex_proc = proc_create(NULL);
+    if (!g_ipc_srv_proc || !g_ipc_cli_proc || !g_futex_proc) {
+        panic("arm64 IPC self test: proc_create failed");
+    }
+    int ok =
+        ipc_map_user_buf(g_ipc_cli_proc->pml4_phys, IPC_TEST_SEND_UVA, 1, 1) ==
+            0 &&
+        ipc_map_user_buf(g_ipc_cli_proc->pml4_phys, IPC_TEST_REPLY_UVA, 1, 1) ==
+            0 &&
+        ipc_map_user_buf(g_ipc_cli_proc->pml4_phys, IPC_TEST_RO_UVA, 1, 0) ==
+            0 &&
+        ipc_map_user_buf(g_ipc_srv_proc->pml4_phys, IPC_TEST_RECV_UVA, 1, 1) ==
+            0 &&
+        ipc_map_user_buf(g_ipc_srv_proc->pml4_phys, IPC_TEST_IOV_UVA, 1, 1) ==
+            0 &&
+        ipc_map_user_buf(g_ipc_srv_proc->pml4_phys, IPC_TEST_DATA_UVA, 1, 1) ==
+            0 &&
+        ipc_map_user_buf(g_ipc_srv_proc->pml4_phys, IPC_TEST_RSRC_UVA, 1, 1) ==
+            0 &&
+        ipc_map_user_buf(g_futex_proc->pml4_phys, IPC_TEST_FUTEX_UVA, 1, 1) ==
+            0;
+    if (!ok) {
+        panic("arm64 IPC self test: user buffer mapping failed");
+    }
+    uint64_t fframe =
+        vmm_get_phys_to(g_futex_proc->pml4_phys, IPC_TEST_FUTEX_UVA);
+    *(uint32_t *)phys_to_virt(fframe) = 1u;
+
+    g_ipc_chanid = channel_create(g_ipc_srv_proc->pid);
+    if (g_ipc_chanid <= 0) {
+        panic("arm64 IPC self test: channel_create failed");
+    }
+
+    const struct {
+        void (*entry)(uint64_t);
+        pcb_t *proc;
+        uint8_t prio;
+    } spec[] = {
+        {ipc_monitor_thread, g_ipc_srv_proc, 100},
+        {ipc_server_thread, g_ipc_srv_proc, 100},
+        {ipc_client_thread, g_ipc_cli_proc, 200},
+        {futex_waiter_thread, g_futex_proc, 100},
+        {futex_waker_thread, g_futex_proc, 100},
+    };
+    for (size_t i = 0; i < sizeof(spec) / sizeof(spec[0]); i++) {
+        tcb_t *t = thread_create_embryo(spec[i].proc, spec[i].prio);
+        if (!t) {
+            panic("arm64 IPC self test: thread_create_embryo failed");
+        }
+        arm64_arm_kthread(t, spec[i].entry, 0);
     }
 }
 
@@ -521,11 +881,18 @@ void kmain_arm64(uint64_t dtb_phys) {
     /* Start the 256-level scheduler and hand the CPU to the EL1 kernel test
      * threads: sched_yield alternation, forced priority preemption, and NEON/FP
      * state isolation across context switches. The monitor thread prints the
-     * verdicts; kmain becomes the idle thread. */
-    sched_init();
-    sched_activate();
-    arm64_sched_self_test_start();
-    printk("[microkernel] arm64 scheduler self tests dispatched\n");
-    arm64_irq_enable();
-    sched_idle_loop();
+     * verdicts; kmain becomes the idle thread. The heap-backed scheduler and
+     * self tests need the DTB RAM map: a no-DTB boot halts here instead of
+     * panicking in kzalloc. */
+    if (arm64_dtb_present()) {
+        sched_init();
+        sched_activate();
+        arm64_sched_self_test_start();
+        arm64_ipc_self_test_start();
+        printk("[microkernel] arm64 scheduler self tests dispatched\n");
+        arm64_irq_enable();
+        sched_idle_loop();
+    }
+    printk("[microkernel] arm64 no-DTB boot: halting\n");
+    arch_cpu_halt();
 }

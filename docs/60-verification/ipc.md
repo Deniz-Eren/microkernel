@@ -221,3 +221,19 @@ checks the descriptor TX through the FIFO, the CDC-ACM OUT data stage, and the
 EP0 stall path. The board adapter and the server entry point compile into the
 `usbserv` executable ({need}`SWR_IPC_0019`).
 ```
+
+```{ver} Test of the arm64 synchronous IPC, scatter-gather, and futex port
+:id: VER_IPC_0017
+:status: active
+:tags: integration
+:verifies: SWR_IPC_0020
+
+CTest `boot.arm64` (`tests/boot/test_arm64_boot.py`) boots the `arm64` kernel on
+`raspi4b`. `EL1` kernel threads do a `MsgSend`, `MsgReceive`, and `MsgReply`
+round trip between private `VMM_USER` address spaces. The threads copy
+scatter-gather `IOV` segments through `ReadMsgV` and `WriteMsgV`, check the
+priority inheritance boost and restore, and wake a receive with a pulse. A
+`FUTEX_WAIT` blocks until a peer stores the word and calls `FUTEX_WAKE`. The
+verdicts also cover `-EFAULT` on invalid and read-only user pointers
+({need}`SWR_IPC_0020`).
+```
