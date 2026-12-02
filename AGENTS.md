@@ -30,8 +30,10 @@ Obey these rules on each task before you examine files or start commands:
   `./scripts/env.sh test-fast`). Do not give host `/tmp/...` paths to container
   commands. Do not extract scratch tarballs into `build/` as container root
   (examine `FetchContent` trees in `build/x86-64/_deps/`, or remove container
-  files with `./scripts/env.sh rm -rf`). Do not use `nohup ... &` with `sleep`.
-  Do not write custom Python ELF parsers.
+  files with `./scripts/env.sh rm -rf`). Put `timeout` inside `./scripts/env.sh`
+  when you start raw QEMU (for example `./scripts/env.sh timeout 15
+  qemu-system-aarch64 ...`). Do not use `nohup ... &` with `sleep`. Do not write
+  custom Python ELF parsers.
 - **Fast iteration and pre-commit checks:** Use `./scripts/env.sh build-code`
   (or `./scripts/env.sh --arch arm64 build-code`) for fast C, `boot.tar`, and
   kernel builds (skips Sphinx docs), `./scripts/env.sh docs` for standalone docs

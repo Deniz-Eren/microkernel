@@ -180,6 +180,11 @@ a Changelog](https://keepachangelog.com).
 
 ### Fixed
 
+- Fixed orphaned background QEMU containers in `scripts/env.sh` by passing
+  `--init` to `podman run` in `crun()` and `crun_tty()` so container PID 1
+  forwards `SIGTERM`/`SIGINT` to child process groups instead of ignoring
+  signals, and documented putting `timeout` inside `./scripts/env.sh` for raw
+  QEMU invocations in `AGENTS.md`.
 - Fixed an SMP startup race in `servers/ttyserv/arch/x86-64/uart_16550.c` where
   concurrent boot `printk()` bytes written during the 16550A loopback self-test
   could remain in the RX FIFO and prepend stale characters to the first shell

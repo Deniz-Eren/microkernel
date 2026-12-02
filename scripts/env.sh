@@ -41,7 +41,7 @@ ensure_image() {
 }
 
 crun() {
-    podman run --rm -v "$ROOT:/workspace:Z" -w /workspace "$IMAGE" "$@"
+    podman run --rm --init -v "$ROOT:/workspace:Z" -w /workspace "$IMAGE" "$@"
 }
 
 crun_tty() {
@@ -51,10 +51,10 @@ crun_tty() {
         shift 2
     done
     if [ -t 0 ] && [ -t 1 ]; then
-        podman run --rm -it "${extra[@]}" \
+        podman run --rm --init -it "${extra[@]}" \
             -v "$ROOT:/workspace:Z" -w /workspace "$IMAGE" "$@"
     else
-        podman run --rm -i "${extra[@]}" \
+        podman run --rm --init -i "${extra[@]}" \
             -v "$ROOT:/workspace:Z" -w /workspace "$IMAGE" "$@"
     fi
 }
