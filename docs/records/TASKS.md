@@ -21,6 +21,36 @@ connects to the normative model through `:traces:`.
 :columns: id; title; status; traces as "Traces to"; traces_back as "Traced by"
 ```
 
+### TSK_0263 — Isolate all remaining arch-specific code into arch folders
+
+```{task} Isolate all remaining arch-specific code into arch folders
+:id: TSK_0263
+:status: open
+:traces: ADR_0024, CNV_0007, SYS_BOOT_0001, SYS_MEM_0001, SYS_LIBC_0001
+
+Move `kernel/main.c`, `kernel/core/multiboot.c`, `kernel/core/acpi.c`,
+`kernel/include/kernel/multiboot.h`, and `kernel/include/kernel/acpi.h` into
+`kernel/arch/x86-64/`. Split `x86-64` page-table code out of `kernel/core/vmm.c`
+into `kernel/arch/x86-64/vmm.c`, and move IOAPIC code out of
+`kernel/core/intr.c` behind an IRQ HAL. Route `proc_spawn_init` boot-module and
+platform bootinfo queries through `kernel/include/kernel/arch.h` HAL hooks, and
+update `tests/arch/microkernel_allowlist.json` and `CMakeLists.txt`.
+
+Move `libc/ldso/start.S` and `x86-64` relocation code from `libc/ldso/ldso.c`
+and `libc/src/dlfcn.c` into `libc/arch/x86-64/`. Remove `#ifdef __x86_64__` and
+`#ifdef __aarch64__` from `kernel/include/kernel/vmm.h` (use `arch_vmm.h`),
+`kernel/include/kernel/arch.h`, `kernel/lib/console.c`, `libc/src/utsname.c`,
+`libc/src/math_basic.c`, and `libc/src/math_round.c`. Split `x86-64` backends
+into `arch/x86-64/` for `servers/blkdrv/`, `servers/netserv/`, and
+`tests/simdtest/`, and use architecture-selected sources in
+`servers/rtcdrv/CMakeLists.txt` and `servers/ttyserv/CMakeLists.txt`.
+
+Add a check in `tests/arch/test_microkernel_boundary.py` that rejects
+architecture `#ifdef` blocks outside `arch/`, and pass all `x86-64` and `arm64`
+CTests ({need}`ADR_0024`, {need}`CNV_0007`, {need}`SYS_BOOT_0001`,
+{need}`SYS_MEM_0001`, {need}`SYS_LIBC_0001`).
+```
+
 ### TSK_0251 — Add arm64 libc runtime (crt0, setjmp, fenv, and libc.a)
 
 ```{task} Add arm64 libc runtime (crt0, setjmp, fenv, and libc.a)
@@ -29,12 +59,14 @@ connects to the normative model through `:traces:`.
 :traces: ADR_0024, WDR_0011, SYS_LIBC_0001
 
 Add `libc/arch/arm64/crt0.S` (`_start` and `__sigreturn_trampoline`),
-`setjmp.S`, `fenv.c` (`FPCR`/`FPSR`), `user.ld`, and `user-dyn.ld`. Turn on
-static `libc.a` builds in `cmake/arch/arm64.cmake` and `CMakeLists.txt`. Use
-skill `arm64-bcm2711-hw` (`AAPCS64`, `AAELF64`) to examine registers, `"+r"`
-syscall assembly, and alignment, and start `--audit-repo`. Add QEMU `-M raspi4b`
-tests (`heaptest`, `mathtest`, `simdtest`) with NEON/FP checks
-({need}`ADR_0024`, {need}`WDR_0011`, {need}`SYS_LIBC_0001`).
+`setjmp.S`, `fenv.c` (`FPCR`/`FPSR`), `user.ld`, `user-dyn.ld`, and `arm64`
+implementations for `utsname` and math helpers in `libc/arch/arm64/`. Turn on
+static `libc.a` builds in `cmake/arch/arm64.cmake` and `CMakeLists.txt`. Add
+`tests/simdtest/arch/arm64/` for NEON/FP checks instead of `#ifdef` blocks in
+common test code. Use skill `arm64-bcm2711-hw` (`AAPCS64`, `AAELF64`) to examine
+registers, `"+r"` syscall assembly, and alignment, and start `--audit-repo`. Add
+QEMU `-M raspi4b` tests (`heaptest`, `mathtest`, `simdtest`) ({need}`ADR_0024`,
+{need}`WDR_0011`, {need}`SYS_LIBC_0001`).
 ```
 
 ### TSK_0254 — Add arm64 Ring 3 IRQ/MMIO/DMA, PL011 ttyserv, rtcdrv, and servers
@@ -44,16 +76,17 @@ tests (`heaptest`, `mathtest`, `simdtest`) with NEON/FP checks
 :status: open
 :traces: ADR_0024, WDR_0011, SYS_IPC_0001, SYS_BOOT_0001
 
-Connect `kernel/core/intr.c` to GIC-400 SPIs (`INTID = 32 + SPI`),
-`CAP_SYS_INTR`, `SYS_VM_MAP_MMIO`, and `SYS_DMA_ALLOC` on `arm64`. Add
-`servers/ttyserv/arch/arm64/uart_pl011.c` and `servers/rtcdrv/arch/arm64/`, and
-build `sysproc`, `vfsserv`, `pipeserv`, `sockserv`, `ipcserv`, and `usbserv`
-under `CNV_0007`. Link servers statically against `libc.a`, remove the `intr`
-stub, and keep `signal`, `shm`, and `smp` stubs in `kernel/arch/arm64/`. Use
-skill `arm64-bcm2711-hw` (`GICV2_ARCH`, `GIC400_TRM`, `PL011_TRM`,
-`BCM2711_PERIPH`) to examine SPIs and registers, and start `--audit-repo`. Add
-QEMU `-M raspi4b` tests for `drvtest`, `vfstest`, `ttytest`, `socktest`,
-`ipccli`, and `usbtest` ({need}`ADR_0024`, {need}`WDR_0011`,
+Connect portable `kernel/core/intr.c` through the `kernel/arch/arm64/` IRQ HAL
+to GIC-400 SPIs (`INTID = 32 + SPI`), `CAP_SYS_INTR`, `SYS_VM_MAP_MMIO`, and
+`SYS_DMA_ALLOC` on `arm64`. Add `servers/ttyserv/arch/arm64/uart_pl011.c` and
+`servers/rtcdrv/arch/arm64/`, and build `sysproc`, `vfsserv`, `pipeserv`,
+`sockserv`, `ipcserv`, and `usbserv` under `CNV_0007`. Link servers statically
+against `libc.a`, compile portable `kernel/core/vmm.c` and `kernel/core/intr.c`,
+remove the `intr` stub, and keep `signal`, `shm`, and `smp` stubs in
+`kernel/arch/arm64/`. Use skill `arm64-bcm2711-hw` (`GICV2_ARCH`, `GIC400_TRM`,
+`PL011_TRM`, `BCM2711_PERIPH`) to examine SPIs and registers, and start
+`--audit-repo`. Add QEMU `-M raspi4b` tests for `drvtest`, `vfstest`, `ttytest`,
+`socktest`, `ipccli`, and `usbtest` ({need}`ADR_0024`, {need}`WDR_0011`,
 {need}`SYS_IPC_0001`, {need}`SYS_BOOT_0001`).
 ```
 
@@ -64,11 +97,13 @@ QEMU `-M raspi4b` tests for `drvtest`, `vfstest`, `ttytest`, `socktest`,
 :status: open
 :traces: ADR_0024, WDR_0011, SYS_PROC_0001, SYS_SIG_0001, SYS_MEM_0001
 
-Connect `kernel/core/signal.c`, `kernel/core/shm.c`, `fork` COW, `execve`,
-`aio`, cancellation, timers, and `pthreads` (`TPIDR_EL0`) on `arm64`. Keep
-`SYS_VM_MAP`, `SYS_VM_UNMAP`, `SYS_VM_PROTECT`, and `SYS_SHM_OP` operational
-with `VMSAv8-64` W^X tables. Remove the `signal` and `shm` stubs in
-`kernel/arch/arm64/` and keep the single-CPU `smp` stub until `TSK_0255`.
+Connect portable `kernel/core/signal.c`, `kernel/core/shm.c`, `fork` COW,
+`execve`, `aio`, cancellation, timers, and `pthreads` on `arm64`. Keep all
+`arm64` signal-frame, TLS (`TPIDR_EL0`), and context-switch code inside
+`kernel/arch/arm64/` and `libc/arch/arm64/`. Keep `SYS_VM_MAP`, `SYS_VM_UNMAP`,
+`SYS_VM_PROTECT`, and `SYS_SHM_OP` operational with `VMSAv8-64` W^X tables.
+Remove the `signal` and `shm` stubs in `kernel/arch/arm64/` and keep the
+single-CPU `smp` stub until `TSK_0255`.
 
 Use skill `arm64-bcm2711-hw` (`ARM_ARM` D1/D5, `AAPCS64`) to examine signal
 stacks and TLB barriers, and start `--audit-repo`. Add QEMU `-M raspi4b` tests
@@ -85,14 +120,16 @@ start `timetest`, `aiotest`, `canceltest`, `stdiotest`, and `libctest`
 :status: open
 :traces: ADR_0024, WDR_0011, SYS_LIBC_0001, SYS_PROC_0001
 
-Add `EM_AARCH64` (`183`) and AArch64 relocations (`R_AARCH64_NONE`,
-`R_AARCH64_ABS64`, `R_AARCH64_GLOB_DAT`, `R_AARCH64_JUMP_SLOT`,
-`R_AARCH64_RELATIVE`) in `ldso.c` and `dlfcn.c`. Build `build/arm64/ld.so`,
-`build/arm64/libc.so`, `ldd`, and `ldconfig` in `CMakeLists.txt`. Use skill
-`arm64-bcm2711-hw` (`AAELF64`, `AAPCS64`, `ARM_ARM`) to examine relocations and
-`ic ivau` barriers, and start `--audit-repo`. Add QEMU `-M raspi4b` tests with
-`dlsoctest`, `dynlibctest`, and `lddtest` ({need}`ADR_0024`, {need}`WDR_0011`,
-{need}`SYS_LIBC_0001`, {need}`SYS_PROC_0001`).
+Add `libc/arch/arm64/ldso_start.S` and AArch64 relocation and `ic ivau` helpers
+(`EM_AARCH64` `183`, `R_AARCH64_NONE`, `R_AARCH64_ABS64`, `R_AARCH64_GLOB_DAT`,
+`R_AARCH64_JUMP_SLOT`, `R_AARCH64_RELATIVE`) in `libc/arch/arm64/` so
+`libc/ldso/ldso.c` and `libc/src/dlfcn.c` stay architecture-neutral. Build
+`build/arm64/ld.so`, `build/arm64/libc.so`, `ldd`, and `ldconfig` in
+`CMakeLists.txt`. Use skill `arm64-bcm2711-hw` (`AAELF64`, `AAPCS64`, `ARM_ARM`)
+to examine relocations and `ic ivau` barriers, and start `--audit-repo`. Add
+QEMU `-M raspi4b` tests with `dlsoctest`, `dynlibctest`, and `lddtest`
+({need}`ADR_0024`, {need}`WDR_0011`, {need}`SYS_LIBC_0001`,
+{need}`SYS_PROC_0001`).
 ```
 
 ### TSK_0258 — Enable arm64 Ring 3 sh and dynamically linked bin/ utilities
@@ -138,14 +175,14 @@ examine `MPIDR_EL1` and `GICD_SGIR`, and start `--audit-repo`. Add 4-core QEMU
 :status: open
 :traces: ADR_0024, WDR_0011, SYS_IPC_0001, SYS_BOOT_0001
 
-Add a Ring 3 BCM2711 EMMC2/SDHCI backend in `servers/blkdrv/` (`/dev/blk`) over
-`SYS_VM_MAP_MMIO`, `SYS_DMA_ALLOC`, and GIC-400 SPIs under `CNV_0007`. Mount the
-writable `ext2` filesystem on `/mnt` in `vfsserv` on `arm64`. Use skill
-`arm64-bcm2711-hw` (`BCM2711_PERIPH`, `GIC400_TRM`, `ARM_ARM`) to examine
-EMMC2/SDHCI MMIO, DMA, and SPIs, and start `--audit-repo`. Add QEMU `-M raspi4b`
-(`-drive if=sd`) tests (`blktest`, `ext2test`, `ipc.blk_persist`,
-`ipc.vfs_persist`) ({need}`ADR_0024`, {need}`WDR_0011`, {need}`SYS_IPC_0001`,
-{need}`SYS_BOOT_0001`).
+Add a Ring 3 BCM2711 EMMC2/SDHCI backend in `servers/blkdrv/arch/arm64/`
+(`/dev/blk`) over `SYS_VM_MAP_MMIO`, `SYS_DMA_ALLOC`, and GIC-400 SPIs under
+`CNV_0007`. Mount the writable `ext2` filesystem on `/mnt` in `vfsserv` on
+`arm64`. Use skill `arm64-bcm2711-hw` (`BCM2711_PERIPH`, `GIC400_TRM`,
+`ARM_ARM`) to examine EMMC2/SDHCI MMIO, DMA, and SPIs, and start `--audit-repo`.
+Add QEMU `-M raspi4b` (`-drive if=sd`) tests (`blktest`, `ext2test`,
+`ipc.blk_persist`, `ipc.vfs_persist`) ({need}`ADR_0024`, {need}`WDR_0011`,
+{need}`SYS_IPC_0001`, {need}`SYS_BOOT_0001`).
 ```
 
 ### TSK_0257 — Add arm64 Ring 3 netserv loopback and QEMU network transport
@@ -156,12 +193,13 @@ EMMC2/SDHCI MMIO, DMA, and SPIs, and start `--audit-repo`. Add QEMU `-M raspi4b`
 :traces: ADR_0024, WDR_0011, SYS_IPC_0001, SYS_LIBC_0001
 
 Build Ring 3 `servers/netserv/` (`/dev/net`) with TCP/IP and loopback for
-`arm64` under `CNV_0007`. Add an `arm64` QEMU network NIC transport (DWC2
-`usb-net` on `raspi4b` or PCIe `virtio-net` on `virt`) for host-to-guest TCP.
-Use skill `arm64-bcm2711-hw` (`BCM2711_PERIPH`, `GIC400_TRM`, `ARM_ARM`) to
-examine MMIO, DMA, and interrupt rules, and start `--audit-repo`. Add QEMU tests
-(`nettest` on `-M raspi4b` and `ipc.net_hostfwd` CTest) ({need}`ADR_0024`,
-{need}`WDR_0011`, {need}`SYS_IPC_0001`, {need}`SYS_LIBC_0001`).
+`arm64` under `CNV_0007`. Add the `arm64` QEMU network NIC backend (DWC2
+`usb-net` on `raspi4b` or PCIe `virtio-net` on `virt`) in
+`servers/netserv/arch/arm64/` for host-to-guest TCP. Use skill
+`arm64-bcm2711-hw` (`BCM2711_PERIPH`, `GIC400_TRM`, `ARM_ARM`) to examine MMIO,
+DMA, and interrupt rules, and start `--audit-repo`. Add QEMU tests (`nettest` on
+`-M raspi4b` and `ipc.net_hostfwd` CTest) ({need}`ADR_0024`, {need}`WDR_0011`,
+{need}`SYS_IPC_0001`, {need}`SYS_LIBC_0001`).
 ```
 
 ### TSK_0259 — Cross-compile zlib and OpenSSL shared libraries for arm64
@@ -313,7 +351,9 @@ After `TSK_0073` exit gates pass, run unattended bare-metal hardware driver
 development over the verified single-cable USB-C `/dev/ttyACM0` console and
 BCM2711 hardware watchdog reset loop (`reboot_mode: watchdog`). Develop and test
 the VideoCore Mailbox HDMI framebuffer, the PCIe root complex, and the VL805
-xHCI host controller ({need}`ADR_0061`, {need}`WDR_0011`, {need}`ADR_0024`).
+xHCI host controller. Keep all drivers inside Ring 3 `arch/arm64/` server
+backends under `CNV_0007` ({need}`ADR_0061`, {need}`WDR_0011`,
+{need}`ADR_0024`).
 ```
 
 ### TSK_0079 — Add `.` and do tests (POSIX.1-2024)

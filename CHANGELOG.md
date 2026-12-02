@@ -133,6 +133,14 @@ a Changelog](https://keepachangelog.com).
 
 ### Changed
 
+- Added `TSK_0263` right after `TSK_0250` in `docs/records/TASKS.md` to move all
+  remaining architecture-specific files (`kernel/main.c`, `multiboot.{c,h}`,
+  `acpi.{c,h}`, `x86-64` VMM, IOAPIC, `proc_spawn_init` HAL hooks, `ld.so`
+  startup and relocations, `blkdrv`, `netserv`, and `simdtest`) and `#ifdef`
+  blocks into `arch/<arch>/` folders with a boundary check in
+  `tests/arch/test_microkernel_boundary.py`. Aligned `TSK_0251`, `TSK_0252`,
+  `TSK_0253`, `TSK_0254`, `TSK_0256`, `TSK_0257`, and `TSK_0074` so future
+  `arm64` tasks place all architecture-specific code inside `arch/arm64/`.
 - Updated `docs/skills/git/SKILL.md` to pre-validate draft commit messages with
   `./scripts/hooks/commit-msg build/commit-msg.txt` before `git commit` so
   message formatting errors do not repeat the full `pre-commit` CTest run.
