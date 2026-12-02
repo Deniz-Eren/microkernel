@@ -30,17 +30,22 @@ connects to the normative model through `:traces:`.
 
 Connect portable `kernel/core/intr.c` through the `kernel/arch/arm64/` IRQ HAL
 to GIC-400 SPIs (`INTID = 32 + SPI`), `CAP_SYS_INTR`, `SYS_VM_MAP_MMIO`, and
-`SYS_DMA_ALLOC` on `arm64`. Add `servers/ttyserv/arch/arm64/uart_pl011.c` and
-`servers/rtcdrv/arch/arm64/`, and build `sysproc`, `vfsserv`, `pipeserv`,
-`sockserv`, `ipcserv`, and `usbserv` under `CNV_0007`. Link servers statically
-against `libc.a`, compile portable `kernel/core/intr.c`, and remove the `intr`
-stub. Replace `channel_precreate_sysproc(0u)` in `kernel/arch/arm64/main.c` once
-PID 1 `sysproc` runs, and keep `signal`, `shm`, and `smp` stubs in
-`kernel/arch/arm64/`. Use skill `arm64-bcm2711-hw` (`GICV2_ARCH`, `GIC400_TRM`,
-`PL011_TRM`, `BCM2711_PERIPH`) to examine SPIs and registers, and start
-`--audit-repo`. Add QEMU `-M raspi4b` tests for `drvtest`, `vfstest`, `ttytest`,
-`socktest`, `ipccli`, and `usbtest` ({need}`ADR_0024`, {need}`WDR_0011`,
-{need}`SYS_IPC_0001`, {need}`SYS_BOOT_0001`).
+`SYS_DMA_ALLOC` on `arm64`. Add `servers/ttyserv/arch/arm64/uart_pl011.c`
+(`0xFE201000`, SPI 121). Add `servers/rtcdrv/arch/arm64/` with the BCM2711
+System Timer (`0xFE003000`, `C1` or `C3`, SPI 65 or 67) for real Ring 3 SPI
+pulses. Build `sysproc`, `vfsserv`, `pipeserv`, `sockserv`, `ipcserv`, and
+`usbserv` statically against `libc.a` under `CNV_0007`.
+
+Compile portable `kernel/core/intr.c`, remove the `intr` stub, and keep
+`signal`, `shm`, and `smp` stubs in `kernel/arch/arm64/`. Make sure `sysproc`
+owns PID 1 and channel 1 (`OpenConnection(1, 1)`) before other servers start. Do
+not let EL1 self-tests claim PID 1, and remove `channel_precreate_sysproc(0u)`
+from `kernel/arch/arm64/main.c`. Use skill `arm64-bcm2711-hw` (`GICV2_ARCH`,
+`GIC400_TRM`, `PL011_TRM`, `BCM2711_PERIPH`) and start `--audit-repo`. Add QEMU
+`-M raspi4b` tests for `drvtest`, `vfstest`, `socktest`, `ipccli`, `usbtest`,
+and `/dev/tty` PL011 output (full `ttytest` `SIGWINCH`/`ISIG` checks run in
+`TSK_0252`) ({need}`ADR_0024`, {need}`WDR_0011`, {need}`SYS_IPC_0001`,
+{need}`SYS_BOOT_0001`).
 ```
 
 ### TSK_0252 — Add arm64 fork, execve, COW, signals, SHM, and pthreads
@@ -60,9 +65,9 @@ single-CPU `smp` stub until `TSK_0255`.
 
 Use skill `arm64-bcm2711-hw` (`ARM_ARM` D1/D5, `AAPCS64`) to examine signal
 stacks and TLB barriers, and start `--audit-repo`. Add QEMU `-M raspi4b` tests
-for `proctest`, `sigtest`, `shmtest`, `pthreadtest`, and `forkpipetest`. Also
-start `timetest`, `aiotest`, `canceltest`, `stdiotest`, and `libctest`
-({need}`ADR_0024`, {need}`WDR_0011`, {need}`SYS_PROC_0001`,
+for `proctest`, `sigtest`, `ttytest`, `shmtest`, `pthreadtest`, and
+`forkpipetest`. Also start `timetest`, `aiotest`, `canceltest`, `stdiotest`, and
+`libctest` ({need}`ADR_0024`, {need}`WDR_0011`, {need}`SYS_PROC_0001`,
 {need}`SYS_SIG_0001`, {need}`SYS_MEM_0001`).
 ```
 

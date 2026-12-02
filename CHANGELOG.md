@@ -146,6 +146,10 @@ a Changelog](https://keepachangelog.com).
 
 ### Changed
 
+- Clarified `TSK_0254` and `TSK_0252` in `docs/records/TASKS.md`: specified the
+  BCM2711 System Timer backend for `arm64` `rtcdrv`, the PID 1 `sysproc`
+  ownership invariant, and moving full `ttytest` `SIGWINCH`/`ISIG` signal checks
+  to `TSK_0252` where `kernel/core/signal.c` joins.
 - Added `./scripts/env.sh check-commit-msg [--fix] <file>` to auto-wrap and
   validate draft commit messages, documented CMake joined `-z<opt>` flags,
   AArch64 scalar FP `%d0`/`%s0` operand modifiers, container-only `arm64` CTest
