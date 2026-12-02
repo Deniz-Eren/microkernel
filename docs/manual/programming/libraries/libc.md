@@ -1,0 +1,41 @@
+# C Standard and POSIX.1-2024 Library (libc)
+
+`libc` provides both static (`libc.a`) and shared (`libc.so`) libraries in
+`build/<arch>/sysroot/usr/lib/`, targeting C17 and POSIX.1-2024 (IEEE Std
+1003.1-2024) interfaces.
+
+## Major Header Groups
+
+- **Core C17 and math:** `<ctype.h>`, `<errno.h>`, `<fenv.h>`, `<inttypes.h>`,
+  `<limits.h>`, `<math.h>`, `<setjmp.h>`, `<stdint.h>`, `<stdio.h>`,
+  `<stdlib.h>`, `<string.h>`, `<wchar.h>`, `<wctype.h>`.
+- **Files, VFS, and IPC:** `<dirent.h>`, `<fcntl.h>`, `<fnmatch.h>`, `<glob.h>`,
+  `<poll.h>`, `<sys/select.h>`, `<sys/stat.h>`, `<sys/statvfs.h>`, `<unistd.h>`.
+- **Processes and terminals:** `<signal.h>`, `<spawn.h>`, `<sys/resource.h>`,
+  `<sys/times.h>`, `<sys/wait.h>`, `<termios.h>`.
+- **Networking and sockets:** `<arpa/inet.h>`, `<netdb.h>`, `<netinet/in.h>`,
+  `<sys/socket.h>`, `<sys/un.h>`.
+- **Dynamic loading and time:** `<dlfcn.h>`, `<locale.h>`, `<regex.h>`,
+  `<time.h>`, `<sys/time.h>`.
+- **Native microkernel APIs:** `<sys/ipc.h>`, `<sys/intr.h>`,
+  `<sys/microkernel.h>`, `<sys/proc.h>`, `<sys/vm.h>`.
+
+## Inspecting Exported Symbols
+
+List all symbols exported by `libc.so` inside the container:
+
+```bash
+./scripts/env.sh libc-exports
+./scripts/env.sh libc-exports '^pthread_'
+```
+
+```{note}
+POSIX® is a registered trademark of the Institute of Electrical and Electronic
+Engineers, Inc. `libc` targets interfaces from IEEE Std 1003.1-2024 and does not
+set `errno` to `0` on successful calls.
+```
+
+## See Also
+
+- [Threads, Signals, and Futexes](threads-and-sync.md)
+- [Dynamic Linking and Shared Libraries](../../architecture/dynamic-linking.md)

@@ -221,6 +221,9 @@ do not use `--no-verify` to bypass `.git/hooks/pre-commit` or
   `need::` markers (`ICD_`, `COMP_`, `VER_`)
 - [ ] `README.md` user-space function summary changed when user-space headers,
   functions, syscalls, or Ring 3 services changed
+- [ ] `docs/manual/` user, programmer, and administrator pages changed when
+  user-facing workflows, syscalls, IPC contracts, Ring 3 drivers, `libc` APIs,
+  security controls, or utilities changed
 - [ ] `docs/records/TASKS.md` and `docs/records/HISTORY.md` changed (completed
   `TSK_` items moved verbatim to `HISTORY.md` with `:status: done`)
 - [ ] `CHANGELOG.md` has an entry in `## [Unreleased]`
@@ -323,6 +326,15 @@ document.
   headers, `libc` functions, syscalls, or Ring 3 services, you must change the
   user-space function summary in [README.md](README.md) in the same commit.
   Software authors will then always see accurate functions.
+- **Keep `docs/manual/` user and developer documentation accurate:** When you
+  add or change user-facing workflows, system administration procedures, Ring 3
+  drivers, IPC protocols, `libc` APIs, syscalls, security controls, or
+  command-line utilities, you must update the matching pages and `index.md`
+  entries in [docs/manual/](docs/manual/index.md) in the same commit. Follow the
+  manual page conventions, STE rules (`CNV_0002`), and goal-oriented original
+  POSIX.1-2024 wording (`BDR_0003`). Keep internal `TSK_` and `RDM_` IDs out of
+  `docs/manual/` so CPack exports stay clean. Refer to
+  [WDR_0015](docs/00-overview/wdr/WDR_0015.md) and `CNV_0005`.
 - **Mermaid diagrams for concepts and architecture:** When you document a
   subsystem, architecture, protocol, or workflow, add a focused Mermaid diagram
   where it helps show the system or concept. Keep diagrams purposeful and

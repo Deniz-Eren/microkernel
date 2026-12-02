@@ -1,5 +1,13 @@
 <!-- include-root-readme -->
 
+## User and Developer Manual
+
+The standalone manual serves end users, programmers, and system administrators
+and exports cleanly through CPack:
+
+- [Microkernel Manual](manual/index.md): Getting started, architecture,
+  administration, Ring 3 drivers, programming APIs, security, and utilities.
+
 ## Traceability Documents
 
 These documents give the traceable model of `microkernel` from business
@@ -23,6 +31,7 @@ decisions through verification and project records.
 :maxdepth: 2
 :caption: Contents
 
+manual/index
 00-overview/index
 10-product/index
 20-system/index

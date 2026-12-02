@@ -30,8 +30,11 @@ option(
 )
 
 set(DOCS_SPHINX_CONFIG "${DOCS_REPO_ROOT}/config/sphinx")
+set(DOCS_MANUAL_SPHINX_CONFIG "${DOCS_REPO_ROOT}/config/sphinx-manual")
 set(DOCS_DOCTREES_DIR "${DOCS_BUILD_DIR}/doctrees")
 set(DOCS_HTML_DIR "${DOCS_BUILD_DIR}/html")
+set(DOCS_MANUAL_DOCTREES_DIR "${DOCS_BUILD_DIR}/manual-doctrees")
+set(DOCS_MANUAL_HTML_DIR "${DOCS_BUILD_DIR}/manual-html")
 set(DOCS_NEEDS_DIR "${DOCS_BUILD_DIR}/needs")
 set(DOCS_NEEDS_JSON "${DOCS_NEEDS_DIR}/needs.json")
 set(DOCS_PYTHON_MANIFEST "${DOCS_REPO_ROOT}/requirements.txt")
@@ -116,6 +119,21 @@ add_custom_target(
 )
 
 add_custom_target(
+    docs-manual
+    ALL
+    COMMAND
+        "${DOCS_PYTHON}" -m sphinx
+        -b html -W --keep-going
+        -c "${DOCS_MANUAL_SPHINX_CONFIG}"
+        -d "${DOCS_MANUAL_DOCTREES_DIR}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/manual"
+        "${DOCS_MANUAL_HTML_DIR}"
+    WORKING_DIRECTORY "${DOCS_REPO_ROOT}"
+    COMMENT "Building standalone HTML user and developer manual"
+    VERBATIM
+)
+
+add_custom_target(
     docs-needs
     COMMAND
         "${DOCS_PYTHON}" -m sphinx
@@ -128,6 +146,34 @@ add_custom_target(
     COMMENT "Exporting Sphinx-Needs model to ${DOCS_NEEDS_JSON}"
     VERBATIM
 )
+
+set(DOCS_MANUAL_INSTALL_DIR "share/doc/microkernel")
+install(
+    DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/manual"
+    DESTINATION "${DOCS_MANUAL_INSTALL_DIR}"
+    COMPONENT manual
+)
+install(
+    DIRECTORY "${DOCS_MANUAL_HTML_DIR}/"
+    DESTINATION "${DOCS_MANUAL_INSTALL_DIR}/manual-html"
+    COMPONENT manual
+    OPTIONAL
+)
+
+if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
+    set(CPACK_PACKAGE_NAME "microkernel-manual")
+    set(CPACK_PACKAGE_VENDOR "microkernel")
+    set(CPACK_PACKAGE_DESCRIPTION_SUMMARY
+        "End-user, programmer, and administrator manual for microkernel"
+    )
+    set(CPACK_PACKAGE_VERSION_MAJOR 0)
+    set(CPACK_PACKAGE_VERSION_MINOR 1)
+    set(CPACK_PACKAGE_VERSION_PATCH 0)
+    set(CPACK_GENERATOR "TGZ")
+    set(CPACK_ARCHIVE_COMPONENT_INSTALL ON)
+    set(CPACK_COMPONENTS_ALL manual)
+    include(CPack)
+endif()
 
 set_property(
     DIRECTORY
@@ -161,6 +207,22 @@ add_test(
 set_tests_properties(
     docs.html
     PROPERTIES LABELS "traceability;docs"
+)
+
+add_test(
+    NAME docs.manual
+    COMMAND
+        "${DOCS_PYTHON}" -m sphinx
+        -b html -W --keep-going
+        -c "${DOCS_MANUAL_SPHINX_CONFIG}"
+        -d "${DOCS_MANUAL_DOCTREES_DIR}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/manual"
+        "${DOCS_MANUAL_HTML_DIR}"
+    WORKING_DIRECTORY "${DOCS_REPO_ROOT}"
+)
+set_tests_properties(
+    docs.manual
+    PROPERTIES LABELS "docs"
 )
 
 add_test(

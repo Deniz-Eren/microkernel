@@ -91,15 +91,18 @@ work starts ({need}`BDR_0004`).
 ```{con} File names and document rules
 :id: CNV_0005
 :status: active
-:traces: WDR_0003, WDR_0005, WDR_0009
+:traces: WDR_0003, WDR_0005, WDR_0009, WDR_0015
 
 Use UPPERCASE names for record files in `docs/records/` (`TASKS.md`,
 `ROADMAP.md`, `HISTORY.md`, `CONVENTIONS.md`) and `docs/THIRD-PARTY-NOTICES.md`.
 Put agent skills in `docs/skills/<lowercase-name>/SKILL.md` with the same
-frontmatter `name`. Put agent files in `docs/agents/<lowercase-kebab>.md`. Use
-lowercase C names with no spaces, and put each Ring 3 test executable in its own
-folder in `tests/`. Keep tool procedures only in `docs/skills/`. Do not put
-Markdown links in backticks. Record each deviation as a decision.
+frontmatter `name`. Put agent files in `docs/agents/<lowercase-kebab>.md`. Put
+user, programmer, and administrator guides in `docs/manual/` with lowercase
+kebab-case names and `index.md` hubs (`WDR_0015`). Keep internal `TSK_` and
+`RDM_` IDs out of `docs/manual/`. Use lowercase C names with no spaces, and put
+each Ring 3 test executable in its own folder in `tests/`. Keep tool procedures
+only in `docs/skills/`. Do not put Markdown links in backticks. Record each
+deviation as a decision.
 ```
 
 ### CNV_0006 — Milestone Discipline and Include Paths

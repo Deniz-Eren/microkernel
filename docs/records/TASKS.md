@@ -390,6 +390,9 @@ each command-line option, operand, and synopsis. Make sure that `stdin`,
 `stdout`, `stderr`, input files, output files, and `V1_chap08` environment
 parameters operate correctly. Do a check of asynchronous signal operation and
 the exit status for each condition.
+
+Update `docs/manual/utilities/builtins/dot.md` and
+`docs/manual/utilities/builtins/index.md` using the standard manual template.
 ```
 
 ### TSK_0080 — Add `:` and do tests (POSIX.1-2024)
@@ -406,6 +409,9 @@ each command-line option, operand, and synopsis. Make sure that `stdin`,
 `stdout`, `stderr`, input files, output files, and `V1_chap08` environment
 parameters operate correctly. Do a check of asynchronous signal operation and
 the exit status for each condition.
+
+Update `docs/manual/utilities/builtins/colon.md` and
+`docs/manual/utilities/builtins/index.md` using the standard manual template.
 ```
 
 ### TSK_0081 — Add `admin` and do tests (POSIX.1-2024)
@@ -423,6 +429,9 @@ each command-line option, operand, and synopsis. Make sure that `stdin`,
 parameters operate correctly. Do a check of asynchronous signal operation and
 the exit status for each condition. Because this utility is in the XSI option
 group, put it behind the feature macro.
+
+Update `docs/manual/utilities/admin.md` and `docs/manual/utilities/index.md`
+using the standard manual template.
 ```
 
 ### TSK_0082 — Add `alias` and do tests (POSIX.1-2024)
@@ -439,6 +448,9 @@ each command-line option, operand, and synopsis. Make sure that `stdin`,
 `stdout`, `stderr`, input files, output files, and `V1_chap08` environment
 parameters operate correctly. Do a check of asynchronous signal operation and
 the exit status for each condition.
+
+Update `docs/manual/utilities/builtins/alias.md` and
+`docs/manual/utilities/builtins/index.md` using the standard manual template.
 ```
 
 ### TSK_0083 — Add `ar` and do tests (POSIX.1-2024)
@@ -456,6 +468,9 @@ each command-line option, operand, and synopsis. Make sure that `stdin`,
 parameters operate correctly. Do a check of asynchronous signal operation and
 the exit status for each condition. Because this utility is in the SD option
 group, put it behind the feature macro.
+
+Update `docs/manual/utilities/ar.md` and `docs/manual/utilities/index.md` using
+the standard manual template.
 ```
 
 ### TSK_0084 — Add `asa` and do tests (POSIX.1-2024)
@@ -473,6 +488,9 @@ each command-line option, operand, and synopsis. Make sure that `stdin`,
 parameters operate correctly. Do a check of asynchronous signal operation and
 the exit status for each condition. Because this utility is in the FR option
 group, put it behind the feature macro.
+
+Update `docs/manual/utilities/asa.md` and `docs/manual/utilities/index.md` using
+the standard manual template.
 ```
 
 ### TSK_0085 — Add `at` and do tests (POSIX.1-2024)
@@ -489,6 +507,9 @@ each command-line option, operand, and synopsis. Make sure that `stdin`,
 `stdout`, `stderr`, input files, output files, and `V1_chap08` environment
 parameters operate correctly. Do a check of asynchronous signal operation and
 the exit status for each condition.
+
+Update `docs/manual/utilities/at.md` and `docs/manual/utilities/index.md` using
+the standard manual template.
 ```
 
 ### TSK_0086 — Add `awk` and do tests (POSIX.1-2024)
@@ -505,6 +526,9 @@ each command-line option, operand, and synopsis. Make sure that `stdin`,
 `stdout`, `stderr`, input files, output files, and `V1_chap08` environment
 parameters operate correctly. Do a check of asynchronous signal operation and
 the exit status for each condition.
+
+Update `docs/manual/utilities/awk.md` and `docs/manual/utilities/index.md` using
+the standard manual template.
 ```
 
 ### TSK_0087 — Add `basename` and do tests (POSIX.1-2024)
@@ -521,6 +545,9 @@ Include each command-line option, operand, and synopsis. Make sure that `stdin`,
 `stdout`, `stderr`, input files, output files, and `V1_chap08` environment
 parameters operate correctly. Do a check of asynchronous signal operation and
 the exit status for each condition.
+
+Update `docs/manual/utilities/basename.md` and `docs/manual/utilities/index.md`
+using the standard manual template.
 ```
 
 ### TSK_0088 — Add `batch` and do tests (POSIX.1-2024)
@@ -537,6 +564,9 @@ each command-line option, operand, and synopsis. Make sure that `stdin`,
 `stdout`, `stderr`, input files, output files, and `V1_chap08` environment
 parameters operate correctly. Do a check of asynchronous signal operation and
 the exit status for each condition.
+
+Update `docs/manual/utilities/batch.md` and `docs/manual/utilities/index.md`
+using the standard manual template.
 ```
 
 ### TSK_0089 — Add `bc` and do tests (POSIX.1-2024)
@@ -553,6 +583,9 @@ each command-line option, operand, and synopsis. Make sure that `stdin`,
 `stdout`, `stderr`, input files, output files, and `V1_chap08` environment
 parameters operate correctly. Do a check of asynchronous signal operation and
 the exit status for each condition.
+
+Update `docs/manual/utilities/bc.md` and `docs/manual/utilities/index.md` using
+the standard manual template.
 ```
 
 ### TSK_0090 — Add `bg` and do tests (POSIX.1-2024)
@@ -570,6 +603,9 @@ each command-line option, operand, and synopsis. Make sure that `stdin`,
 parameters operate correctly. Do a check of asynchronous signal operation and
 the exit status for each condition. Because this utility is in the UP option
 group, put it behind the feature macro.
+
+Update `docs/manual/utilities/builtins/bg.md` and
+`docs/manual/utilities/builtins/index.md` using the standard manual template.
 ```
 
 ### TSK_0091 — Add `c17` and do tests (POSIX.1-2024)
@@ -587,6 +623,9 @@ each command-line option, operand, and synopsis. Make sure that `stdin`,
 parameters operate correctly. Do a check of asynchronous signal operation and
 the exit status for each condition. Because this utility is in the XSI option
 group, put it behind the feature macro.
+
+Update `docs/manual/utilities/c17.md` and `docs/manual/utilities/index.md` using
+the standard manual template.
 ```
 
 ### TSK_0092 — Add `cal` and do tests (POSIX.1-2024)
@@ -604,6 +643,9 @@ each command-line option, operand, and synopsis. Make sure that `stdin`,
 parameters operate correctly. Do a check of asynchronous signal operation and
 the exit status for each condition. Because this utility is in the XSI option
 group, put it behind the feature macro.
+
+Update `docs/manual/utilities/cal.md` and `docs/manual/utilities/index.md` using
+the standard manual template.
 ```
 
 ### TSK_0093 — Add `cat` and do tests (POSIX.1-2024)
@@ -620,6 +662,9 @@ each command-line option, operand, and synopsis. Make sure that `stdin`,
 `stdout`, `stderr`, input files, output files, and `V1_chap08` environment
 parameters operate correctly. Do a check of asynchronous signal operation and
 the exit status for each condition.
+
+Update `docs/manual/utilities/cat.md` and `docs/manual/utilities/index.md` using
+the standard manual template.
 ```
 
 ### TSK_0094 — Add `cd` and do tests (POSIX.1-2024)
@@ -636,6 +681,9 @@ each command-line option, operand, and synopsis. Make sure that `stdin`,
 `stdout`, `stderr`, input files, output files, and `V1_chap08` environment
 parameters operate correctly. Do a check of asynchronous signal operation and
 the exit status for each condition.
+
+Update `docs/manual/utilities/builtins/cd.md` and
+`docs/manual/utilities/builtins/index.md` using the standard manual template.
 ```
 
 ### TSK_0095 — Add `cflow` and do tests (POSIX.1-2024)
@@ -653,6 +701,9 @@ each command-line option, operand, and synopsis. Make sure that `stdin`,
 parameters operate correctly. Do a check of asynchronous signal operation and
 the exit status for each condition. Because this utility is in the XSI option
 group, put it behind the feature macro.
+
+Update `docs/manual/utilities/cflow.md` and `docs/manual/utilities/index.md`
+using the standard manual template.
 ```
 
 ### TSK_0096 — Add `chgrp` and do tests (POSIX.1-2024)
@@ -669,6 +720,9 @@ each command-line option, operand, and synopsis. Make sure that `stdin`,
 `stdout`, `stderr`, input files, output files, and `V1_chap08` environment
 parameters operate correctly. Do a check of asynchronous signal operation and
 the exit status for each condition.
+
+Update `docs/manual/utilities/chgrp.md` and `docs/manual/utilities/index.md`
+using the standard manual template.
 ```
 
 ### TSK_0097 — Add `chmod` and do tests (POSIX.1-2024)
@@ -685,6 +739,9 @@ each command-line option, operand, and synopsis. Make sure that `stdin`,
 `stdout`, `stderr`, input files, output files, and `V1_chap08` environment
 parameters operate correctly. Do a check of asynchronous signal operation and
 the exit status for each condition.
+
+Update `docs/manual/utilities/chmod.md` and `docs/manual/utilities/index.md`
+using the standard manual template.
 ```
 
 ### TSK_0098 — Add `chown` and do tests (POSIX.1-2024)
@@ -701,6 +758,9 @@ each command-line option, operand, and synopsis. Make sure that `stdin`,
 `stdout`, `stderr`, input files, output files, and `V1_chap08` environment
 parameters operate correctly. Do a check of asynchronous signal operation and
 the exit status for each condition.
+
+Update `docs/manual/utilities/chown.md` and `docs/manual/utilities/index.md`
+using the standard manual template.
 ```
 
 ### TSK_0099 — Add `cksum` and do tests (POSIX.1-2024)
@@ -717,6 +777,9 @@ each command-line option, operand, and synopsis. Make sure that `stdin`,
 `stdout`, `stderr`, input files, output files, and `V1_chap08` environment
 parameters operate correctly. Do a check of asynchronous signal operation and
 the exit status for each condition.
+
+Update `docs/manual/utilities/cksum.md` and `docs/manual/utilities/index.md`
+using the standard manual template.
 ```
 
 ### TSK_0100 — Add `cmp` and do tests (POSIX.1-2024)
@@ -733,6 +796,9 @@ each command-line option, operand, and synopsis. Make sure that `stdin`,
 `stdout`, `stderr`, input files, output files, and `V1_chap08` environment
 parameters operate correctly. Do a check of asynchronous signal operation and
 the exit status for each condition.
+
+Update `docs/manual/utilities/cmp.md` and `docs/manual/utilities/index.md` using
+the standard manual template.
 ```
 
 ### TSK_0101 — Add `comm` and do tests (POSIX.1-2024)
@@ -749,6 +815,9 @@ each command-line option, operand, and synopsis. Make sure that `stdin`,
 `stdout`, `stderr`, input files, output files, and `V1_chap08` environment
 parameters operate correctly. Do a check of asynchronous signal operation and
 the exit status for each condition.
+
+Update `docs/manual/utilities/comm.md` and `docs/manual/utilities/index.md`
+using the standard manual template.
 ```
 
 ### TSK_0102 — Add `command` and do tests (POSIX.1-2024)
@@ -765,6 +834,9 @@ Include each command-line option, operand, and synopsis. Make sure that `stdin`,
 `stdout`, `stderr`, input files, output files, and `V1_chap08` environment
 parameters operate correctly. Do a check of asynchronous signal operation and
 the exit status for each condition.
+
+Update `docs/manual/utilities/builtins/command.md` and
+`docs/manual/utilities/builtins/index.md` using the standard manual template.
 ```
 
 ### TSK_0103 — Add `compress` and do tests (POSIX.1-2024)
@@ -782,6 +854,9 @@ Include each command-line option, operand, and synopsis. Make sure that `stdin`,
 parameters operate correctly. Do a check of asynchronous signal operation and
 the exit status for each condition. Because this utility is in the XSI option
 group, put it behind the feature macro.
+
+Update `docs/manual/utilities/compress.md` and `docs/manual/utilities/index.md`
+using the standard manual template.
 ```
 
 ### TSK_0104 — Add `cp` and do tests (POSIX.1-2024)
@@ -798,6 +873,9 @@ each command-line option, operand, and synopsis. Make sure that `stdin`,
 `stdout`, `stderr`, input files, output files, and `V1_chap08` environment
 parameters operate correctly. Do a check of asynchronous signal operation and
 the exit status for each condition.
+
+Update `docs/manual/utilities/cp.md` and `docs/manual/utilities/index.md` using
+the standard manual template.
 ```
 
 ### TSK_0105 — Add `crontab` and do tests (POSIX.1-2024)
@@ -814,6 +892,9 @@ Include each command-line option, operand, and synopsis. Make sure that `stdin`,
 `stdout`, `stderr`, input files, output files, and `V1_chap08` environment
 parameters operate correctly. Do a check of asynchronous signal operation and
 the exit status for each condition.
+
+Update `docs/manual/utilities/crontab.md` and `docs/manual/utilities/index.md`
+using the standard manual template.
 ```
 
 ### TSK_0106 — Add `csplit` and do tests (POSIX.1-2024)
@@ -830,6 +911,9 @@ Include each command-line option, operand, and synopsis. Make sure that `stdin`,
 `stdout`, `stderr`, input files, output files, and `V1_chap08` environment
 parameters operate correctly. Do a check of asynchronous signal operation and
 the exit status for each condition.
+
+Update `docs/manual/utilities/csplit.md` and `docs/manual/utilities/index.md`
+using the standard manual template.
 ```
 
 ### TSK_0107 — Add `ctags` and do tests (POSIX.1-2024)
@@ -847,6 +931,9 @@ each command-line option, operand, and synopsis. Make sure that `stdin`,
 parameters operate correctly. Do a check of asynchronous signal operation and
 the exit status for each condition. Because this utility is in the XSI option
 group, put it behind the feature macro.
+
+Update `docs/manual/utilities/ctags.md` and `docs/manual/utilities/index.md`
+using the standard manual template.
 ```
 
 ### TSK_0108 — Add `cut` and do tests (POSIX.1-2024)
@@ -863,6 +950,9 @@ each command-line option, operand, and synopsis. Make sure that `stdin`,
 `stdout`, `stderr`, input files, output files, and `V1_chap08` environment
 parameters operate correctly. Do a check of asynchronous signal operation and
 the exit status for each condition.
+
+Update `docs/manual/utilities/cut.md` and `docs/manual/utilities/index.md` using
+the standard manual template.
 ```
 
 ### TSK_0109 — Add `cxref` and do tests (POSIX.1-2024)
@@ -880,6 +970,9 @@ each command-line option, operand, and synopsis. Make sure that `stdin`,
 parameters operate correctly. Do a check of asynchronous signal operation and
 the exit status for each condition. Because this utility is in the XSI option
 group, put it behind the feature macro.
+
+Update `docs/manual/utilities/cxref.md` and `docs/manual/utilities/index.md`
+using the standard manual template.
 ```
 
 ### TSK_0110 — Add `date` and do tests (POSIX.1-2024)
@@ -897,6 +990,9 @@ each command-line option, operand, and synopsis. Make sure that `stdin`,
 parameters operate correctly. Do a check of asynchronous signal operation and
 the exit status for each condition. Because this utility is in the XSI option
 group, put it behind the feature macro.
+
+Update `docs/manual/utilities/date.md` and `docs/manual/utilities/index.md`
+using the standard manual template.
 ```
 
 ### TSK_0111 — Add `dd` and do tests (POSIX.1-2024)
@@ -913,6 +1009,9 @@ each command-line option, operand, and synopsis. Make sure that `stdin`,
 `stdout`, `stderr`, input files, output files, and `V1_chap08` environment
 parameters operate correctly. Do a check of asynchronous signal operation and
 the exit status for each condition.
+
+Update `docs/manual/utilities/dd.md` and `docs/manual/utilities/index.md` using
+the standard manual template.
 ```
 
 ### TSK_0112 — Add `delta` and do tests (POSIX.1-2024)
@@ -930,6 +1029,9 @@ each command-line option, operand, and synopsis. Make sure that `stdin`,
 parameters operate correctly. Do a check of asynchronous signal operation and
 the exit status for each condition. Because this utility is in the XSI option
 group, put it behind the feature macro.
+
+Update `docs/manual/utilities/delta.md` and `docs/manual/utilities/index.md`
+using the standard manual template.
 ```
 
 ### TSK_0113 — Add `df` and do tests (POSIX.1-2024)
@@ -946,6 +1048,9 @@ each command-line option, operand, and synopsis. Make sure that `stdin`,
 `stdout`, `stderr`, input files, output files, and `V1_chap08` environment
 parameters operate correctly. Do a check of asynchronous signal operation and
 the exit status for each condition.
+
+Update `docs/manual/utilities/df.md` and `docs/manual/utilities/index.md` using
+the standard manual template.
 ```
 
 ### TSK_0114 — Add `diff` and do tests (POSIX.1-2024)
@@ -962,6 +1067,9 @@ each command-line option, operand, and synopsis. Make sure that `stdin`,
 `stdout`, `stderr`, input files, output files, and `V1_chap08` environment
 parameters operate correctly. Do a check of asynchronous signal operation and
 the exit status for each condition.
+
+Update `docs/manual/utilities/diff.md` and `docs/manual/utilities/index.md`
+using the standard manual template.
 ```
 
 ### TSK_0115 — Add `dirname` and do tests (POSIX.1-2024)
@@ -978,6 +1086,9 @@ Include each command-line option, operand, and synopsis. Make sure that `stdin`,
 `stdout`, `stderr`, input files, output files, and `V1_chap08` environment
 parameters operate correctly. Do a check of asynchronous signal operation and
 the exit status for each condition.
+
+Update `docs/manual/utilities/dirname.md` and `docs/manual/utilities/index.md`
+using the standard manual template.
 ```
 
 ### TSK_0116 — Add `du` and do tests (POSIX.1-2024)
@@ -994,6 +1105,9 @@ each command-line option, operand, and synopsis. Make sure that `stdin`,
 `stdout`, `stderr`, input files, output files, and `V1_chap08` environment
 parameters operate correctly. Do a check of asynchronous signal operation and
 the exit status for each condition.
+
+Update `docs/manual/utilities/du.md` and `docs/manual/utilities/index.md` using
+the standard manual template.
 ```
 
 ### TSK_0117 — Add `echo` and do tests (POSIX.1-2024)
@@ -1010,6 +1124,9 @@ each command-line option, operand, and synopsis. Make sure that `stdin`,
 `stdout`, `stderr`, input files, output files, and `V1_chap08` environment
 parameters operate correctly. Do a check of asynchronous signal operation and
 the exit status for each condition.
+
+Update `docs/manual/utilities/echo.md` and `docs/manual/utilities/index.md`
+using the standard manual template.
 ```
 
 ### TSK_0118 — Add `ed` and do tests (POSIX.1-2024)
@@ -1026,6 +1143,9 @@ each command-line option, operand, and synopsis. Make sure that `stdin`,
 `stdout`, `stderr`, input files, output files, and `V1_chap08` environment
 parameters operate correctly. Do a check of asynchronous signal operation and
 the exit status for each condition.
+
+Update `docs/manual/utilities/ed.md` and `docs/manual/utilities/index.md` using
+the standard manual template.
 ```
 
 ### TSK_0119 — Add `env` and do tests (POSIX.1-2024)
@@ -1042,6 +1162,9 @@ each command-line option, operand, and synopsis. Make sure that `stdin`,
 `stdout`, `stderr`, input files, output files, and `V1_chap08` environment
 parameters operate correctly. Do a check of asynchronous signal operation and
 the exit status for each condition.
+
+Update `docs/manual/utilities/env.md` and `docs/manual/utilities/index.md` using
+the standard manual template.
 ```
 
 ### TSK_0120 — Add `ex` and do tests (POSIX.1-2024)
@@ -1059,6 +1182,9 @@ each command-line option, operand, and synopsis. Make sure that `stdin`,
 parameters operate correctly. Do a check of asynchronous signal operation and
 the exit status for each condition. Because this utility is in the UP option
 group, put it behind the feature macro.
+
+Update `docs/manual/utilities/ex.md` and `docs/manual/utilities/index.md` using
+the standard manual template.
 ```
 
 ### TSK_0121 — Add `expand` and do tests (POSIX.1-2024)
@@ -1075,6 +1201,9 @@ Include each command-line option, operand, and synopsis. Make sure that `stdin`,
 `stdout`, `stderr`, input files, output files, and `V1_chap08` environment
 parameters operate correctly. Do a check of asynchronous signal operation and
 the exit status for each condition.
+
+Update `docs/manual/utilities/expand.md` and `docs/manual/utilities/index.md`
+using the standard manual template.
 ```
 
 ### TSK_0122 — Add `expr` and do tests (POSIX.1-2024)
@@ -1091,6 +1220,9 @@ each command-line option, operand, and synopsis. Make sure that `stdin`,
 `stdout`, `stderr`, input files, output files, and `V1_chap08` environment
 parameters operate correctly. Do a check of asynchronous signal operation and
 the exit status for each condition.
+
+Update `docs/manual/utilities/expr.md` and `docs/manual/utilities/index.md`
+using the standard manual template.
 ```
 
 ### TSK_0123 — Add `false` and do tests (POSIX.1-2024)
@@ -1107,6 +1239,9 @@ each command-line option, operand, and synopsis. Make sure that `stdin`,
 `stdout`, `stderr`, input files, output files, and `V1_chap08` environment
 parameters operate correctly. Do a check of asynchronous signal operation and
 the exit status for each condition.
+
+Update `docs/manual/utilities/false.md` and `docs/manual/utilities/index.md`
+using the standard manual template.
 ```
 
 ### TSK_0124 — Add `fc` and do tests (POSIX.1-2024)
@@ -1124,6 +1259,9 @@ each command-line option, operand, and synopsis. Make sure that `stdin`,
 parameters operate correctly. Do a check of asynchronous signal operation and
 the exit status for each condition. Because this utility is in the UP option
 group, put it behind the feature macro.
+
+Update `docs/manual/utilities/builtins/fc.md` and
+`docs/manual/utilities/builtins/index.md` using the standard manual template.
 ```
 
 ### TSK_0125 — Add `fg` and do tests (POSIX.1-2024)
@@ -1141,6 +1279,9 @@ each command-line option, operand, and synopsis. Make sure that `stdin`,
 parameters operate correctly. Do a check of asynchronous signal operation and
 the exit status for each condition. Because this utility is in the UP option
 group, put it behind the feature macro.
+
+Update `docs/manual/utilities/builtins/fg.md` and
+`docs/manual/utilities/builtins/index.md` using the standard manual template.
 ```
 
 ### TSK_0126 — Add `file` and do tests (POSIX.1-2024)
@@ -1157,6 +1298,9 @@ each command-line option, operand, and synopsis. Make sure that `stdin`,
 `stdout`, `stderr`, input files, output files, and `V1_chap08` environment
 parameters operate correctly. Do a check of asynchronous signal operation and
 the exit status for each condition.
+
+Update `docs/manual/utilities/file.md` and `docs/manual/utilities/index.md`
+using the standard manual template.
 ```
 
 ### TSK_0127 — Add `find` and do tests (POSIX.1-2024)
@@ -1173,6 +1317,9 @@ each command-line option, operand, and synopsis. Make sure that `stdin`,
 `stdout`, `stderr`, input files, output files, and `V1_chap08` environment
 parameters operate correctly. Do a check of asynchronous signal operation and
 the exit status for each condition.
+
+Update `docs/manual/utilities/find.md` and `docs/manual/utilities/index.md`
+using the standard manual template.
 ```
 
 ### TSK_0128 — Add `fold` and do tests (POSIX.1-2024)
@@ -1189,6 +1336,9 @@ each command-line option, operand, and synopsis. Make sure that `stdin`,
 `stdout`, `stderr`, input files, output files, and `V1_chap08` environment
 parameters operate correctly. Do a check of asynchronous signal operation and
 the exit status for each condition.
+
+Update `docs/manual/utilities/fold.md` and `docs/manual/utilities/index.md`
+using the standard manual template.
 ```
 
 ### TSK_0129 — Add `fuser` and do tests (POSIX.1-2024)
@@ -1206,6 +1356,9 @@ each command-line option, operand, and synopsis. Make sure that `stdin`,
 parameters operate correctly. Do a check of asynchronous signal operation and
 the exit status for each condition. Because this utility is in the XSI option
 group, put it behind the feature macro.
+
+Update `docs/manual/utilities/fuser.md` and `docs/manual/utilities/index.md`
+using the standard manual template.
 ```
 
 ### TSK_0130 — Add `gencat` and do tests (POSIX.1-2024)
@@ -1222,6 +1375,9 @@ Include each command-line option, operand, and synopsis. Make sure that `stdin`,
 `stdout`, `stderr`, input files, output files, and `V1_chap08` environment
 parameters operate correctly. Do a check of asynchronous signal operation and
 the exit status for each condition.
+
+Update `docs/manual/utilities/gencat.md` and `docs/manual/utilities/index.md`
+using the standard manual template.
 ```
 
 ### TSK_0131 — Add `get` and do tests (POSIX.1-2024)
@@ -1239,6 +1395,9 @@ each command-line option, operand, and synopsis. Make sure that `stdin`,
 parameters operate correctly. Do a check of asynchronous signal operation and
 the exit status for each condition. Because this utility is in the XSI option
 group, put it behind the feature macro.
+
+Update `docs/manual/utilities/get.md` and `docs/manual/utilities/index.md` using
+the standard manual template.
 ```
 
 ### TSK_0132 — Add `getconf` and do tests (POSIX.1-2024)
@@ -1255,6 +1414,9 @@ Include each command-line option, operand, and synopsis. Make sure that `stdin`,
 `stdout`, `stderr`, input files, output files, and `V1_chap08` environment
 parameters operate correctly. Do a check of asynchronous signal operation and
 the exit status for each condition.
+
+Update `docs/manual/utilities/getconf.md` and `docs/manual/utilities/index.md`
+using the standard manual template.
 ```
 
 ### TSK_0133 — Add `getopts` and do tests (POSIX.1-2024)
@@ -1271,6 +1433,9 @@ Include each command-line option, operand, and synopsis. Make sure that `stdin`,
 `stdout`, `stderr`, input files, output files, and `V1_chap08` environment
 parameters operate correctly. Do a check of asynchronous signal operation and
 the exit status for each condition.
+
+Update `docs/manual/utilities/builtins/getopts.md` and
+`docs/manual/utilities/builtins/index.md` using the standard manual template.
 ```
 
 ### TSK_0134 — Add `gettext` and do tests (POSIX.1-2024)
@@ -1287,6 +1452,9 @@ Include each command-line option, operand, and synopsis. Make sure that `stdin`,
 `stdout`, `stderr`, input files, output files, and `V1_chap08` environment
 parameters operate correctly. Do a check of asynchronous signal operation and
 the exit status for each condition.
+
+Update `docs/manual/utilities/gettext.md` and `docs/manual/utilities/index.md`
+using the standard manual template.
 ```
 
 ### TSK_0135 — Add `grep` and do tests (POSIX.1-2024)
@@ -1303,6 +1471,9 @@ each command-line option, operand, and synopsis. Make sure that `stdin`,
 `stdout`, `stderr`, input files, output files, and `V1_chap08` environment
 parameters operate correctly. Do a check of asynchronous signal operation and
 the exit status for each condition.
+
+Update `docs/manual/utilities/grep.md` and `docs/manual/utilities/index.md`
+using the standard manual template.
 ```
 
 ### TSK_0136 — Add `hash` and do tests (POSIX.1-2024)
@@ -1319,6 +1490,9 @@ each command-line option, operand, and synopsis. Make sure that `stdin`,
 `stdout`, `stderr`, input files, output files, and `V1_chap08` environment
 parameters operate correctly. Do a check of asynchronous signal operation and
 the exit status for each condition.
+
+Update `docs/manual/utilities/builtins/hash.md` and
+`docs/manual/utilities/builtins/index.md` using the standard manual template.
 ```
 
 ### TSK_0137 — Add `head` and do tests (POSIX.1-2024)
@@ -1335,6 +1509,9 @@ each command-line option, operand, and synopsis. Make sure that `stdin`,
 `stdout`, `stderr`, input files, output files, and `V1_chap08` environment
 parameters operate correctly. Do a check of asynchronous signal operation and
 the exit status for each condition.
+
+Update `docs/manual/utilities/head.md` and `docs/manual/utilities/index.md`
+using the standard manual template.
 ```
 
 ### TSK_0138 — Add `iconv` and do tests (POSIX.1-2024)
@@ -1351,6 +1528,9 @@ each command-line option, operand, and synopsis. Make sure that `stdin`,
 `stdout`, `stderr`, input files, output files, and `V1_chap08` environment
 parameters operate correctly. Do a check of asynchronous signal operation and
 the exit status for each condition.
+
+Update `docs/manual/utilities/iconv.md` and `docs/manual/utilities/index.md`
+using the standard manual template.
 ```
 
 ### TSK_0139 — Add `id` and do tests (POSIX.1-2024)
@@ -1367,6 +1547,9 @@ each command-line option, operand, and synopsis. Make sure that `stdin`,
 `stdout`, `stderr`, input files, output files, and `V1_chap08` environment
 parameters operate correctly. Do a check of asynchronous signal operation and
 the exit status for each condition.
+
+Update `docs/manual/utilities/id.md` and `docs/manual/utilities/index.md` using
+the standard manual template.
 ```
 
 ### TSK_0140 — Add `ipcrm` and do tests (POSIX.1-2024)
@@ -1384,6 +1567,9 @@ each command-line option, operand, and synopsis. Make sure that `stdin`,
 parameters operate correctly. Do a check of asynchronous signal operation and
 the exit status for each condition. Because this utility is in the XSI option
 group, put it behind the feature macro.
+
+Update `docs/manual/utilities/ipcrm.md` and `docs/manual/utilities/index.md`
+using the standard manual template.
 ```
 
 ### TSK_0141 — Add `ipcs` and do tests (POSIX.1-2024)
@@ -1401,6 +1587,9 @@ each command-line option, operand, and synopsis. Make sure that `stdin`,
 parameters operate correctly. Do a check of asynchronous signal operation and
 the exit status for each condition. Because this utility is in the XSI option
 group, put it behind the feature macro.
+
+Update `docs/manual/utilities/ipcs.md` and `docs/manual/utilities/index.md`
+using the standard manual template.
 ```
 
 ### TSK_0142 — Add `jobs` and do tests (POSIX.1-2024)
@@ -1418,6 +1607,9 @@ each command-line option, operand, and synopsis. Make sure that `stdin`,
 parameters operate correctly. Do a check of asynchronous signal operation and
 the exit status for each condition. Because this utility is in the UP option
 group, put it behind the feature macro.
+
+Update `docs/manual/utilities/builtins/jobs.md` and
+`docs/manual/utilities/builtins/index.md` using the standard manual template.
 ```
 
 ### TSK_0143 — Add `join` and do tests (POSIX.1-2024)
@@ -1434,6 +1626,9 @@ each command-line option, operand, and synopsis. Make sure that `stdin`,
 `stdout`, `stderr`, input files, output files, and `V1_chap08` environment
 parameters operate correctly. Do a check of asynchronous signal operation and
 the exit status for each condition.
+
+Update `docs/manual/utilities/join.md` and `docs/manual/utilities/index.md`
+using the standard manual template.
 ```
 
 ### TSK_0144 — Add `kill` and do tests (POSIX.1-2024)
@@ -1451,6 +1646,9 @@ each command-line option, operand, and synopsis. Make sure that `stdin`,
 parameters operate correctly. Do a check of asynchronous signal operation and
 the exit status for each condition. Because this utility is in the XSI option
 group, put it behind the feature macro.
+
+Update `docs/manual/utilities/kill.md` and `docs/manual/utilities/index.md`
+using the standard manual template.
 ```
 
 ### TSK_0145 — Add `lex` and do tests (POSIX.1-2024)
@@ -1468,6 +1666,9 @@ each command-line option, operand, and synopsis. Make sure that `stdin`,
 parameters operate correctly. Do a check of asynchronous signal operation and
 the exit status for each condition. Because this utility is in the CD option
 group, put it behind the feature macro.
+
+Update `docs/manual/utilities/lex.md` and `docs/manual/utilities/index.md` using
+the standard manual template.
 ```
 
 ### TSK_0146 — Add `link` and do tests (POSIX.1-2024)
@@ -1485,6 +1686,9 @@ each command-line option, operand, and synopsis. Make sure that `stdin`,
 parameters operate correctly. Do a check of asynchronous signal operation and
 the exit status for each condition. Because this utility is in the XSI option
 group, put it behind the feature macro.
+
+Update `docs/manual/utilities/link.md` and `docs/manual/utilities/index.md`
+using the standard manual template.
 ```
 
 ### TSK_0147 — Add `ln` and do tests (POSIX.1-2024)
@@ -1501,6 +1705,9 @@ each command-line option, operand, and synopsis. Make sure that `stdin`,
 `stdout`, `stderr`, input files, output files, and `V1_chap08` environment
 parameters operate correctly. Do a check of asynchronous signal operation and
 the exit status for each condition.
+
+Update `docs/manual/utilities/ln.md` and `docs/manual/utilities/index.md` using
+the standard manual template.
 ```
 
 ### TSK_0148 — Add `locale` and do tests (POSIX.1-2024)
@@ -1517,6 +1724,9 @@ Include each command-line option, operand, and synopsis. Make sure that `stdin`,
 `stdout`, `stderr`, input files, output files, and `V1_chap08` environment
 parameters operate correctly. Do a check of asynchronous signal operation and
 the exit status for each condition.
+
+Update `docs/manual/utilities/locale.md` and `docs/manual/utilities/index.md`
+using the standard manual template.
 ```
 
 ### TSK_0149 — Add `localedef` and do tests (POSIX.1-2024)
@@ -1533,6 +1743,9 @@ Include each command-line option, operand, and synopsis. Make sure that `stdin`,
 `stdout`, `stderr`, input files, output files, and `V1_chap08` environment
 parameters operate correctly. Do a check of asynchronous signal operation and
 the exit status for each condition.
+
+Update `docs/manual/utilities/localedef.md` and `docs/manual/utilities/index.md`
+using the standard manual template.
 ```
 
 ### TSK_0150 — Add `logger` and do tests (POSIX.1-2024)
@@ -1549,6 +1762,9 @@ Include each command-line option, operand, and synopsis. Make sure that `stdin`,
 `stdout`, `stderr`, input files, output files, and `V1_chap08` environment
 parameters operate correctly. Do a check of asynchronous signal operation and
 the exit status for each condition.
+
+Update `docs/manual/utilities/logger.md` and `docs/manual/utilities/index.md`
+using the standard manual template.
 ```
 
 ### TSK_0151 — Add `logname` and do tests (POSIX.1-2024)
@@ -1565,6 +1781,9 @@ Include each command-line option, operand, and synopsis. Make sure that `stdin`,
 `stdout`, `stderr`, input files, output files, and `V1_chap08` environment
 parameters operate correctly. Do a check of asynchronous signal operation and
 the exit status for each condition.
+
+Update `docs/manual/utilities/logname.md` and `docs/manual/utilities/index.md`
+using the standard manual template.
 ```
 
 ### TSK_0152 — Add `lp` and do tests (POSIX.1-2024)
@@ -1581,6 +1800,9 @@ each command-line option, operand, and synopsis. Make sure that `stdin`,
 `stdout`, `stderr`, input files, output files, and `V1_chap08` environment
 parameters operate correctly. Do a check of asynchronous signal operation and
 the exit status for each condition.
+
+Update `docs/manual/utilities/lp.md` and `docs/manual/utilities/index.md` using
+the standard manual template.
 ```
 
 ### TSK_0153 — Add `ls` and do tests (POSIX.1-2024)
@@ -1597,6 +1819,9 @@ each command-line option, operand, and synopsis. Make sure that `stdin`,
 `stdout`, `stderr`, input files, output files, and `V1_chap08` environment
 parameters operate correctly. Do a check of asynchronous signal operation and
 the exit status for each condition.
+
+Update `docs/manual/utilities/ls.md` and `docs/manual/utilities/index.md` using
+the standard manual template.
 ```
 
 ### TSK_0154 — Add `m4` and do tests (POSIX.1-2024)
@@ -1613,6 +1838,9 @@ each command-line option, operand, and synopsis. Make sure that `stdin`,
 `stdout`, `stderr`, input files, output files, and `V1_chap08` environment
 parameters operate correctly. Do a check of asynchronous signal operation and
 the exit status for each condition.
+
+Update `docs/manual/utilities/m4.md` and `docs/manual/utilities/index.md` using
+the standard manual template.
 ```
 
 ### TSK_0155 — Add `mailx` and do tests (POSIX.1-2024)
@@ -1629,6 +1857,9 @@ each command-line option, operand, and synopsis. Make sure that `stdin`,
 `stdout`, `stderr`, input files, output files, and `V1_chap08` environment
 parameters operate correctly. Do a check of asynchronous signal operation and
 the exit status for each condition.
+
+Update `docs/manual/utilities/mailx.md` and `docs/manual/utilities/index.md`
+using the standard manual template.
 ```
 
 ### TSK_0156 — Add `make` and do tests (POSIX.1-2024)
@@ -1646,6 +1877,9 @@ each command-line option, operand, and synopsis. Make sure that `stdin`,
 parameters operate correctly. Do a check of asynchronous signal operation and
 the exit status for each condition. Because this utility is in the SD option
 group, put it behind the feature macro.
+
+Update `docs/manual/utilities/make.md` and `docs/manual/utilities/index.md`
+using the standard manual template.
 ```
 
 ### TSK_0157 — Add `man` and do tests (POSIX.1-2024)
@@ -1663,6 +1897,9 @@ each command-line option, operand, and synopsis. Make sure that `stdin`,
 parameters operate correctly. Do a check of asynchronous signal operation and
 the exit status for each condition. Because this utility is in the UP option
 group, put it behind the feature macro.
+
+Update `docs/manual/utilities/man.md` and `docs/manual/utilities/index.md` using
+the standard manual template.
 ```
 
 ### TSK_0158 — Add `mesg` and do tests (POSIX.1-2024)
@@ -1679,6 +1916,9 @@ each command-line option, operand, and synopsis. Make sure that `stdin`,
 `stdout`, `stderr`, input files, output files, and `V1_chap08` environment
 parameters operate correctly. Do a check of asynchronous signal operation and
 the exit status for each condition.
+
+Update `docs/manual/utilities/mesg.md` and `docs/manual/utilities/index.md`
+using the standard manual template.
 ```
 
 ### TSK_0159 — Add `mkdir` and do tests (POSIX.1-2024)
@@ -1695,6 +1935,9 @@ each command-line option, operand, and synopsis. Make sure that `stdin`,
 `stdout`, `stderr`, input files, output files, and `V1_chap08` environment
 parameters operate correctly. Do a check of asynchronous signal operation and
 the exit status for each condition.
+
+Update `docs/manual/utilities/mkdir.md` and `docs/manual/utilities/index.md`
+using the standard manual template.
 ```
 
 ### TSK_0160 — Add `mkfifo` and do tests (POSIX.1-2024)
@@ -1711,6 +1954,9 @@ Include each command-line option, operand, and synopsis. Make sure that `stdin`,
 `stdout`, `stderr`, input files, output files, and `V1_chap08` environment
 parameters operate correctly. Do a check of asynchronous signal operation and
 the exit status for each condition.
+
+Update `docs/manual/utilities/mkfifo.md` and `docs/manual/utilities/index.md`
+using the standard manual template.
 ```
 
 ### TSK_0161 — Add `more` and do tests (POSIX.1-2024)
@@ -1728,6 +1974,9 @@ each command-line option, operand, and synopsis. Make sure that `stdin`,
 parameters operate correctly. Do a check of asynchronous signal operation and
 the exit status for each condition. Because this utility is in the UP option
 group, put it behind the feature macro.
+
+Update `docs/manual/utilities/more.md` and `docs/manual/utilities/index.md`
+using the standard manual template.
 ```
 
 ### TSK_0162 — Add `msgfmt` and do tests (POSIX.1-2024)
@@ -1744,6 +1993,9 @@ Include each command-line option, operand, and synopsis. Make sure that `stdin`,
 `stdout`, `stderr`, input files, output files, and `V1_chap08` environment
 parameters operate correctly. Do a check of asynchronous signal operation and
 the exit status for each condition.
+
+Update `docs/manual/utilities/msgfmt.md` and `docs/manual/utilities/index.md`
+using the standard manual template.
 ```
 
 ### TSK_0163 — Add `mv` and do tests (POSIX.1-2024)
@@ -1760,6 +2012,9 @@ each command-line option, operand, and synopsis. Make sure that `stdin`,
 `stdout`, `stderr`, input files, output files, and `V1_chap08` environment
 parameters operate correctly. Do a check of asynchronous signal operation and
 the exit status for each condition.
+
+Update `docs/manual/utilities/mv.md` and `docs/manual/utilities/index.md` using
+the standard manual template.
 ```
 
 ### TSK_0164 — Add `newgrp` and do tests (POSIX.1-2024)
@@ -1776,6 +2031,9 @@ Include each command-line option, operand, and synopsis. Make sure that `stdin`,
 `stdout`, `stderr`, input files, output files, and `V1_chap08` environment
 parameters operate correctly. Do a check of asynchronous signal operation and
 the exit status for each condition.
+
+Update `docs/manual/utilities/newgrp.md` and `docs/manual/utilities/index.md`
+using the standard manual template.
 ```
 
 ### TSK_0165 — Add `ngettext` and do tests (POSIX.1-2024)
@@ -1792,6 +2050,9 @@ Include each command-line option, operand, and synopsis. Make sure that `stdin`,
 `stdout`, `stderr`, input files, output files, and `V1_chap08` environment
 parameters operate correctly. Do a check of asynchronous signal operation and
 the exit status for each condition.
+
+Update `docs/manual/utilities/ngettext.md` and `docs/manual/utilities/index.md`
+using the standard manual template.
 ```
 
 ### TSK_0166 — Add `nice` and do tests (POSIX.1-2024)
@@ -1808,6 +2069,9 @@ each command-line option, operand, and synopsis. Make sure that `stdin`,
 `stdout`, `stderr`, input files, output files, and `V1_chap08` environment
 parameters operate correctly. Do a check of asynchronous signal operation and
 the exit status for each condition.
+
+Update `docs/manual/utilities/nice.md` and `docs/manual/utilities/index.md`
+using the standard manual template.
 ```
 
 ### TSK_0167 — Add `nl` and do tests (POSIX.1-2024)
@@ -1825,6 +2089,9 @@ each command-line option, operand, and synopsis. Make sure that `stdin`,
 parameters operate correctly. Do a check of asynchronous signal operation and
 the exit status for each condition. Because this utility is in the XSI option
 group, put it behind the feature macro.
+
+Update `docs/manual/utilities/nl.md` and `docs/manual/utilities/index.md` using
+the standard manual template.
 ```
 
 ### TSK_0168 — Add `nm` and do tests (POSIX.1-2024)
@@ -1842,6 +2109,9 @@ each command-line option, operand, and synopsis. Make sure that `stdin`,
 parameters operate correctly. Do a check of asynchronous signal operation and
 the exit status for each condition. Because this utility is in the XSI option
 group, put it behind the feature macro.
+
+Update `docs/manual/utilities/nm.md` and `docs/manual/utilities/index.md` using
+the standard manual template.
 ```
 
 ### TSK_0169 — Add `nohup` and do tests (POSIX.1-2024)
@@ -1858,6 +2128,9 @@ each command-line option, operand, and synopsis. Make sure that `stdin`,
 `stdout`, `stderr`, input files, output files, and `V1_chap08` environment
 parameters operate correctly. Do a check of asynchronous signal operation and
 the exit status for each condition.
+
+Update `docs/manual/utilities/nohup.md` and `docs/manual/utilities/index.md`
+using the standard manual template.
 ```
 
 ### TSK_0170 — Add `od` and do tests (POSIX.1-2024)
@@ -1875,6 +2148,9 @@ each command-line option, operand, and synopsis. Make sure that `stdin`,
 parameters operate correctly. Do a check of asynchronous signal operation and
 the exit status for each condition. Because this utility is in the XSI option
 group, put it behind the feature macro.
+
+Update `docs/manual/utilities/od.md` and `docs/manual/utilities/index.md` using
+the standard manual template.
 ```
 
 ### TSK_0171 — Add `paste` and do tests (POSIX.1-2024)
@@ -1891,6 +2167,9 @@ each command-line option, operand, and synopsis. Make sure that `stdin`,
 `stdout`, `stderr`, input files, output files, and `V1_chap08` environment
 parameters operate correctly. Do a check of asynchronous signal operation and
 the exit status for each condition.
+
+Update `docs/manual/utilities/paste.md` and `docs/manual/utilities/index.md`
+using the standard manual template.
 ```
 
 ### TSK_0172 — Add `patch` and do tests (POSIX.1-2024)
@@ -1907,6 +2186,9 @@ each command-line option, operand, and synopsis. Make sure that `stdin`,
 `stdout`, `stderr`, input files, output files, and `V1_chap08` environment
 parameters operate correctly. Do a check of asynchronous signal operation and
 the exit status for each condition.
+
+Update `docs/manual/utilities/patch.md` and `docs/manual/utilities/index.md`
+using the standard manual template.
 ```
 
 ### TSK_0173 — Add `pathchk` and do tests (POSIX.1-2024)
@@ -1923,6 +2205,9 @@ Include each command-line option, operand, and synopsis. Make sure that `stdin`,
 `stdout`, `stderr`, input files, output files, and `V1_chap08` environment
 parameters operate correctly. Do a check of asynchronous signal operation and
 the exit status for each condition.
+
+Update `docs/manual/utilities/pathchk.md` and `docs/manual/utilities/index.md`
+using the standard manual template.
 ```
 
 ### TSK_0174 — Add `pax` and do tests (POSIX.1-2024)
@@ -1939,6 +2224,9 @@ each command-line option, operand, and synopsis. Make sure that `stdin`,
 `stdout`, `stderr`, input files, output files, and `V1_chap08` environment
 parameters operate correctly. Do a check of asynchronous signal operation and
 the exit status for each condition.
+
+Update `docs/manual/utilities/pax.md` and `docs/manual/utilities/index.md` using
+the standard manual template.
 ```
 
 ### TSK_0175 — Add `pr` and do tests (POSIX.1-2024)
@@ -1955,6 +2243,9 @@ each command-line option, operand, and synopsis. Make sure that `stdin`,
 `stdout`, `stderr`, input files, output files, and `V1_chap08` environment
 parameters operate correctly. Do a check of asynchronous signal operation and
 the exit status for each condition.
+
+Update `docs/manual/utilities/pr.md` and `docs/manual/utilities/index.md` using
+the standard manual template.
 ```
 
 ### TSK_0176 — Add `printf` and do tests (POSIX.1-2024)
@@ -1971,6 +2262,9 @@ Include each command-line option, operand, and synopsis. Make sure that `stdin`,
 `stdout`, `stderr`, input files, output files, and `V1_chap08` environment
 parameters operate correctly. Do a check of asynchronous signal operation and
 the exit status for each condition.
+
+Update `docs/manual/utilities/printf.md` and `docs/manual/utilities/index.md`
+using the standard manual template.
 ```
 
 ### TSK_0177 — Add `prs` and do tests (POSIX.1-2024)
@@ -1988,6 +2282,9 @@ each command-line option, operand, and synopsis. Make sure that `stdin`,
 parameters operate correctly. Do a check of asynchronous signal operation and
 the exit status for each condition. Because this utility is in the XSI option
 group, put it behind the feature macro.
+
+Update `docs/manual/utilities/prs.md` and `docs/manual/utilities/index.md` using
+the standard manual template.
 ```
 
 ### TSK_0178 — Add `ps` and do tests (POSIX.1-2024)
@@ -2004,6 +2301,9 @@ each command-line option, operand, and synopsis. Make sure that `stdin`,
 `stdout`, `stderr`, input files, output files, and `V1_chap08` environment
 parameters operate correctly. Do a check of asynchronous signal operation and
 the exit status for each condition.
+
+Update `docs/manual/utilities/ps.md` and `docs/manual/utilities/index.md` using
+the standard manual template.
 ```
 
 ### TSK_0179 — Add `pwd` and do tests (POSIX.1-2024)
@@ -2020,6 +2320,9 @@ each command-line option, operand, and synopsis. Make sure that `stdin`,
 `stdout`, `stderr`, input files, output files, and `V1_chap08` environment
 parameters operate correctly. Do a check of asynchronous signal operation and
 the exit status for each condition.
+
+Update `docs/manual/utilities/pwd.md` and `docs/manual/utilities/index.md` using
+the standard manual template.
 ```
 
 ### TSK_0180 — Add `read` and do tests (POSIX.1-2024)
@@ -2036,6 +2339,9 @@ each command-line option, operand, and synopsis. Make sure that `stdin`,
 `stdout`, `stderr`, input files, output files, and `V1_chap08` environment
 parameters operate correctly. Do a check of asynchronous signal operation and
 the exit status for each condition.
+
+Update `docs/manual/utilities/builtins/read.md` and
+`docs/manual/utilities/builtins/index.md` using the standard manual template.
 ```
 
 ### TSK_0181 — Add `readlink` and do tests (POSIX.1-2024)
@@ -2052,6 +2358,9 @@ Include each command-line option, operand, and synopsis. Make sure that `stdin`,
 `stdout`, `stderr`, input files, output files, and `V1_chap08` environment
 parameters operate correctly. Do a check of asynchronous signal operation and
 the exit status for each condition.
+
+Update `docs/manual/utilities/readlink.md` and `docs/manual/utilities/index.md`
+using the standard manual template.
 ```
 
 ### TSK_0182 — Add `realpath` and do tests (POSIX.1-2024)
@@ -2068,6 +2377,9 @@ Include each command-line option, operand, and synopsis. Make sure that `stdin`,
 `stdout`, `stderr`, input files, output files, and `V1_chap08` environment
 parameters operate correctly. Do a check of asynchronous signal operation and
 the exit status for each condition.
+
+Update `docs/manual/utilities/realpath.md` and `docs/manual/utilities/index.md`
+using the standard manual template.
 ```
 
 ### TSK_0183 — Add `renice` and do tests (POSIX.1-2024)
@@ -2084,6 +2396,9 @@ Include each command-line option, operand, and synopsis. Make sure that `stdin`,
 `stdout`, `stderr`, input files, output files, and `V1_chap08` environment
 parameters operate correctly. Do a check of asynchronous signal operation and
 the exit status for each condition.
+
+Update `docs/manual/utilities/renice.md` and `docs/manual/utilities/index.md`
+using the standard manual template.
 ```
 
 ### TSK_0184 — Add `rm` and do tests (POSIX.1-2024)
@@ -2100,6 +2415,9 @@ each command-line option, operand, and synopsis. Make sure that `stdin`,
 `stdout`, `stderr`, input files, output files, and `V1_chap08` environment
 parameters operate correctly. Do a check of asynchronous signal operation and
 the exit status for each condition.
+
+Update `docs/manual/utilities/rm.md` and `docs/manual/utilities/index.md` using
+the standard manual template.
 ```
 
 ### TSK_0185 — Add `rmdel` and do tests (POSIX.1-2024)
@@ -2117,6 +2435,9 @@ each command-line option, operand, and synopsis. Make sure that `stdin`,
 parameters operate correctly. Do a check of asynchronous signal operation and
 the exit status for each condition. Because this utility is in the XSI option
 group, put it behind the feature macro.
+
+Update `docs/manual/utilities/rmdel.md` and `docs/manual/utilities/index.md`
+using the standard manual template.
 ```
 
 ### TSK_0186 — Add `rmdir` and do tests (POSIX.1-2024)
@@ -2133,6 +2454,9 @@ each command-line option, operand, and synopsis. Make sure that `stdin`,
 `stdout`, `stderr`, input files, output files, and `V1_chap08` environment
 parameters operate correctly. Do a check of asynchronous signal operation and
 the exit status for each condition.
+
+Update `docs/manual/utilities/rmdir.md` and `docs/manual/utilities/index.md`
+using the standard manual template.
 ```
 
 ### TSK_0187 — Add `sact` and do tests (POSIX.1-2024)
@@ -2150,6 +2474,9 @@ each command-line option, operand, and synopsis. Make sure that `stdin`,
 parameters operate correctly. Do a check of asynchronous signal operation and
 the exit status for each condition. Because this utility is in the XSI option
 group, put it behind the feature macro.
+
+Update `docs/manual/utilities/sact.md` and `docs/manual/utilities/index.md`
+using the standard manual template.
 ```
 
 ### TSK_0188 — Add `sccs` and do tests (POSIX.1-2024)
@@ -2167,6 +2494,9 @@ each command-line option, operand, and synopsis. Make sure that `stdin`,
 parameters operate correctly. Do a check of asynchronous signal operation and
 the exit status for each condition. Because this utility is in the XSI option
 group, put it behind the feature macro.
+
+Update `docs/manual/utilities/sccs.md` and `docs/manual/utilities/index.md`
+using the standard manual template.
 ```
 
 ### TSK_0189 — Add `sed` and do tests (POSIX.1-2024)
@@ -2183,6 +2513,9 @@ each command-line option, operand, and synopsis. Make sure that `stdin`,
 `stdout`, `stderr`, input files, output files, and `V1_chap08` environment
 parameters operate correctly. Do a check of asynchronous signal operation and
 the exit status for each condition.
+
+Update `docs/manual/utilities/sed.md` and `docs/manual/utilities/index.md` using
+the standard manual template.
 ```
 
 ### TSK_0190 — Add `sh` and do tests (POSIX.1-2024)
@@ -2199,6 +2532,9 @@ each command-line option, operand, and synopsis. Make sure that `stdin`,
 `stdout`, `stderr`, input files, output files, and `V1_chap08` environment
 parameters operate correctly. Do a check of asynchronous signal operation and
 the exit status for each condition.
+
+Update `docs/manual/utilities/sh.md` and `docs/manual/utilities/index.md` using
+the standard manual template.
 ```
 
 ### TSK_0191 — Add `sleep` and do tests (POSIX.1-2024)
@@ -2215,6 +2551,9 @@ each command-line option, operand, and synopsis. Make sure that `stdin`,
 `stdout`, `stderr`, input files, output files, and `V1_chap08` environment
 parameters operate correctly. Do a check of asynchronous signal operation and
 the exit status for each condition.
+
+Update `docs/manual/utilities/sleep.md` and `docs/manual/utilities/index.md`
+using the standard manual template.
 ```
 
 ### TSK_0192 — Add `sort` and do tests (POSIX.1-2024)
@@ -2231,6 +2570,9 @@ each command-line option, operand, and synopsis. Make sure that `stdin`,
 `stdout`, `stderr`, input files, output files, and `V1_chap08` environment
 parameters operate correctly. Do a check of asynchronous signal operation and
 the exit status for each condition.
+
+Update `docs/manual/utilities/sort.md` and `docs/manual/utilities/index.md`
+using the standard manual template.
 ```
 
 ### TSK_0193 — Add `split` and do tests (POSIX.1-2024)
@@ -2247,6 +2589,9 @@ each command-line option, operand, and synopsis. Make sure that `stdin`,
 `stdout`, `stderr`, input files, output files, and `V1_chap08` environment
 parameters operate correctly. Do a check of asynchronous signal operation and
 the exit status for each condition.
+
+Update `docs/manual/utilities/split.md` and `docs/manual/utilities/index.md`
+using the standard manual template.
 ```
 
 ### TSK_0194 — Add `strings` and do tests (POSIX.1-2024)
@@ -2263,6 +2608,9 @@ Include each command-line option, operand, and synopsis. Make sure that `stdin`,
 `stdout`, `stderr`, input files, output files, and `V1_chap08` environment
 parameters operate correctly. Do a check of asynchronous signal operation and
 the exit status for each condition.
+
+Update `docs/manual/utilities/strings.md` and `docs/manual/utilities/index.md`
+using the standard manual template.
 ```
 
 ### TSK_0195 — Add `strip` and do tests (POSIX.1-2024)
@@ -2280,6 +2628,9 @@ each command-line option, operand, and synopsis. Make sure that `stdin`,
 parameters operate correctly. Do a check of asynchronous signal operation and
 the exit status for each condition. Because this utility is in the SD option
 group, put it behind the feature macro.
+
+Update `docs/manual/utilities/strip.md` and `docs/manual/utilities/index.md`
+using the standard manual template.
 ```
 
 ### TSK_0196 — Add `stty` and do tests (POSIX.1-2024)
@@ -2296,6 +2647,9 @@ each command-line option, operand, and synopsis. Make sure that `stdin`,
 `stdout`, `stderr`, input files, output files, and `V1_chap08` environment
 parameters operate correctly. Do a check of asynchronous signal operation and
 the exit status for each condition.
+
+Update `docs/manual/utilities/stty.md` and `docs/manual/utilities/index.md`
+using the standard manual template.
 ```
 
 ### TSK_0197 — Add `tabs` and do tests (POSIX.1-2024)
@@ -2312,6 +2666,9 @@ each command-line option, operand, and synopsis. Make sure that `stdin`,
 `stdout`, `stderr`, input files, output files, and `V1_chap08` environment
 parameters operate correctly. Do a check of asynchronous signal operation and
 the exit status for each condition.
+
+Update `docs/manual/utilities/tabs.md` and `docs/manual/utilities/index.md`
+using the standard manual template.
 ```
 
 ### TSK_0198 — Add `tail` and do tests (POSIX.1-2024)
@@ -2328,6 +2685,9 @@ each command-line option, operand, and synopsis. Make sure that `stdin`,
 `stdout`, `stderr`, input files, output files, and `V1_chap08` environment
 parameters operate correctly. Do a check of asynchronous signal operation and
 the exit status for each condition.
+
+Update `docs/manual/utilities/tail.md` and `docs/manual/utilities/index.md`
+using the standard manual template.
 ```
 
 ### TSK_0199 — Add `talk` and do tests (POSIX.1-2024)
@@ -2345,6 +2705,9 @@ each command-line option, operand, and synopsis. Make sure that `stdin`,
 parameters operate correctly. Do a check of asynchronous signal operation and
 the exit status for each condition. Because this utility is in the UP option
 group, put it behind the feature macro.
+
+Update `docs/manual/utilities/talk.md` and `docs/manual/utilities/index.md`
+using the standard manual template.
 ```
 
 ### TSK_0200 — Add `tee` and do tests (POSIX.1-2024)
@@ -2361,6 +2724,9 @@ each command-line option, operand, and synopsis. Make sure that `stdin`,
 `stdout`, `stderr`, input files, output files, and `V1_chap08` environment
 parameters operate correctly. Do a check of asynchronous signal operation and
 the exit status for each condition.
+
+Update `docs/manual/utilities/tee.md` and `docs/manual/utilities/index.md` using
+the standard manual template.
 ```
 
 ### TSK_0201 — Add `test` and do tests (POSIX.1-2024)
@@ -2377,6 +2743,9 @@ each command-line option, operand, and synopsis. Make sure that `stdin`,
 `stdout`, `stderr`, input files, output files, and `V1_chap08` environment
 parameters operate correctly. Do a check of asynchronous signal operation and
 the exit status for each condition.
+
+Update `docs/manual/utilities/test.md` and `docs/manual/utilities/index.md`
+using the standard manual template.
 ```
 
 ### TSK_0202 — Add `time` and do tests (POSIX.1-2024)
@@ -2393,6 +2762,9 @@ each command-line option, operand, and synopsis. Make sure that `stdin`,
 `stdout`, `stderr`, input files, output files, and `V1_chap08` environment
 parameters operate correctly. Do a check of asynchronous signal operation and
 the exit status for each condition.
+
+Update `docs/manual/utilities/time.md` and `docs/manual/utilities/index.md`
+using the standard manual template.
 ```
 
 ### TSK_0203 — Add `timeout` and do tests (POSIX.1-2024)
@@ -2409,6 +2781,9 @@ Include each command-line option, operand, and synopsis. Make sure that `stdin`,
 `stdout`, `stderr`, input files, output files, and `V1_chap08` environment
 parameters operate correctly. Do a check of asynchronous signal operation and
 the exit status for each condition.
+
+Update `docs/manual/utilities/timeout.md` and `docs/manual/utilities/index.md`
+using the standard manual template.
 ```
 
 ### TSK_0204 — Add `touch` and do tests (POSIX.1-2024)
@@ -2425,6 +2800,9 @@ each command-line option, operand, and synopsis. Make sure that `stdin`,
 `stdout`, `stderr`, input files, output files, and `V1_chap08` environment
 parameters operate correctly. Do a check of asynchronous signal operation and
 the exit status for each condition.
+
+Update `docs/manual/utilities/touch.md` and `docs/manual/utilities/index.md`
+using the standard manual template.
 ```
 
 ### TSK_0205 — Add `tput` and do tests (POSIX.1-2024)
@@ -2441,6 +2819,9 @@ each command-line option, operand, and synopsis. Make sure that `stdin`,
 `stdout`, `stderr`, input files, output files, and `V1_chap08` environment
 parameters operate correctly. Do a check of asynchronous signal operation and
 the exit status for each condition.
+
+Update `docs/manual/utilities/tput.md` and `docs/manual/utilities/index.md`
+using the standard manual template.
 ```
 
 ### TSK_0206 — Add `tr` and do tests (POSIX.1-2024)
@@ -2457,6 +2838,9 @@ each command-line option, operand, and synopsis. Make sure that `stdin`,
 `stdout`, `stderr`, input files, output files, and `V1_chap08` environment
 parameters operate correctly. Do a check of asynchronous signal operation and
 the exit status for each condition.
+
+Update `docs/manual/utilities/tr.md` and `docs/manual/utilities/index.md` using
+the standard manual template.
 ```
 
 ### TSK_0207 — Add `true` and do tests (POSIX.1-2024)
@@ -2473,6 +2857,9 @@ each command-line option, operand, and synopsis. Make sure that `stdin`,
 `stdout`, `stderr`, input files, output files, and `V1_chap08` environment
 parameters operate correctly. Do a check of asynchronous signal operation and
 the exit status for each condition.
+
+Update `docs/manual/utilities/true.md` and `docs/manual/utilities/index.md`
+using the standard manual template.
 ```
 
 ### TSK_0208 — Add `tsort` and do tests (POSIX.1-2024)
@@ -2489,6 +2876,9 @@ each command-line option, operand, and synopsis. Make sure that `stdin`,
 `stdout`, `stderr`, input files, output files, and `V1_chap08` environment
 parameters operate correctly. Do a check of asynchronous signal operation and
 the exit status for each condition.
+
+Update `docs/manual/utilities/tsort.md` and `docs/manual/utilities/index.md`
+using the standard manual template.
 ```
 
 ### TSK_0209 — Add `tty` and do tests (POSIX.1-2024)
@@ -2505,6 +2895,9 @@ each command-line option, operand, and synopsis. Make sure that `stdin`,
 `stdout`, `stderr`, input files, output files, and `V1_chap08` environment
 parameters operate correctly. Do a check of asynchronous signal operation and
 the exit status for each condition.
+
+Update `docs/manual/utilities/tty.md` and `docs/manual/utilities/index.md` using
+the standard manual template.
 ```
 
 ### TSK_0210 — Add `type` and do tests (POSIX.1-2024)
@@ -2522,6 +2915,9 @@ each command-line option, operand, and synopsis. Make sure that `stdin`,
 parameters operate correctly. Do a check of asynchronous signal operation and
 the exit status for each condition. Because this utility is in the XSI option
 group, put it behind the feature macro.
+
+Update `docs/manual/utilities/builtins/type.md` and
+`docs/manual/utilities/builtins/index.md` using the standard manual template.
 ```
 
 ### TSK_0211 — Add `ulimit` and do tests (POSIX.1-2024)
@@ -2538,6 +2934,9 @@ Include each command-line option, operand, and synopsis. Make sure that `stdin`,
 `stdout`, `stderr`, input files, output files, and `V1_chap08` environment
 parameters operate correctly. Do a check of asynchronous signal operation and
 the exit status for each condition.
+
+Update `docs/manual/utilities/builtins/ulimit.md` and
+`docs/manual/utilities/builtins/index.md` using the standard manual template.
 ```
 
 ### TSK_0212 — Add `umask` and do tests (POSIX.1-2024)
@@ -2554,6 +2953,9 @@ each command-line option, operand, and synopsis. Make sure that `stdin`,
 `stdout`, `stderr`, input files, output files, and `V1_chap08` environment
 parameters operate correctly. Do a check of asynchronous signal operation and
 the exit status for each condition.
+
+Update `docs/manual/utilities/builtins/umask.md` and
+`docs/manual/utilities/builtins/index.md` using the standard manual template.
 ```
 
 ### TSK_0213 — Add `unalias` and do tests (POSIX.1-2024)
@@ -2570,6 +2972,9 @@ Include each command-line option, operand, and synopsis. Make sure that `stdin`,
 `stdout`, `stderr`, input files, output files, and `V1_chap08` environment
 parameters operate correctly. Do a check of asynchronous signal operation and
 the exit status for each condition.
+
+Update `docs/manual/utilities/builtins/unalias.md` and
+`docs/manual/utilities/builtins/index.md` using the standard manual template.
 ```
 
 ### TSK_0214 — Add `uname` and do tests (POSIX.1-2024)
@@ -2586,6 +2991,9 @@ each command-line option, operand, and synopsis. Make sure that `stdin`,
 `stdout`, `stderr`, input files, output files, and `V1_chap08` environment
 parameters operate correctly. Do a check of asynchronous signal operation and
 the exit status for each condition.
+
+Update `docs/manual/utilities/uname.md` and `docs/manual/utilities/index.md`
+using the standard manual template.
 ```
 
 ### TSK_0215 — Add `uncompress` and do tests (POSIX.1-2024)
@@ -2603,6 +3011,9 @@ Include each command-line option, operand, and synopsis. Make sure that `stdin`,
 parameters operate correctly. Do a check of asynchronous signal operation and
 the exit status for each condition. Because this utility is in the XSI option
 group, put it behind the feature macro.
+
+Update `docs/manual/utilities/uncompress.md` and
+`docs/manual/utilities/index.md` using the standard manual template.
 ```
 
 ### TSK_0216 — Add `unexpand` and do tests (POSIX.1-2024)
@@ -2619,6 +3030,9 @@ Include each command-line option, operand, and synopsis. Make sure that `stdin`,
 `stdout`, `stderr`, input files, output files, and `V1_chap08` environment
 parameters operate correctly. Do a check of asynchronous signal operation and
 the exit status for each condition.
+
+Update `docs/manual/utilities/unexpand.md` and `docs/manual/utilities/index.md`
+using the standard manual template.
 ```
 
 ### TSK_0217 — Add `unget` and do tests (POSIX.1-2024)
@@ -2636,6 +3050,9 @@ each command-line option, operand, and synopsis. Make sure that `stdin`,
 parameters operate correctly. Do a check of asynchronous signal operation and
 the exit status for each condition. Because this utility is in the XSI option
 group, put it behind the feature macro.
+
+Update `docs/manual/utilities/unget.md` and `docs/manual/utilities/index.md`
+using the standard manual template.
 ```
 
 ### TSK_0218 — Add `uniq` and do tests (POSIX.1-2024)
@@ -2652,6 +3069,9 @@ each command-line option, operand, and synopsis. Make sure that `stdin`,
 `stdout`, `stderr`, input files, output files, and `V1_chap08` environment
 parameters operate correctly. Do a check of asynchronous signal operation and
 the exit status for each condition.
+
+Update `docs/manual/utilities/uniq.md` and `docs/manual/utilities/index.md`
+using the standard manual template.
 ```
 
 ### TSK_0219 — Add `unlink` and do tests (POSIX.1-2024)
@@ -2669,6 +3089,9 @@ Include each command-line option, operand, and synopsis. Make sure that `stdin`,
 parameters operate correctly. Do a check of asynchronous signal operation and
 the exit status for each condition. Because this utility is in the XSI option
 group, put it behind the feature macro.
+
+Update `docs/manual/utilities/unlink.md` and `docs/manual/utilities/index.md`
+using the standard manual template.
 ```
 
 ### TSK_0220 — Add `uucp` and do tests (POSIX.1-2024)
@@ -2686,6 +3109,9 @@ each command-line option, operand, and synopsis. Make sure that `stdin`,
 parameters operate correctly. Do a check of asynchronous signal operation and
 the exit status for each condition. Because this utility is in the UU option
 group, put it behind the feature macro.
+
+Update `docs/manual/utilities/uucp.md` and `docs/manual/utilities/index.md`
+using the standard manual template.
 ```
 
 ### TSK_0221 — Add `uudecode` and do tests (POSIX.1-2024)
@@ -2702,6 +3128,9 @@ Include each command-line option, operand, and synopsis. Make sure that `stdin`,
 `stdout`, `stderr`, input files, output files, and `V1_chap08` environment
 parameters operate correctly. Do a check of asynchronous signal operation and
 the exit status for each condition.
+
+Update `docs/manual/utilities/uudecode.md` and `docs/manual/utilities/index.md`
+using the standard manual template.
 ```
 
 ### TSK_0222 — Add `uuencode` and do tests (POSIX.1-2024)
@@ -2718,6 +3147,9 @@ Include each command-line option, operand, and synopsis. Make sure that `stdin`,
 `stdout`, `stderr`, input files, output files, and `V1_chap08` environment
 parameters operate correctly. Do a check of asynchronous signal operation and
 the exit status for each condition.
+
+Update `docs/manual/utilities/uuencode.md` and `docs/manual/utilities/index.md`
+using the standard manual template.
 ```
 
 ### TSK_0223 — Add `uustat` and do tests (POSIX.1-2024)
@@ -2735,6 +3167,9 @@ Include each command-line option, operand, and synopsis. Make sure that `stdin`,
 parameters operate correctly. Do a check of asynchronous signal operation and
 the exit status for each condition. Because this utility is in the UU option
 group, put it behind the feature macro.
+
+Update `docs/manual/utilities/uustat.md` and `docs/manual/utilities/index.md`
+using the standard manual template.
 ```
 
 ### TSK_0224 — Add `uux` and do tests (POSIX.1-2024)
@@ -2752,6 +3187,9 @@ each command-line option, operand, and synopsis. Make sure that `stdin`,
 parameters operate correctly. Do a check of asynchronous signal operation and
 the exit status for each condition. Because this utility is in the UU option
 group, put it behind the feature macro.
+
+Update `docs/manual/utilities/uux.md` and `docs/manual/utilities/index.md` using
+the standard manual template.
 ```
 
 ### TSK_0225 — Add `val` and do tests (POSIX.1-2024)
@@ -2769,6 +3207,9 @@ each command-line option, operand, and synopsis. Make sure that `stdin`,
 parameters operate correctly. Do a check of asynchronous signal operation and
 the exit status for each condition. Because this utility is in the XSI option
 group, put it behind the feature macro.
+
+Update `docs/manual/utilities/val.md` and `docs/manual/utilities/index.md` using
+the standard manual template.
 ```
 
 ### TSK_0226 — Add `vi` and do tests (POSIX.1-2024)
@@ -2786,6 +3227,9 @@ each command-line option, operand, and synopsis. Make sure that `stdin`,
 parameters operate correctly. Do a check of asynchronous signal operation and
 the exit status for each condition. Because this utility is in the UP option
 group, put it behind the feature macro.
+
+Update `docs/manual/utilities/vi.md` and `docs/manual/utilities/index.md` using
+the standard manual template.
 ```
 
 ### TSK_0227 — Add `wait` and do tests (POSIX.1-2024)
@@ -2802,6 +3246,9 @@ each command-line option, operand, and synopsis. Make sure that `stdin`,
 `stdout`, `stderr`, input files, output files, and `V1_chap08` environment
 parameters operate correctly. Do a check of asynchronous signal operation and
 the exit status for each condition.
+
+Update `docs/manual/utilities/builtins/wait.md` and
+`docs/manual/utilities/builtins/index.md` using the standard manual template.
 ```
 
 ### TSK_0228 — Add `wc` and do tests (POSIX.1-2024)
@@ -2818,6 +3265,9 @@ each command-line option, operand, and synopsis. Make sure that `stdin`,
 `stdout`, `stderr`, input files, output files, and `V1_chap08` environment
 parameters operate correctly. Do a check of asynchronous signal operation and
 the exit status for each condition.
+
+Update `docs/manual/utilities/wc.md` and `docs/manual/utilities/index.md` using
+the standard manual template.
 ```
 
 ### TSK_0229 — Add `what` and do tests (POSIX.1-2024)
@@ -2835,6 +3285,9 @@ each command-line option, operand, and synopsis. Make sure that `stdin`,
 parameters operate correctly. Do a check of asynchronous signal operation and
 the exit status for each condition. Because this utility is in the XSI option
 group, put it behind the feature macro.
+
+Update `docs/manual/utilities/what.md` and `docs/manual/utilities/index.md`
+using the standard manual template.
 ```
 
 ### TSK_0230 — Add `who` and do tests (POSIX.1-2024)
@@ -2852,6 +3305,9 @@ each command-line option, operand, and synopsis. Make sure that `stdin`,
 parameters operate correctly. Do a check of asynchronous signal operation and
 the exit status for each condition. Because this utility is in the XSI option
 group, put it behind the feature macro.
+
+Update `docs/manual/utilities/who.md` and `docs/manual/utilities/index.md` using
+the standard manual template.
 ```
 
 ### TSK_0231 — Add `write` and do tests (POSIX.1-2024)
@@ -2868,6 +3324,9 @@ each command-line option, operand, and synopsis. Make sure that `stdin`,
 `stdout`, `stderr`, input files, output files, and `V1_chap08` environment
 parameters operate correctly. Do a check of asynchronous signal operation and
 the exit status for each condition.
+
+Update `docs/manual/utilities/write.md` and `docs/manual/utilities/index.md`
+using the standard manual template.
 ```
 
 ### TSK_0232 — Add `xargs` and do tests (POSIX.1-2024)
@@ -2884,6 +3343,9 @@ each command-line option, operand, and synopsis. Make sure that `stdin`,
 `stdout`, `stderr`, input files, output files, and `V1_chap08` environment
 parameters operate correctly. Do a check of asynchronous signal operation and
 the exit status for each condition.
+
+Update `docs/manual/utilities/xargs.md` and `docs/manual/utilities/index.md`
+using the standard manual template.
 ```
 
 ### TSK_0233 — Add `xgettext` and do tests (POSIX.1-2024)
@@ -2901,6 +3363,9 @@ Include each command-line option, operand, and synopsis. Make sure that `stdin`,
 parameters operate correctly. Do a check of asynchronous signal operation and
 the exit status for each condition. Because this utility is in the CD option
 group, put it behind the feature macro.
+
+Update `docs/manual/utilities/xgettext.md` and `docs/manual/utilities/index.md`
+using the standard manual template.
 ```
 
 ### TSK_0234 — Add `yacc` and do tests (POSIX.1-2024)
@@ -2918,6 +3383,9 @@ each command-line option, operand, and synopsis. Make sure that `stdin`,
 parameters operate correctly. Do a check of asynchronous signal operation and
 the exit status for each condition. Because this utility is in the CD option
 group, put it behind the feature macro.
+
+Update `docs/manual/utilities/yacc.md` and `docs/manual/utilities/index.md`
+using the standard manual template.
 ```
 
 ### TSK_0235 — Add `zcat` and do tests (POSIX.1-2024)
@@ -2935,6 +3403,9 @@ each command-line option, operand, and synopsis. Make sure that `stdin`,
 parameters operate correctly. Do a check of asynchronous signal operation and
 the exit status for each condition. Because this utility is in the XSI option
 group, put it behind the feature macro.
+
+Update `docs/manual/utilities/zcat.md` and `docs/manual/utilities/index.md`
+using the standard manual template.
 ```
 
 ### TSK_0236 — Harden the ttyserv line discipline for raw-mode timing

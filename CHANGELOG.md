@@ -22,6 +22,17 @@ a Changelog](https://keepachangelog.com).
 
 ### Added
 
+- Added the exportable end-user, programmer, and administrator manual under
+  `docs/manual/` (`WDR_0015`) with STE-compliant folders and `index.md` hubs for
+  Getting Started, System Architecture, System Administration, Device Drivers,
+  Programming Guide (`libraries/` and `syscalls/`), Security Guide, and
+  Utilities Reference (`builtins/`, `sh.md`, `ldd.md`, `df.md`). Added
+  standalone Sphinx configuration (`config/sphinx-manual/conf.py`), the
+  `docs-manual` target, the `docs.manual` CTest, and CPack `install()` rules
+  (`COMPONENT manual`) in `docs/CMakeLists.txt`. Updated `AGENTS.md`, `CNV_0005`
+  in `docs/records/CONVENTIONS.md`, and the 157 POSIX.1-2024 utility tasks
+  (`TSK_0079` through `TSK_0235`) in `docs/records/TASKS.md` to keep
+  `docs/manual/` up to date.
 - Added the arm64 Ring 3 IRQ, MMIO, and DMA path with the static server stack
   (`TSK_0254`). The arm64 kernel compiles portable `kernel/core/intr.c` and
   dispatches GIC-400 SPIs to Ring 3 IPC pulses through the new `arch_irq_*` HAL
@@ -37,7 +48,6 @@ a Changelog](https://keepachangelog.com).
   `usbserv` build statically against `libc.a`, and CTest `boot.arm64` runs
   `ipccli`, `drvtest`, `vfstest`, `socktest`, and `usbtest` against that stack
   with test stdout flowing through `/dev/tty` on QEMU `-M raspi4b`.
-
 - Added the arm64 static `libc.a` runtime and Ring 3 test coverage (`TSK_0251`).
   `libc/arch/arm64/` gains `crt0.S`, `setjmp.S` (`AAPCS64` callee-saved state
   including `d8` to `d15`), `fenv.c` (`FPCR`/`FPSR`), `math_arch.c` (scalar
