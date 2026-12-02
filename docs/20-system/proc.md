@@ -195,6 +195,21 @@ must drive the 1 ms accounting tick, and the build must compile
 `kernel/core/sched.c`, `time.c`, and `entropy.c` ({need}`SYS_PROC_0001`).
 ```
 
+```{swr} Run arm64 EL0 entry with svc #0 syscalls and the ELF64 loader
+:id: SWR_PROC_0015
+:status: active
+:derives: SYS_PROC_0001, SYS_BOOT_0001
+:traces: ADR_0024, WDR_0011
+
+The `arm64` build must enter Ring 3 through the lower-EL vector slots and
+dispatch `ESR_EL1` `EC == 0x15` (`svc #0`) to the portable syscall handler. It
+must compile `kernel/core/ustar.c`, `elf.c` (`EM_AARCH64`), `syscall.c`, and
+`proc.c`. `VMM_USER` mappings without `VMM_NX` must set `PXN` only and leave
+`UXN` clear so `EL0` code executes. The build must keep unported signal, SHM,
+IRQ event, VMMap, and coverage hooks as `-ENOSYS` stubs ({need}`SYS_PROC_0001`,
+{need}`SYS_BOOT_0001`).
+```
+
 [hdr-wait]:
   https://pubs.opengroup.org/onlinepubs/9799919799/basedefs/sys_wait.h.html
 [fn-waitpid]:

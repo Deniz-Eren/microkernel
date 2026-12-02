@@ -86,8 +86,8 @@ static inline long SendMsg(int connid, const void *smsg, size_t sbytes,
                   (long)rbytes);
 }
 
-/* Receive the next message/pulse on chanid. Returns msgid (>0 message, 0
- * pulse) or negative errno. */
+/* Receive the next message/pulse on chanid. Returns msgid (>0 message, 0 pulse)
+ * or negative errno. */
 static inline long ReceiveMsg(int chanid, void *buf, size_t bytes,
                               ipc_recv_info_t *info) {
     return __sys4(SYS_MSG_RECEIVE, chanid, (long)buf, (long)bytes, (long)info);

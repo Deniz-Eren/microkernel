@@ -18,8 +18,8 @@
  * for thread start). Memory layout, low -> high addresses: x0..x30, then the
  * interrupted stack pointer and the EL1 exception system registers. The frame
  * size is a multiple of 16 so every exception and call boundary keeps the stack
- * pointer 16-byte aligned (AAPCS64). vectors.S mirrors these offsets;
- * arch.c asserts the size and alignment. */
+ * pointer 16-byte aligned (AAPCS64). vectors.S mirrors these offsets; arch.c
+ * asserts the size and alignment. */
 typedef struct trapframe {
     uint64_t x0, x1, x2, x3, x4, x5, x6, x7;
     uint64_t x8, x9, x10, x11, x12, x13, x14, x15;
@@ -52,8 +52,8 @@ static inline int arch_tf_is_user(const trapframe_t *tf) {
     return (tf->spsr & 0xFULL) == ARM64_SPSR_M_EL0T;
 }
 
-/* SVC #0 passes the syscall number in x8 and the arguments in x0..x5
- * (AAPCS64); the EL0 port wires the syscall dispatch. */
+/* SVC #0 passes the syscall number in x8 and the arguments in x0..x5 (AAPCS64);
+ * the EL0 port wires the syscall dispatch. */
 static inline uint64_t arch_tf_syscall_num(const trapframe_t *tf) {
     return tf->x8;
 }
@@ -124,14 +124,14 @@ static inline void arch_tf_setup_signal_handler(trapframe_t *tf,
     tf->spsr = ARM64_SPSR_M_EL0T;
 }
 
-/* switch_to saves x19-x30 (12 registers, 96 bytes) below the new trapframe.
- * The 96-byte callee frame keeps the stack pointer 16-byte aligned. */
+/* switch_to saves x19-x30 (12 registers, 96 bytes) below the new trapframe. The
+ * 96-byte callee frame keeps the stack pointer 16-byte aligned. */
 #define ARCH_SWITCH_FRAME_SIZE 96
 
 /* Reserve and initialize the switch_to callee frame at the top of a new
  * thread's kernel stack. Writes the bootstrap entry into the x30 slot, stores
- * the initial kernel_rsp through kernel_rsp, and returns the trapframe
- * location just below kstack_top. */
+ * the initial kernel_rsp through kernel_rsp, and returns the trapframe location
+ * just below kstack_top. */
 static inline trapframe_t *arch_thread_stack_init(uint64_t kstack_top,
                                                   uint64_t bootstrap,
                                                   uint64_t *kernel_rsp) {

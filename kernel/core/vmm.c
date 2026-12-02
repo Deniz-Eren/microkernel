@@ -269,6 +269,16 @@ uint64_t vmm_get_pte_to(uint64_t pml4_phys, uint64_t vaddr) {
     return pte;
 }
 
+uint64_t vmm_get_flags_to(uint64_t pml4_phys, uint64_t vaddr) {
+    uint64_t lf = spin_lock_irqsave(&g_vmm_lock);
+    uint64_t pte = get_pte_to_locked(pml4_phys, vaddr);
+    spin_unlock_irqrestore(&g_vmm_lock, lf);
+    /* x86-64 PTE flag bits coincide with the semantic VMM_* bits; keep only the
+     * defined set so raw access/dirty and cache bits never leak. */
+    return pte & (VMM_PRESENT | VMM_WRITE | VMM_USER | VMM_HUGE | VMM_COW |
+                  VMM_SHARED | VMM_LOCKED | VMM_DEVICE | VMM_NX);
+}
+
 uint64_t vmm_get_phys_to(uint64_t pml4_phys, uint64_t vaddr) {
     uint64_t lf = spin_lock_irqsave(&g_vmm_lock);
     uint64_t ent = get_pte_to_locked(pml4_phys, vaddr);

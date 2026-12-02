@@ -54,8 +54,8 @@ static int test_alignment_and_slab_reclamation(void) {
     }
     free(z);
 
-    /* Churn 10 rounds x 128 x 16 KiB = 20 MiB to prove slab reclamation
-     * exceeds the old 1 MiB bump arena cleanly. */
+    /* Churn 10 rounds x 128 x 16 KiB = 20 MiB to prove slab reclamation exceeds
+     * the old 1 MiB bump arena cleanly. */
     void *batch[128];
     for (int round = 0; round < 10; round++) {
         for (int i = 0; i < 128; i++) {

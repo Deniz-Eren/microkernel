@@ -333,8 +333,8 @@ static long double parse_hex_float(const char *s, const char **end_out, int neg,
     if (sig_bits < prec) {
         sig <<= (prec - sig_bits);
     }
-    /* exp2 is currently position of MSB + 1 when !seen_dot adjusted;
-     * compute exact unbiased exponent of MSB. */
+    /* exp2 is currently position of MSB + 1 when !seen_dot adjusted; compute
+     * exact unbiased exponent of MSB. */
     long long msb_exp = exp2 - 1;
 
     if (msb_exp >= emin) {

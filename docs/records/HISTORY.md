@@ -21,6 +21,27 @@ initial IDs or links.
 :columns: id; title; status; traces as "Traces to"; traces_back as "Traced by"
 ```
 
+### TSK_0250 — Add arm64 EL0 entry, svc #0 syscalls, and ELF64 loader
+
+```{task} Add arm64 EL0 entry, svc #0 syscalls, and ELF64 loader
+:id: TSK_0250
+:status: done
+:traces: ADR_0024, WDR_0011, SYS_BOOT_0001, SYS_PROC_0001
+
+Add `Lower EL AArch64` sync and IRQ vectors in `vectors.S` and dispatch
+`ESR_EL1` `EC == 0x15` (`svc #0`). Change `kernel/arch/arm64/vmm.c` so
+`VMM_USER` maps without `VMM_NX` set `PXN` only and reset `UXN` for `EL0`
+execution. Parse DTB `/chosen` initrd (`boot.tar`) and compile `ustar.c`,
+`elf.c` (`EM_AARCH64`), `syscall.c`, and `proc.c`.
+
+Keep unported `signal`, `shm`, `intr`, and `smp` hooks as `-ENOSYS` stubs in
+`kernel/arch/arm64/` until their tasks. Use skill `arm64-bcm2711-hw` (`ARM_ARM`
+D1, `AAPCS64`, `AAELF64`) to examine `EL0t`, `svc #0`, and alignment, and start
+`--audit-repo`. Add QEMU `-M raspi4b` tests for a static `EL0` binary from
+`boot.tar` ({need}`ADR_0024`, {need}`WDR_0011`, {need}`SYS_BOOT_0001`,
+{need}`SYS_PROC_0001`).
+```
+
 ### TSK_0249 — Add arm64 synchronous IPC, scatter-gather, and futexes
 
 ```{task} Add arm64 synchronous IPC, scatter-gather, and futexes

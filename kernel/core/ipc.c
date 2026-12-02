@@ -50,8 +50,8 @@ static void inflight_remove_locked(chan_msg_t *m) {
     }
 }
 
-/* Resolve a connection id to the channel it targets (caller holds g_ipc_lock
- * or acquires g_proc_lock -> g_ipc_lock). */
+/* Resolve a connection id to the channel it targets (caller holds g_ipc_lock or
+ * acquires g_proc_lock -> g_ipc_lock). */
 static channel_t *resolve_conn_locked(pcb_t *p, int connid) {
     if (!p || connid < 0 || (uint32_t)connid >= p->conn_count) {
         return NULL;
@@ -167,8 +167,8 @@ long ipc_msg_send(int connid, uint64_t smsg, uint64_t sbytes, uint64_t rmsg,
     channel_msg_enqueue(ch, m);
     tcb_t *w = channel_recv_dequeue(ch);
 
-    /* Hand-over-hand onto g_sched_lock before releasing g_ipc_lock so no
-     * remote server CPU can reply and wake `t` before `t` switches off-CPU. */
+    /* Hand-over-hand onto g_sched_lock before releasing g_ipc_lock so no remote
+     * server CPU can reply and wake `t` before `t` switches off-CPU. */
     spin_lock(&g_sched_lock);
     t->state = THREAD_SEND_BLOCKED;
     t->blocked_on_chan = ch;
@@ -620,8 +620,8 @@ long ipc_send_pulse_kernel(uint32_t target_pid, uint32_t chanid, uint32_t code,
     return 0;
 }
 
-/* Wake a thread out of any IPC block, handing back `result` (used by
- * signal delivery: blocked threads resume with -EINTR). */
+/* Wake a thread out of any IPC block, handing back `result` (used by signal
+ * delivery: blocked threads resume with -EINTR). */
 void ipc_unblock_thread(tcb_t *t, long result) {
     chan_msg_t *to_free = NULL;
     uint64_t fl = spin_lock_irqsave(&g_ipc_lock);

@@ -22,6 +22,18 @@ a Changelog](https://keepachangelog.com).
 
 ### Added
 
+- Added arm64 `EL0` entry, `svc #0` syscalls, and the `EM_AARCH64` ELF64 loader
+  (`TSK_0250`). `cmake/arch/arm64.cmake` compiles `kernel/core/ustar.c`,
+  `elf.c`, `syscall.c`, and `proc.c`. The lower-EL `AArch64` vector slots
+  dispatch `ESR_EL1` `EC == 0x15` to the portable syscall handler, and
+  `VMM_USER` code mappings set `PXN` only so `EL0` executes. The new
+  `vmm_get_flags_to` HAL helper gives `elf.c` and `syscall.c` semantic `VMM_*`
+  protection bits on both architectures, and the new `arch_boot_initrd`,
+  `arch_boot_cmdline`, and `arch_boot_info_fill` HAL functions move the
+  Multiboot2 and DTB `/chosen` bootfs lookup out of `kernel/core/proc.c`. CTest
+  `boot.arm64` packs the freestanding `el0test` binary into `boot.tar`, passes
+  it with `-initrd`, and verifies `EL0` `SYS_DEBUG_LOG`, `SYS_PROC_GETPID`, and
+  `SYS_PROC_EXIT` in QEMU `-M raspi4b`.
 - Added arm64 synchronous IPC, scatter-gather, and futex support (`TSK_0249`).
   `cmake/arch/arm64.cmake` compiles `kernel/core/ipc.c`, so `MsgSend`,
   `MsgReceive`, `MsgReply`, `ReadMsgV`, `WriteMsgV`, priority inheritance, and

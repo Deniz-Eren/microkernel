@@ -2187,8 +2187,8 @@ int main(void) {
             node_destroy(bin_link);
         }
     }
-    /* /etc/ld.so.conf gives /boot/ld.so and /usr/sbin/ldconfig their
-     * library search directories. */
+    /* /etc/ld.so.conf gives /boot/ld.so and /usr/sbin/ldconfig their library
+     * search directories. */
     vfs_node_t *etc_dir = node_new(VFS_DEV_TMPFS, S_IFDIR | 0755u, 0u, g_root);
     if (etc_dir && dir_add_child(g_root, "etc", etc_dir) != 0) {
         node_destroy(etc_dir);

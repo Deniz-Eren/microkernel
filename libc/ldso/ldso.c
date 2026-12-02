@@ -194,8 +194,8 @@ static size_t g_path_dir_count;
 static uint8_t *g_arena;
 static size_t g_arena_off;
 
-/* Last-failure diagnostic printed over SYS_DEBUG_LOG before the process
- * exits, so headless QEMU serial logs identify the failing load step. */
+/* Last-failure diagnostic printed over SYS_DEBUG_LOG before the process exits,
+ * so headless QEMU serial logs identify the failing load step. */
 static char g_diag[160];
 
 static size_t ldso_diag_len(void) {
@@ -252,8 +252,8 @@ static void ldso_exit(int code) {
 
 /* Concatenate error message parts into the diagnostic buffer and mirror them
  * into the caller buffer (used by the ldso_dlopen/ldso_dlsym/ ldso_dlclose
- * delegation ABI so libc keeps thread-local dlerror state;
- * see ADR_0059). Startup failures keep the diagnostic for ldso_exit. */
+ * delegation ABI so libc keeps thread-local dlerror state; see ADR_0059).
+ * Startup failures keep the diagnostic for ldso_exit. */
 static void ldso_err_parts(char *err, size_t errsz, const char *const *parts,
                            size_t nparts) {
     size_t pos = 0u;
@@ -522,8 +522,8 @@ static int ldso_tty_write(uint32_t handle, uint32_t flags, const char *buf,
     return 0;
 }
 
-/* Write bytes to an open file descriptor generically across console/TTY,
- * PTY, pipe, and VFS file descriptors (mirroring libc __libc_fd_write). */
+/* Write bytes to an open file descriptor generically across console/TTY, PTY,
+ * pipe, and VFS file descriptors (mirroring libc __libc_fd_write). */
 static int ldso_fd_write(int fd, const char *buf, size_t n) {
     if (fd < 0 || !buf) {
         return -1;
@@ -668,8 +668,8 @@ static void *ldso_lookup_in_obj(const ls_obj_t *obj, const char *name) {
 }
 
 /* Global scope: the main executable first, then libraries in load order, then
- * the interpreter itself (so libc.so weak references to the
- * ldso_dlopen family resolve; see ADR_0059). */
+ * the interpreter itself (so libc.so weak references to the ldso_dlopen family
+ * resolve; see ADR_0059). */
 static void *ldso_lookup_global(const char *name) {
     void *p = ldso_lookup_in_obj(&g_main, name);
     if (p) {
@@ -857,8 +857,7 @@ static void ldso_parse_dynamic(const ls_dyn_t *dyn, struct ls_dyn_info *di) {
 
 /* Resolve a DT_NEEDED name: a '/'-containing name is a direct path; otherwise
  * search LD_LIBRARY_PATH, then the default directories. The function returns 0
- * and fills out with the existing path, or -1 when
- * nothing matches. */
+ * and fills out with the existing path, or -1 when nothing matches. */
 static int ldso_resolve_path(const char *name, char *out, size_t out_sz) {
     if (out_sz == 0u) {
         return -1;
@@ -943,8 +942,8 @@ static void ldso_run_ctors(ls_obj_t *obj) {
     }
 }
 
-/* Run destructors in the reverse order of the constructors: the object
- * itself first, then its dependencies (once per object). */
+/* Run destructors in the reverse order of the constructors: the object itself
+ * first, then its dependencies (once per object). */
 static void ldso_run_finis(ls_obj_t *obj) {
     if (!obj || obj->finis_run) {
         return;
@@ -981,8 +980,8 @@ static void ldso_unlink_obj(const ls_obj_t *obj) {
 
 /* Load one ELF shared object over /dev/vfs, then its own DT_NEEDED dependencies
  * (depth-first). The function returns the new object, or NULL with a message in
- * err when loading fails. Startup loads pass
- * runtime = 0; ldso_dlopen passes runtime = 1 so dlclose can unmap. */
+ * err when loading fails. Startup loads pass runtime = 0; ldso_dlopen passes
+ * runtime = 1 so dlclose can unmap. */
 static ls_obj_t *ldso_load_lib(const char *name, int depth, int runtime,
                                char *err, size_t errsz) {
     if (depth > (int)LSO_MAX_DEPTH) {
@@ -1348,8 +1347,8 @@ static void ldso_load_so_conf(void) {
     }
 }
 
-/* Convert a virtual address inside an ELF file image to a file offset using
- * its PT_LOAD program headers. Return 1 on success, 0 if not mapped. */
+/* Convert a virtual address inside an ELF file image to a file offset using its
+ * PT_LOAD program headers. Return 1 on success, 0 if not mapped. */
 static int ldso_vaddr_to_off(const ls_phdr_t *ph, uint16_t phnum, uint64_t va,
                              uint64_t fsz, uint64_t *off_out) {
     for (uint16_t i = 0u; i < phnum; i++) {
@@ -1490,8 +1489,8 @@ static void ldso_trace(const char *target) {
     ldso_exit(missing ? 1 : 0);
 }
 
-/* Locate the main executable load bias from AT_PHDR: prefer the PT_PHDR
- * vaddr, else scan the first mapped page for the ELF identity. */
+/* Locate the main executable load bias from AT_PHDR: prefer the PT_PHDR vaddr,
+ * else scan the first mapped page for the ELF identity. */
 static uint64_t ldso_main_bias(uint64_t at_phdr, const ls_phdr_t *ph,
                                uint64_t phnum) {
     for (uint64_t i = 0u; i < phnum; i++) {
@@ -1527,8 +1526,8 @@ ldso_dlopen(const char *file, int mode, char *err, size_t errsz) {
         return &g_main;
     }
     /* Binding is always eager and every object joins the global scope, so
-     * RTLD_LAZY/RTLD_NOW and RTLD_LOCAL/RTLD_GLOBAL are accepted as
-     * aliases (documented simplification). */
+     * RTLD_LAZY/RTLD_NOW and RTLD_LOCAL/RTLD_GLOBAL are accepted as aliases
+     * (documented simplification). */
     char path[VFS_PATH_MAX];
     if (ldso_resolve_path(file, path, sizeof(path)) != 0) {
         const char *parts[] = {"dlopen: cannot find '", file, "'"};
@@ -1575,8 +1574,8 @@ ldso_dlsym(void *handle, const char *name, char *err, size_t errsz) {
         /* The global scope order is the main executable, then libraries in load
          * order (the reverse of the newest-first g_objs list), then the
          * interpreter. RTLD_NEXT searches the scope after the caller's object:
-         * the newer objects from the list head up to the caller,
-         * then the interpreter itself. */
+         * the newer objects from the list head up to the caller, then the
+         * interpreter itself. */
         uintptr_t ra = (uintptr_t)__builtin_return_address(0);
         ls_obj_t *caller = NULL;
         for (ls_obj_t *o = g_objs; o; o = o->next) {
@@ -1645,8 +1644,8 @@ __attribute__((visibility("default"))) int ldso_dlclose(void *handle, char *err,
         return -1;
     }
     if (!obj->runtime) {
-        /* Startup DT_NEEDED objects stay loaded for the process lifetime
-         * even after dlclose (the executable itself references them). */
+        /* Startup DT_NEEDED objects stay loaded for the process lifetime even
+         * after dlclose (the executable itself references them). */
         return 0;
     }
     ldso_run_finis(obj);
@@ -1823,8 +1822,8 @@ void ldso_main(long *stack) {
     }
     /* Publish the interpreter in the global symbol scope so weak libc.so
      * references to the ldso_dlopen family resolve to ld.so exports. The fields
-     * are copied individually: ld.so must not reference memcpy or
-     * another external symbol before its own relocation completes. */
+     * are copied individually: ld.so must not reference memcpy or another
+     * external symbol before its own relocation completes. */
     g_self.bias = self.bias;
     g_self.symtab = self.symtab;
     g_self.strtab = self.strtab;

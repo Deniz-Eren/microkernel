@@ -15,8 +15,8 @@
 #include <stdint.h>
 #include "gdt.h"
 
-/* Register frame pushed by the IDT stubs (and synthesized for syscalls).
- * Memory layout, low -> high addresses, matches push order in isr.S. */
+/* Register frame pushed by the IDT stubs (and synthesized for syscalls). Memory
+ * layout, low -> high addresses, matches push order in isr.S. */
 typedef struct trapframe {
     uint64_t r15, r14, r13, r12, r11, r10, r9, r8;
     uint64_t rbp, rdi, rsi, rdx, rcx, rbx, rax;
@@ -100,8 +100,8 @@ static inline void arch_tf_setup_signal_handler(trapframe_t *tf,
     tf->rflags = 0x202ULL | (((uint64_t)iopl & 3ULL) << 12);
 }
 
-/* switch_to pushes 6 callee-saved registers and the return address (7
- * slots, 56 bytes) below the new trapframe. */
+/* switch_to pushes 6 callee-saved registers and the return address (7 slots, 56
+ * bytes) below the new trapframe. */
 #define ARCH_SWITCH_FRAME_SIZE 56
 
 /* Reserve and initialize the switch_to callee frame at the top of a new

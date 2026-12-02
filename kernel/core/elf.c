@@ -108,12 +108,11 @@ int elf_load_user(uint64_t pml4_phys, const void *image, size_t size,
             (bias + ph[i].p_vaddr + ph[i].p_memsz + 0xFFF) & ~0xFFFULL;
 
         for (uint64_t va = start; va < end; va += 4096) {
-            /* Segments may share a page (e.g. text tail + rodata start).
-             * Reuse the existing frame and union the permissions. */
-            uint64_t old = vmm_get_pte_to(pml4_phys, va);
-            uint64_t frame;
+            /* Segments may share a page (e.g. text tail + rodata start). Reuse
+             * the existing frame and union the permissions. */
+            uint64_t old = vmm_get_flags_to(pml4_phys, va);
+            uint64_t frame = vmm_get_phys_to(pml4_phys, va);
             if (old & VMM_PRESENT) {
-                frame = old & 0x000FFFFFFFFFF000ULL;
                 if (!(old & VMM_NX)) {
                     flags &= ~VMM_NX; /* page already executable */
                 }
@@ -167,8 +166,8 @@ int elf_load_user(uint64_t pml4_phys, const void *image, size_t size,
         out->brk = bias + ((max_end + 0xFFF) & ~0xFFFULL);
         out->phent = eh->e_phentsize;
         out->phnum = eh->e_phnum;
-        /* Report the mapped program header VA when the header table lies
-         * inside a PT_LOAD file image (required for the SysV auxv). */
+        /* Report the mapped program header VA when the header table lies inside
+         * a PT_LOAD file image (required for the SysV auxv). */
         for (int i = 0; i < eh->e_phnum; i++) {
             if (ph[i].p_type != PT_LOAD) {
                 continue;

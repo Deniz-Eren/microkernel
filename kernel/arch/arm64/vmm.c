@@ -191,11 +191,14 @@ static int make_desc(uint64_t phys, uint64_t flags, uint64_t *out) {
     }
     desc |= ap;
 
-    /* Executable only for kernel code; user and data pages never execute. */
-    if ((flags & VMM_NX) != 0 || (flags & VMM_USER) != 0) {
+    /* W^X execution bits: NX data pages set both; VMM_USER code runs at EL0
+     * (UXN clear, PXN set); kernel code runs at EL1 (PXN clear, UXN set). */
+    if ((flags & VMM_NX) != 0) {
         desc |= DESC_PXN | DESC_UXN;
+    } else if ((flags & VMM_USER) != 0) {
+        desc |= DESC_PXN; /* EL0 user code: privileged execution stays denied */
     } else {
-        desc |= DESC_UXN; /* kernel code: no user execution */
+        desc |= DESC_UXN; /* EL1 kernel code: no user execution */
     }
 
     desc |= ARM64_DESC_SH_INNER; /* inner shareable */
@@ -328,6 +331,43 @@ uint64_t vmm_get_pte_to(uint64_t pml4_phys, uint64_t vaddr) {
     return desc;
 }
 
+uint64_t vmm_get_flags_to(uint64_t pml4_phys, uint64_t vaddr) {
+    uint64_t irq = spin_lock_irqsave(&g_vmm_lock);
+    uint64_t *slot = walk_locked(pml4_phys, vaddr, 0);
+    uint64_t desc = (slot != NULL) ? *slot : 0;
+    spin_unlock_irqrestore(&g_vmm_lock, irq);
+
+    if ((desc & ARM64_DESC_VALID) == 0) {
+        return 0;
+    }
+    uint64_t flags = VMM_PRESENT;
+    uint64_t ap = (desc & DESC_AP_MASK) >> DESC_AP_SHIFT;
+    if ((ap & 1u) != 0u) {
+        flags |= VMM_USER; /* AP[0] set: EL0 may access */
+        if ((desc & DESC_UXN) != 0) {
+            flags |= VMM_NX; /* user pages: EL0 execution denied */
+        }
+    } else if ((desc & DESC_PXN) != 0) {
+        flags |= VMM_NX; /* kernel pages: EL1 execution denied */
+    }
+    if ((ap & 2u) == 0u) {
+        flags |= VMM_WRITE; /* AP[1] clear: writable */
+    }
+    if ((desc & DESC_COW) != 0) {
+        flags |= VMM_COW;
+    }
+    if ((desc & DESC_SHARED) != 0) {
+        flags |= VMM_SHARED;
+    }
+    if ((desc & DESC_LOCKED) != 0) {
+        flags |= VMM_LOCKED;
+    }
+    if (((desc >> DESC_ATTR_SHIFT) & 0x7u) == ATTR_DEVICE) {
+        flags |= VMM_DEVICE;
+    }
+    return flags;
+}
+
 /* ------------------------------------------------------------------ */
 /* Kernel image remap and device window                               */
 /* ------------------------------------------------------------------ */
@@ -348,8 +388,8 @@ void vmm_init(void) {
     g_user_root = root_mask(read_ttbr0());
     g_boot_user_root = g_user_root;
 
-    /* Locate the shared device-window L2 from the boot TTBR0 root: the
-     * root is L0, so walk L0[0] to the boot L1 first. */
+    /* Locate the shared device-window L2 from the boot TTBR0 root: the root is
+     * L0, so walk L0[0] to the boot L1 first. */
     uint64_t *l0 = table_at(g_user_root);
     uint64_t *l1 = table_at(l0[0] & DESC_ADDR);
     g_device_l2 = l1[DEVICE_L1_INDEX] & DESC_ADDR;
@@ -445,8 +485,8 @@ void vmm_set_cr3(uint64_t root) {
     if (root == g_kernel_root) {
         /* The portable scheduler loads the kernel root for idle threads. The
          * kernel image lives in TTBR1_EL1, so TTBR0_EL1 keeps the boot root
-         * whose shared device window serves the GIC-400 and PL011 MMIO
-         * accesses of EL1 code. */
+         * whose shared device window serves the GIC-400 and PL011 MMIO accesses
+         * of EL1 code. */
         root = g_boot_user_root;
     }
     uint64_t irq = spin_lock_irqsave(&g_vmm_lock);

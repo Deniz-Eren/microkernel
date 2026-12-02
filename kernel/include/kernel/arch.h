@@ -15,6 +15,7 @@
 #include <stddef.h>
 #include <stdint.h>
 #include <sys/arch/cpu.h>
+#include <sys/bootinfo.h>
 
 #ifndef MICROKERNEL_ARCH
 #define MICROKERNEL_ARCH "x86-64"
@@ -41,8 +42,21 @@ typedef struct {
 const arch_mem_range_t *arch_boot_mem_map(size_t *count);
 
 /* Reserve loader-owned physical ranges (boot info block, boot modules, DTB
- * blob) in the PMM. The PMM bitmap must be active when this runs. */
+ * blob, initrd) in the PMM. The PMM bitmap must be active when this runs. */
 void arch_boot_mem_reserve(void);
+
+/* Return the bootfs initrd window (the ustar boot.tar archive) loaded by the
+ * boot loader. Stores the physical base and byte size in *phys and *size; both
+ * stay 0 when no initrd is present. */
+void arch_boot_initrd(uint64_t *phys, uint64_t *size);
+
+/* Return the boot loader kernel command line, or "" when absent. The string
+ * stays valid for the kernel lifetime. */
+const char *arch_boot_cmdline(void);
+
+/* Fill the architecture discovery fields of the boot info handoff page (RSDP,
+ * interrupt controller, serial console, and RTC discovery). */
+void arch_boot_info_fill(boot_info_t *bi);
 
 void arch_early_init(void);
 void arch_cpu_init(void);

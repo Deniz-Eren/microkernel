@@ -26,8 +26,8 @@
 #define LIBARCHIVE_VERSION_NUMBER "3008002"
 #define LIBARCHIVE_VERSION_STRING "3.8.2"
 
-/* Only zlib is available in the Ring 3 sysroot. All other optional
- * compression, digest, ACL, and xattr backends stay disabled. */
+/* Only zlib is available in the Ring 3 sysroot. All other optional compression,
+ * digest, ACL, and xattr backends stay disabled. */
 #define HAVE_ZLIB_H 1
 #define HAVE_LIBZ 1
 
@@ -180,8 +180,8 @@
  * (device nodes, timegm, and xattr or ACL paths error at runtime only). */
 /* HAVE_MKNOD, HAVE_TIMEGM, HAVE_FUTIMESAT, HAVE_LUTIMES, HAVE_LCHMOD,
  * HAVE_CHFLAGS, HAVE_FCHFLAGS, HAVE_LCHFLAGS, HAVE_ARC4RANDOM_BUF,
- * HAVE_POSIX_SPAWNP, HAVE_STATFS, HAVE_CLOSEFROM, and HAVE_CLOSE_RANGE
- * stay undefined. */
+ * HAVE_POSIX_SPAWNP, HAVE_STATFS, HAVE_CLOSEFROM, and HAVE_CLOSE_RANGE stay
+ * undefined. */
 
 /* No optional libraries: bzip2, lzma/xz, zstd, lz4, lzo, expat, libxml2,
  * nettle, mbedTLS, OpenSSL digests, iconv, ACL, and xattr stay disabled. */

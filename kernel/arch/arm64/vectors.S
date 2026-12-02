@@ -9,9 +9,10 @@
  * save the complete x0-x30 file plus sp, ELR_EL1, SPSR_EL1, ESR_EL1, and
  * FAR_EL1 into a trapframe_t (see arch_trapframe.h), call the C dispatcher,
  * and resume with ERET. The synchronous stub resolves copy-on-write data
- * aborts and retries or skips the faulting instruction. The lower-EL slots
- * and every other slot report a fatal kernel exception and never return
- * (lower-EL entry arrives with the EL0 port).
+ * aborts and retries or skips the faulting instruction. The lower-EL (EL0)
+ * AArch64 slots save SP_EL0, dispatch svc #0 syscalls and copy-on-write data
+ * aborts, and resume through the shared arm64_eret_user path. Every other
+ * slot reports a fatal kernel exception and never returns.
  *
  * The NEON/FP file is not saved here: kernel C never touches it
  * (-mgeneral-regs-only), and switch_to saves it eagerly on every context
@@ -52,8 +53,8 @@ arm64_vectors:
     ARM64_SLOT arm64_vec_cur_spx_irq    /* 0x280: current EL, SPx, IRQ */
     ARM64_SLOT arm64_vec_fatal          /* 0x300: current EL, SPx, FIQ */
     ARM64_SLOT arm64_vec_fatal          /* 0x380: current EL, SPx, SError */
-    ARM64_SLOT arm64_vec_fatal          /* 0x400: lower EL, AArch64, sync */
-    ARM64_SLOT arm64_vec_fatal          /* 0x480: lower EL, AArch64, IRQ */
+    ARM64_SLOT arm64_vec_low_sync       /* 0x400: lower EL, AArch64, sync */
+    ARM64_SLOT arm64_vec_low_irq        /* 0x480: lower EL, AArch64, IRQ */
     ARM64_SLOT arm64_vec_fatal          /* 0x500: lower EL, AArch64, FIQ */
     ARM64_SLOT arm64_vec_fatal          /* 0x580: lower EL, AArch64, SError */
     ARM64_SLOT arm64_vec_fatal          /* 0x600: lower EL, AArch32, sync */
@@ -149,6 +150,26 @@ arm64_vec_cur_spx_irq:
     bl      arm64_irq_handler
     ARM64_RESTORE_ELF1
 .size arm64_vec_cur_spx_irq, . - arm64_vec_cur_spx_irq
+
+/* Lower-EL (EL0) entries: ARM64_SAVE_FRAME 1 stores SP_EL0 as the
+ * interrupted sp. The sync handler dispatches svc #0 (ELR_EL1 already points
+ * past the svc) and copy-on-write aborts; both stubs resume through the
+ * shared arm64_eret_user path, which reloads SP_EL0 and repoints SP_EL1. */
+.type arm64_vec_low_sync, %function
+arm64_vec_low_sync:
+    ARM64_SAVE_FRAME 1
+    mov     x0, sp
+    bl      arm64_lower_sync_handler
+    b       arm64_eret_user
+.size arm64_vec_low_sync, . - arm64_vec_low_sync
+
+.type arm64_vec_low_irq, %function
+arm64_vec_low_irq:
+    ARM64_SAVE_FRAME 1
+    mov     x0, sp
+    bl      arm64_irq_handler
+    b       arm64_eret_user
+.size arm64_vec_low_irq, . - arm64_vec_low_irq
 
 .type arm64_vec_fatal, %function
 arm64_vec_fatal:

@@ -48,8 +48,8 @@
 #define AP_TRAMP_VECTOR 0x08u
 #define AP_MAILBOX_PHYS 0x8F00ULL
 
-/* Early CPUID gate functions must stay baseline x86-64 so legacy CPUs print
- * the boot rejection diagnostic instead of faulting with #UD. */
+/* Early CPUID gate functions must stay baseline x86-64 so legacy CPUs print the
+ * boot rejection diagnostic instead of faulting with #UD. */
 #define ARCH_EARLY_FN                                                          \
     __attribute__((target("arch=x86-64,no-mmx,no-sse,no-sse2,no-avx,"          \
                           "no-avx2,no-fma,no-f16c,no-bmi,no-bmi2,no-lzcnt,"    \

@@ -521,6 +521,48 @@ set_target_properties(kernel.elf PROPERTIES
 add_dependencies(kernel.elf install_headers)
 
 #------------------------------------------------------------------------------
+# arm64 EL0 bring-up: freestanding svc #0 test binary and boot.tar bootfs
+#------------------------------------------------------------------------------
+if(MICROKERNEL_ARCH STREQUAL "arm64" AND NOT MICROKERNEL_COVERAGE)
+    add_executable(el0test EXCLUDE_FROM_ALL
+        ${CMAKE_SOURCE_DIR}/tests/boot/test_el0.c
+    )
+    target_compile_options(el0test PRIVATE
+        -ffreestanding
+        -nostdlib
+        -fno-builtin
+        -fno-stack-protector
+        -fno-pic
+        -fno-pie
+        -fno-asynchronous-unwind-tables
+        ${MICROKERNEL_USER_ARCH_CFLAGS}
+        -Wall
+        -Wextra
+        -Werror
+    )
+    target_link_options(el0test PRIVATE
+        -nostdlib
+        -static
+        --no-pie
+        --build-id=none
+        -e _start
+        --image-base=0x400000
+        -zmax-page-size=4096
+        -zseparate-loadable-segments
+    )
+    add_custom_command(
+        OUTPUT ${CMAKE_BINARY_DIR}/boot.tar
+        COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/scripts/mk_boot_tar.py
+                --output ${CMAKE_BINARY_DIR}/boot.tar
+                el0test=$<TARGET_FILE:el0test>
+        DEPENDS el0test ${CMAKE_SOURCE_DIR}/scripts/mk_boot_tar.py
+        COMMENT "Packing arm64 boot.tar (EL0 test bootfs)"
+        VERBATIM
+    )
+    add_custom_target(boot_tar DEPENDS ${CMAKE_BINARY_DIR}/boot.tar)
+endif()
+
+#------------------------------------------------------------------------------
 # Stage 4: bootable ISO via grub-mkrescue
 #------------------------------------------------------------------------------
 if(MICROKERNEL_BUILD_USERLAND AND MICROKERNEL_ARCH STREQUAL "x86-64")

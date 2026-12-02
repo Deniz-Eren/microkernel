@@ -28,17 +28,19 @@
 /* need:: COMP_PROC_0002 COMP_MEM_0002 */
 
 /* Copy between an ARBITRARY user address space and the kernel through the HHDM.
- * Each page is translated in the target pml4 and permission-checked; user VAs
- * are never dereferenced directly (SMAP-safe, fault-safe). */
+ * Each page is translated in the target pml4 and permission-checked through the
+ * semantic VMM flag HAL; user VAs are never dereferenced directly (SMAP-safe,
+ * fault-safe). Ranges must stay inside the lower user half. */
 static long copy_user_pml4(uint64_t pml4_phys, void *kbuf, uint64_t uaddr,
                            size_t n, int to_user) {
     size_t done = 0;
+    if (n != 0 &&
+        (uaddr > UINT64_MAX - (uint64_t)n || ((uaddr + n - 1) >> 48) != 0)) {
+        return -EFAULT;
+    }
     while (done < n) {
         uint64_t page = (uaddr + done) & ~0xFFFULL;
-        if (page >= KERNEL_VIRT_BASE && page < 0xFFFF800000000000ULL) {
-            return -EFAULT;
-        }
-        uint64_t pte = vmm_get_pte_to(pml4_phys, page);
+        uint64_t pte = vmm_get_flags_to(pml4_phys, page);
         if (!(pte & VMM_PRESENT) || !(pte & VMM_USER)) {
             return -EFAULT;
         }
@@ -46,9 +48,12 @@ static long copy_user_pml4(uint64_t pml4_phys, void *kbuf, uint64_t uaddr,
             if (!(pte & VMM_COW) || vmm_resolve_cow_to(pml4_phys, page) != 0) {
                 return -EFAULT; /* read-only target page */
             }
-            pte = vmm_get_pte_to(pml4_phys, page);
+            pte = vmm_get_flags_to(pml4_phys, page);
         }
-        uint64_t phys = pte & 0x000FFFFFFFFFF000ULL;
+        uint64_t phys = vmm_get_phys_to(pml4_phys, page);
+        if (!phys) {
+            return -EFAULT;
+        }
         size_t off = (uaddr + done) & 0xFFF;
         size_t chunk = 4096 - off;
         if (chunk > n - done) {
@@ -115,8 +120,8 @@ void syscall_handler(trapframe_t *tf) {
     uint64_t a5 = arch_tf_arg5(tf);
     long ret = -ENOSYS;
 
-    /* SIGRETURN restores the interrupted context wholesale; the syscall
-     * return value must come from the restored frame, not from `ret`. */
+    /* SIGRETURN restores the interrupted context wholesale; the syscall return
+     * value must come from the restored frame, not from `ret`. */
     if (nr == SYS_SIGRETURN) {
         sys_sigreturn(tf);
         return;
@@ -348,7 +353,7 @@ void syscall_handler(trapframe_t *tf) {
     arch_tf_set_ret(tf, ret);
 
     /* Return-to-user boundary: deliver any pending signals by rewriting the
-     * frame (handler runs first; SIGRETURN later restores this context with
-     * the syscall result intact). May not return (default action kills). */
+     * frame (handler runs first; SIGRETURN later restores this context with the
+     * syscall result intact). May not return (default action kills). */
     signal_deliver_check(tf);
 }

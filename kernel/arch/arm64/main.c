@@ -249,15 +249,15 @@ static volatile uint32_t g_sched_verdicts_done;
 
 /* Kernel test threads must leave the CPU through the scheduler: a thread that
  * spins idle while still RUNNING would strand a single-CPU build because the
- * tick never preempts Ring 0. thread_exit_current() marks the thread ZOMBIE
- * and dispatches the next runnable thread. */
+ * tick never preempts Ring 0. thread_exit_current() marks the thread ZOMBIE and
+ * dispatches the next runnable thread. */
 static void test_thread_exit(void) {
     thread_exit_current(0);
 }
 
 /* Arm an EL1 kernel test thread: the switch_to callee frame below the trapframe
- * carries the entry point (x19 slot) and argument (x20 slot) for the
- * selftest.S trampoline. */
+ * carries the entry point (x19 slot) and argument (x20 slot) for the selftest.S
+ * trampoline. */
 static void arm64_arm_kthread(tcb_t *t, void (*entry)(uint64_t), uint64_t arg) {
     uint64_t kernel_rsp;
     (void)arch_thread_stack_init(
@@ -286,8 +286,8 @@ static void yield_test_thread(uint64_t arg) {
 static void preempt_high_thread(uint64_t arg) {
     (void)arg;
     for (uint32_t i = 0; i < SCHED_TEST_ROUNDS; i++) {
-        /* RECEIVE_BLOCKED keeps the tick wake path out: only the low thread
-         * may resume this thread, so every round is a real forced switch. */
+        /* RECEIVE_BLOCKED keeps the tick wake path out: only the low thread may
+         * resume this thread, so every round is a real forced switch. */
         sched_block_current(THREAD_RECEIVE_BLOCKED);
         __atomic_fetch_add(&g_preempt_rounds[0], 1u, __ATOMIC_RELAXED);
     }
@@ -296,8 +296,8 @@ static void preempt_high_thread(uint64_t arg) {
 }
 
 /* The low-priority waker shares the ready-queue priority of the other test
- * threads: pick_next_locked() serves the highest non-empty level first, so
- * a lower priority would starve behind the rotation. */
+ * threads: pick_next_locked() serves the highest non-empty level first, so a
+ * lower priority would starve behind the rotation. */
 static void preempt_low_thread(uint64_t arg) {
     (void)arg;
     for (uint32_t i = 0; i < SCHED_TEST_ROUNDS; i++) {
@@ -390,8 +390,8 @@ static void monitor_thread(uint64_t arg) {
     test_thread_exit();
 }
 
-/* The Generic Timer tick must drive the portable 1 ms accounting clock
- * forward without ever moving it backwards. */
+/* The Generic Timer tick must drive the portable 1 ms accounting clock forward
+ * without ever moving it backwards. */
 static void arm64_monotonic_self_test(void) {
     uint64_t prev = time_monotonic_ns();
     int ok = 1;
@@ -438,8 +438,8 @@ static void arm64_sched_self_test_start(void) {
         panic("arm64 sched self test: out of kernel memory");
     }
     g_test_proc->pid = 1u;
-    /* EL1 test threads touch only higher-half VAs, but TTBR0_EL1 must keep
-     * the device window for GIC and PL011 MMIO: use the boot root. */
+    /* EL1 test threads touch only higher-half VAs, but TTBR0_EL1 must keep the
+     * device window for GIC and PL011 MMIO: use the boot root. */
     g_test_proc->pml4_phys = vmm_get_cr3();
     for (size_t i = 0; i < sizeof(spec) / sizeof(spec[0]); i++) {
         tcb_t *t = thread_create_embryo(g_test_proc, spec[i].prio);
@@ -508,8 +508,8 @@ static int ipc_map_user_buf(uint64_t root, uint64_t uva, uint32_t npages,
     return 0;
 }
 
-/* Server: staged receive, PI boost, readv/writev, reply, RO-reply EFAULT,
- * and a pulse wakeup. Prints actual vs expected values on any failure. */
+/* Server: staged receive, PI boost, readv/writev, reply, RO-reply EFAULT, and a
+ * pulse wakeup. Prints actual vs expected values on any failure. */
 static void ipc_server_thread(uint64_t arg) {
     (void)arg;
     uint8_t kbuf[1024];
@@ -611,8 +611,8 @@ exit:
     test_thread_exit();
 }
 
-/* Client: send/reply round trip, read-only and invalid pointer EFAULT, and
- * the pulse send. Prints actual vs expected values on any failure. */
+/* Client: send/reply round trip, read-only and invalid pointer EFAULT, and the
+ * pulse send. Prints actual vs expected values on any failure. */
 static void ipc_client_thread(uint64_t arg) {
     (void)arg;
     uint8_t pat[1024];
@@ -747,6 +747,11 @@ static void ipc_monitor_thread(uint64_t arg) {
     printk("[OK] arm64 IPC priority inheritance verified\n");
     printk("[OK] arm64 IPC pulse wakeup verified\n");
     printk("[OK] arm64 futex wait and wake verified\n");
+
+    /* EL0 port: spawn the svc #0 test binary from the DTB initrd bootfs.
+     * Spawning here keeps the [elf] and [proc] load lines after every EL1
+     * scheduler and IPC verdict on the serial log. */
+    proc_spawn_bootfs("el0test", 100);
     test_thread_exit();
 }
 
@@ -818,12 +823,12 @@ void kmain_arm64(uint64_t dtb_phys) {
      * also sets CPACR_EL1.FPEN so the NEON/FP state helpers operate. */
     arch_cpu_init();
     arm64_wx_self_test();
-    /* Address the BSP cpu_local block through TPIDR_EL1 before any timer
-     * IRQ, scheduler, or ERET path touches per-CPU state. */
+    /* Address the BSP cpu_local block through TPIDR_EL1 before any timer IRQ,
+     * scheduler, or ERET path touches per-CPU state. */
     smp_init_bsp();
 
-    /* Parse the DTB through the higher-half direct map, then bring up the
-     * PMM and the kernel heap from the discovered RAM map. */
+    /* Parse the DTB through the higher-half direct map, then bring up the PMM
+     * and the kernel heap from the discovered RAM map. */
     arm64_dtb_init(dtb_phys);
     if (arm64_dtb_present()) {
         pmm_init();

@@ -13,6 +13,7 @@
 #include <kernel/pmm.h>
 #include <stddef.h>
 #include <kernel/printk.h>
+#include <kernel/string.h>
 #include <kernel/vmm.h>
 
 /* need:: COMP_BOOT_0001 */
@@ -114,6 +115,29 @@ void arch_boot_mem_reserve(void) {
             pmm_reserve(mods[i].start, mods[i].end - mods[i].start);
         }
     }
+}
+
+void arch_boot_initrd(uint64_t *phys, uint64_t *size) {
+    /* The GRUB configuration loads boot.tar as the module whose command line
+     * names "bootfs"; the first module is the fallback. */
+    for (size_t i = 0; i < g_module_count; i++) {
+        if (g_modules[i].cmdline && kstrstr(g_modules[i].cmdline, "bootfs")) {
+            *phys = g_modules[i].start;
+            *size = g_modules[i].end - g_modules[i].start;
+            return;
+        }
+    }
+    if (g_module_count > 0) {
+        *phys = g_modules[0].start;
+        *size = g_modules[0].end - g_modules[0].start;
+        return;
+    }
+    *phys = 0;
+    *size = 0;
+}
+
+const char *arch_boot_cmdline(void) {
+    return mb_cmdline();
 }
 
 const mb_module_t *mb_modules(size_t *count) {

@@ -129,3 +129,17 @@ The `arm64` boot path must parse the flattened device tree `/memory` nodes,
 physical RAM map to the frame allocator through the boot memory HAL
 ({need}`SYS_BOOT_0001`).
 ```
+
+```{swr} Hand the bootfs initrd and command line through the boot HAL
+:id: SWR_BOOT_0010
+:status: active
+:derives: SYS_BOOT_0001
+:traces: ADR_0024, WDR_0011
+
+The `arm64` boot path must parse the `/chosen` `linux,initrd-start` and
+`linux,initrd-end` properties and the `bootargs` string. It must reserve the
+initrd physical window in the frame allocator. It must give the initrd window
+and the command line to the portable process module through the boot HAL. The
+`x86-64` boot path must give the Multiboot2 `bootfs` module and command line
+through the same HAL ({need}`SYS_BOOT_0001`).
+```

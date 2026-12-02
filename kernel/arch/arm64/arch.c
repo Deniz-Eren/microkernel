@@ -56,8 +56,8 @@ void arch_cpu_init(void) {
     __asm__ volatile("msr cpacr_el1, %0" : : "r"(cpacr) : "memory");
     __asm__ volatile("isb" ::: "memory");
 
-    /* Install the EL1 exception vector table and enforce the W^X kernel
-     * image mapping in the TTBR1_EL1 higher half. */
+    /* Install the EL1 exception vector table and enforce the W^X kernel image
+     * mapping in the TTBR1_EL1 higher half. */
     __asm__ volatile("msr vbar_el1, %0"
                      :
                      : "r"((uint64_t)arm64_vectors)
@@ -67,8 +67,31 @@ void arch_cpu_init(void) {
 }
 
 void arch_user_entry_init(void) {
-    /* x86-64 sets up the TSS and per-CPU GDT here; the AArch64 EL model
-     * needs no extra per-thread Ring 0 tables. */
+    /* x86-64 sets up the TSS and per-CPU GDT here; the AArch64 EL model needs
+     * no extra per-thread Ring 0 tables. */
+}
+
+/* Lower-EL (EL0) synchronous entry: svc #0 dispatches the portable syscall
+ * handler, permission data aborts resolve copy-on-write, all else is fatal.
+ * ELR_EL1 already points past the svc instruction (ARM_ARM D1.10.4), so the
+ * syscall path must not advance it. The vector stub resumes with the shared
+ * arm64_eret_user path. */
+void arm64_lower_sync_handler(trapframe_t *tf) {
+    uint64_t esr = tf->esr;
+    uint32_t ec = (uint32_t)(esr >> 26) & 0x3Fu;
+    if (ec == ESR_EC_SVC64) {
+        syscall_handler(tf);
+        return;
+    }
+    if (ec == ESR_EC_DABT_LOW && (tf->far >> 48) == 0) {
+        uint64_t iss = esr & 0x1FFFFFFULL;
+        uint32_t dfsc = (uint32_t)(iss & ESR_ISS_DFSC_MASK);
+        if ((iss & ESR_ISS_WNR) != 0 && dfsc >= 0xC && dfsc <= 0xF &&
+            vmm_resolve_cow_to(vmm_get_cr3(), tf->far) == 0) {
+            return; /* retry the faulting store */
+        }
+    }
+    arm64_fatal(tf, esr, tf->elr, tf->far, (uint64_t)(uintptr_t)tf);
 }
 
 int arm64_sync_handler(const trapframe_t *tf) {
@@ -118,8 +141,8 @@ void arm64_irq_handler(const trapframe_t *tf) {
     if (intid == ARM64_GIC_PPI_CNTP) {
         arm64_timer_tick();
         arm64_gic_eoi(intid);
-        /* Mirror the x86-64 timer dispatch: per-CPU tick account, wall
-         * clocks, and the preemption check for the interrupted thread. */
+        /* Mirror the x86-64 timer dispatch: per-CPU tick account, wall clocks,
+         * and the preemption check for the interrupted thread. */
         cpu_local_t *cpu = smp_current_cpu();
         cpu->ticks++;
         time_tick();
@@ -127,8 +150,8 @@ void arm64_irq_handler(const trapframe_t *tf) {
         return;
     }
     if (intid != ARM64_GIC_SPURIOUS_ID) {
-        /* No other interrupt source is enabled in this build. Park the line
-         * so an unexpected source cannot storm the CPU. */
+        /* No other interrupt source is enabled in this build. Park the line so
+         * an unexpected source cannot storm the CPU. */
         arm64_gic_disable_irq(intid);
         arm64_gic_eoi(intid);
     }

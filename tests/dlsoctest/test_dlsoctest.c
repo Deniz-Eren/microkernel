@@ -81,8 +81,8 @@ static int run_dyn(char *const envp[], int expect_exit) {
 }
 
 int main(void) {
-    /* The decoy /boot/libmtest.so exports value 1; ld.so must only pick it
-     * when LD_LIBRARY_PATH does not shadow it. */
+    /* The decoy /boot/libmtest.so exports value 1; ld.so must only pick it when
+     * LD_LIBRARY_PATH does not shadow it. */
     struct stat st;
     if (stat("/boot/libmtest.so", &st) != 0) {
         printf("[FAIL] dlsoctest /boot/libmtest.so missing\n");
@@ -100,8 +100,8 @@ int main(void) {
         printf("[FAIL] dlsoctest copy to /tmp/libs failed errno=%d\n", errno);
         return 1;
     }
-    /* Without LD_LIBRARY_PATH the search falls back to /boot (value 1), so
-     * the dynamic executable must reject it with DYN_EXIT_VALUE. */
+    /* Without LD_LIBRARY_PATH the search falls back to /boot (value 1), so the
+     * dynamic executable must reject it with DYN_EXIT_VALUE. */
     char *const no_env[] = {0};
     if (run_dyn(no_env, DYN_EXIT_VALUE) != 0) {
         return 1;

@@ -9,6 +9,7 @@
  */
 
 #include <kernel/acpi.h>
+#include <kernel/arch.h>
 #include <kernel/printk.h>
 #include <kernel/string.h>
 #include <kernel/vmm.h>
@@ -311,4 +312,14 @@ uint16_t acpi_gsi_flags(uint32_t gsi) {
         }
     }
     return 0u;
+}
+
+void arch_boot_info_fill(boot_info_t *bi) {
+    /* acpi_init() already resolved the RSDP fallback scan (BIOS ROM area and
+     * EBDA), so the MADT/SPCR discovery results are authoritative here. */
+    bi->rsdp_phys = g_acpi.rsdp_phys;
+    bi->ioapic_phys = g_acpi.ioapic_phys;
+    bi->serial_port = g_acpi.serial_port;
+    bi->serial_gsi = g_acpi.serial_gsi;
+    bi->rtc_gsi = g_acpi.rtc_gsi;
 }

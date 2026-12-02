@@ -47,7 +47,9 @@ set(MICROKERNEL_KERNEL_LINKER_SCRIPT
 # join the arm64 kernel as the architecture port grows; libc, Ring 3 servers,
 # and the QEMU test suite stay x86-64 targets until the Ring 3 arm64 port
 # operates. The DTB parser in kernel/arch/arm64/dtb.c supplies the boot memory
-# map that kernel/core/pmm.c consumes through the boot memory HAL.
+# map that kernel/core/pmm.c consumes through the boot memory HAL, and the
+# signal, SHM, VMMap, IRQ event, and coverage hooks stay as -ENOSYS stubs in
+# kernel/arch/arm64/bringup.c until their port tasks.
 set(MICROKERNEL_KERNEL_CORE_SRCS
     ${CMAKE_SOURCE_DIR}/kernel/core/channel.c
     ${CMAKE_SOURCE_DIR}/kernel/core/ipc.c
@@ -56,6 +58,10 @@ set(MICROKERNEL_KERNEL_CORE_SRCS
     ${CMAKE_SOURCE_DIR}/kernel/core/sched.c
     ${CMAKE_SOURCE_DIR}/kernel/core/time.c
     ${CMAKE_SOURCE_DIR}/kernel/core/entropy.c
+    ${CMAKE_SOURCE_DIR}/kernel/core/ustar.c
+    ${CMAKE_SOURCE_DIR}/kernel/core/elf.c
+    ${CMAKE_SOURCE_DIR}/kernel/core/syscall.c
+    ${CMAKE_SOURCE_DIR}/kernel/core/proc.c
 )
 
 set(MICROKERNEL_KERNEL_ASM_SRCS

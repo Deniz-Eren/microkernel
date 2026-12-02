@@ -9,13 +9,11 @@
  */
 
 #include <fcntl.h>
-#include <kernel/acpi.h>
 #include <kernel/arch.h>
 #include <kernel/cov.h>
 #include <kernel/elf.h>
 #include <kernel/ipc.h>
 #include <kernel/kheap.h>
-#include <kernel/multiboot.h>
 #include <kernel/panic.h>
 #include <kernel/pmm.h>
 #include <kernel/printk.h>
@@ -45,35 +43,6 @@
 #define EXEC_MAX_STR 2048
 #define EXEC_BLOCK_CAP 8192
 
-/* Locate the ACPI RSDP by scanning the BIOS ROM area (QEMU places it there). */
-static uint64_t find_rsdp(void) {
-    for (uint64_t a = 0xE0000; a < 0xFFFFF; a += 16) {
-        const char *p = (const char *)phys_to_virt(a);
-        if (p[0] == 'R' && p[1] == 'S' && p[2] == 'D' && p[3] == ' ' &&
-            p[4] == 'P' && p[5] == 'T' && p[6] == 'R' && p[7] == ' ') {
-            return a;
-        }
-    }
-    return 0;
-}
-
-static int find_boot_module(const mb_module_t *mods, size_t nmods,
-                            uint64_t *phys, uint64_t *size) {
-    for (size_t i = 0; i < nmods; i++) {
-        if (mods[i].cmdline && kstrstr(mods[i].cmdline, "bootfs")) {
-            *phys = mods[i].start;
-            *size = mods[i].end - mods[i].start;
-            return 0;
-        }
-    }
-    if (nmods) {
-        *phys = mods[0].start;
-        *size = mods[0].end - mods[0].start;
-        return 0;
-    }
-    return -1;
-}
-
 static int find_bootfs_image(uint64_t tar_phys, uint64_t tar_size,
                              const char *name, const void **img_out,
                              uint64_t *sz_out) {
@@ -100,8 +69,8 @@ static int find_bootfs_image(uint64_t tar_phys, uint64_t tar_size,
 }
 
 /* Load a bootfs image and, when it requests PT_INTERP, map the dynamic linker
- * from the same bootfs. The entry switches to the interpreter and the
- * auxv reports the main image through AT_ENTRY/AT_PHDR and AT_BASE. */
+ * from the same bootfs. The entry switches to the interpreter and the auxv
+ * reports the main image through AT_ENTRY/AT_PHDR and AT_BASE. */
 static int proc_load_image(uint64_t pml4_phys, const void *image,
                            size_t image_size, uint64_t tar_phys,
                            uint64_t tar_size, elf_load_info_t *out) {
@@ -272,6 +241,32 @@ static uint64_t build_user_stack_argv(uint64_t pml4_phys,
 }
 
 static boot_info_t g_bootinfo;
+
+/* Fill the boot info handoff page from the boot HAL. The initrd bootfs window
+ * comes from the loader (Multiboot2 module or DTB /chosen initrd). */
+static int proc_boot_info_fill(void) {
+    if (g_bootinfo.magic == BOOTINFO_MAGIC) {
+        return 0;
+    }
+    uint64_t tar_phys = 0, tar_size = 0;
+    arch_boot_initrd(&tar_phys, &tar_size);
+    if (!tar_phys || !tar_size) {
+        return -1;
+    }
+    g_bootinfo.magic = BOOTINFO_MAGIC;
+    g_bootinfo.boot_tar_phys = tar_phys;
+    g_bootinfo.boot_tar_size = tar_size;
+    arch_boot_info_fill(&g_bootinfo);
+    g_bootinfo.mem_total_bytes = pmm_total_bytes();
+    g_bootinfo.cpu_features = arch_cpu_features();
+    g_bootinfo.cpu_count = smp_online_cpus();
+    const char *cmd = arch_boot_cmdline();
+    memcpy(g_bootinfo.cmdline, cmd,
+           strlen(cmd) < sizeof(g_bootinfo.cmdline) - 1
+               ? strlen(cmd) + 1
+               : sizeof(g_bootinfo.cmdline) - 1);
+    return 0;
+}
 
 static void proc_format_comm_args(char *comm_dst, char *args_dst,
                                   const char *path, const char *const *argv,
@@ -1418,8 +1413,8 @@ long sys_proc_wait(int64_t pid, uint64_t status_va, uint64_t options) {
                 __atomic_fetch_add(&parent->cstime_ticks,
                                    zombie->stime_ticks + zombie->cstime_ticks,
                                    __ATOMIC_RELAXED);
-                /* Ensure zombie threads have exited their CPU before
-                 * destroying the zombie's PML4. */
+                /* Ensure zombie threads have exited their CPU before destroying
+                 * the zombie's PML4. */
                 for (tcb_t *zt = zombie->threads; zt; zt = zt->proc_next) {
                     while (__atomic_load_n(&zt->on_cpu, __ATOMIC_ACQUIRE) !=
                            0u) {
@@ -1673,30 +1668,12 @@ long sys_proc_pgid(uint64_t op, int64_t pid, int64_t pgid) {
 }
 
 void proc_spawn_init(void) {
-    size_t nmods;
-    const mb_module_t *mods = mb_modules(&nmods);
-    uint64_t tar_phys = 0, tar_size = 0;
-    if (find_boot_module(mods, nmods, &tar_phys, &tar_size) != 0) {
-        panic("proc: no bootfs module loaded by GRUB");
+    if (proc_boot_info_fill() != 0) {
+        panic("proc: no bootfs initrd loaded by the boot loader");
     }
-
-    const acpi_info_t *ai = acpi_info();
-    g_bootinfo.magic = BOOTINFO_MAGIC;
-    g_bootinfo.boot_tar_phys = tar_phys;
-    g_bootinfo.boot_tar_size = tar_size;
-    g_bootinfo.rsdp_phys = ai->rsdp_phys ? ai->rsdp_phys : find_rsdp();
-    g_bootinfo.mem_total_bytes = pmm_total_bytes();
-    g_bootinfo.ioapic_phys = ai->ioapic_phys;
-    g_bootinfo.serial_port = ai->serial_port;
-    g_bootinfo.serial_gsi = ai->serial_gsi;
-    g_bootinfo.rtc_gsi = ai->rtc_gsi;
-    g_bootinfo.cpu_features = arch_cpu_features();
-    g_bootinfo.cpu_count = smp_online_cpus();
-    const char *cmd = mb_cmdline();
-    memcpy(g_bootinfo.cmdline, cmd,
-           strlen(cmd) < sizeof(g_bootinfo.cmdline) - 1
-               ? strlen(cmd) + 1
-               : sizeof(g_bootinfo.cmdline) - 1);
+    uint64_t tar_phys = g_bootinfo.boot_tar_phys;
+    uint64_t tar_size = g_bootinfo.boot_tar_size;
+    const char *cmd = g_bootinfo.cmdline;
 
     /* PID 1: system process manager / pathname manager. Higher boot priority
      * guarantees sysproc creates chanid 1 before other Ring 3 servers run. */
@@ -1711,8 +1688,8 @@ void proc_spawn_init(void) {
      * 1-byte UART loopback IRQ check before any user process writes to COM1. */
     char tty_port_arg[16];
     char tty_gsi_arg[16];
-    fmt_hex_u32(tty_port_arg, ai->serial_port);
-    fmt_dec_u32(tty_gsi_arg, ai->serial_gsi);
+    fmt_hex_u32(tty_port_arg, g_bootinfo.serial_port);
+    fmt_dec_u32(tty_gsi_arg, g_bootinfo.serial_gsi);
     const char *tty_argv[] = {"ttyserv", "-p", tty_port_arg, "-i", tty_gsi_arg};
     pcb_t *tty =
         spawn_image_argv(tar_phys, tar_size, "ttyserv", tty_argv, 5, 105, 0);
@@ -1731,7 +1708,7 @@ void proc_spawn_init(void) {
 
     /* Ring 3 CMOS RTC driver parameterized from ACPI MADT GSI discovery. */
     char rtc_gsi_arg[16];
-    fmt_dec_u32(rtc_gsi_arg, ai->rtc_gsi);
+    fmt_dec_u32(rtc_gsi_arg, g_bootinfo.rtc_gsi);
     const char *rtc_argv[] = {"rtcdrv", "-p", "0x70", "-i", rtc_gsi_arg};
     pcb_t *drv =
         spawn_image_argv(tar_phys, tar_size, "rtcdrv", rtc_argv, 5, 100, 0);
@@ -1832,4 +1809,17 @@ void proc_spawn_init(void) {
     spawn_image(tar_phys, tar_size, "stresstest", 85, 0);
 
     sched_activate();
+}
+
+/* Spawn one bootfs image after filling the boot info handoff. The arm64 boot
+ * path uses this for the EL0 test binary until the full Ring 3 server lineup
+ * ports (proc_spawn_init() owns the x86-64 server spawns). Returns the new
+ * process, or NULL when the bootfs or the image is absent. */
+pcb_t *proc_spawn_bootfs(const char *name, uint8_t prio) {
+    if (proc_boot_info_fill() != 0) {
+        printk("[proc] no bootfs initrd: '%s' spawn skipped\n", name);
+        return NULL;
+    }
+    return spawn_image(g_bootinfo.boot_tar_phys, g_bootinfo.boot_tar_size, name,
+                       prio, 0);
 }

@@ -34,6 +34,7 @@
 #define DT_MAX_RAM_RANGES 8u
 #define DT_MAX_RESERVED 16u
 #define DT_MAX_USABLE 8u
+#define DT_BOOTARGS_MAX 128u
 
 /* Device tree specification defaults for missing cell properties. */
 #define DT_DEFAULT_ADDR_CELLS 2u
@@ -54,6 +55,11 @@ static dt_range_t g_dtb_window;
 static uint64_t g_ram_bytes;
 static uint64_t g_usable_bytes;
 static int g_dtb_present;
+
+/* /chosen boot handoff: initrd window and kernel command line. */
+static uint64_t g_initrd_start;
+static uint64_t g_initrd_end;
+static char g_bootargs[DT_BOOTARGS_MAX];
 
 static uint32_t fdt_u32(const uint8_t *blob, uint64_t off) {
     return ((uint32_t)blob[off] << 24) | ((uint32_t)blob[off + 1] << 16) |
@@ -209,8 +215,8 @@ static void dtb_parse_reg(const uint8_t *blob, uint64_t val, uint32_t val_len,
     }
 }
 
-/* Walk the structure block for RAM nodes and reserved-memory children. The
- * root node sits at depth 1, its children at depth 2. */
+/* Walk the structure block for RAM nodes and reserved-memory children. The root
+ * node sits at depth 1, its children at depth 2. */
 static int dtb_walk_structure(const uint8_t *blob, uint32_t off_struct,
                               uint32_t size_struct, uint32_t off_strings,
                               uint32_t size_strings, uint32_t totalsize) {
@@ -221,6 +227,7 @@ static int dtb_walk_structure(const uint8_t *blob, uint32_t off_struct,
     uint32_t depth = 0;
     int in_memory = 0;
     int in_rsvmem = 0;
+    int in_chosen = 0;
     uint64_t strings_end = off_strings;
     if (size_strings <= totalsize - off_strings) {
         strings_end = off_strings + (uint64_t)size_strings;
@@ -253,11 +260,13 @@ static int dtb_walk_structure(const uint8_t *blob, uint32_t off_struct,
                 in_memory = dtb_node_name_is(blob, name, end, "memory");
                 in_rsvmem =
                     dtb_node_name_is(blob, name, end, "reserved-memory");
+                in_chosen = dtb_node_name_is(blob, name, end, "chosen");
             }
         } else if (token == FDT_END_NODE) {
             if (depth == 2) {
                 in_memory = 0;
                 in_rsvmem = 0;
+                in_chosen = 0;
             }
             if (depth > 0) {
                 depth--;
@@ -292,6 +301,29 @@ static int dtb_walk_structure(const uint8_t *blob, uint32_t off_struct,
                 } else if (in_rsvmem && depth == 3) {
                     dtb_parse_reg(blob, val, val_len, addr_cells, size_cells,
                                   0);
+                }
+            } else if (in_chosen && depth == 2) {
+                /* QEMU and boot loadables emit the initrd bounds as one 8-byte
+                 * big-endian value or one 4-byte cell; accept both. */
+                if (dtb_prop_name_is(blob, name, strings_end,
+                                     "linux,initrd-start") &&
+                    (val_len == 4 || val_len == 8)) {
+                    g_initrd_start = (val_len == 4) ? fdt_u32(blob, val)
+                                                    : fdt_u64(blob, val);
+                } else if (dtb_prop_name_is(blob, name, strings_end,
+                                            "linux,initrd-end") &&
+                           (val_len == 4 || val_len == 8)) {
+                    g_initrd_end = (val_len == 4) ? fdt_u32(blob, val)
+                                                  : fdt_u64(blob, val);
+                } else if (dtb_prop_name_is(blob, name, strings_end,
+                                            "bootargs")) {
+                    uint64_t n = (val_len < DT_BOOTARGS_MAX - 1u)
+                                     ? val_len
+                                     : DT_BOOTARGS_MAX - 1u;
+                    for (uint64_t c = 0; c < n; c++) {
+                        g_bootargs[c] = (char)blob[val + c];
+                    }
+                    g_bootargs[n] = '\0';
                 }
             }
         } else if (token == FDT_END) {
@@ -346,6 +378,9 @@ static int dtb_parse(const uint8_t *blob, uint64_t *totalsize_out) {
 
 void arm64_dtb_init(uint64_t dtb_phys) {
     g_dtb_present = 0;
+    g_initrd_start = 0;
+    g_initrd_end = 0;
+    g_bootargs[0] = '\0';
     if (dtb_phys == 0) {
         printk("[microkernel] arm64 boot without DTB pointer: "
                "PMM and kheap stay disabled\n");
@@ -375,6 +410,11 @@ void arm64_dtb_init(uint64_t dtb_phys) {
     printk("[OK] arm64 DTB RAM discovery: %llu of %llu MiB usable\n",
            (unsigned long long)(g_usable_bytes >> 20),
            (unsigned long long)(g_ram_bytes >> 20));
+    if (g_initrd_end > g_initrd_start) {
+        printk("[OK] arm64 DTB initrd at phys %p (%llu KiB)\n",
+               (void *)(uintptr_t)g_initrd_start,
+               (unsigned long long)((g_initrd_end - g_initrd_start) >> 10));
+    }
 }
 
 int arm64_dtb_present(void) {
@@ -387,9 +427,39 @@ const arch_mem_range_t *arch_boot_mem_map(size_t *count) {
 }
 
 void arch_boot_mem_reserve(void) {
-    /* Physical page 0 stays reserved so the 0 frame value keeps its meaning
-     * as the allocation failure sentinel across the portable core. */
+    /* Physical page 0 stays reserved so the 0 frame value keeps its meaning as
+     * the allocation failure sentinel across the portable core. */
     pmm_reserve(0, 4096);
     /* The device tree blob stays loader-owned memory. */
     pmm_reserve(g_dtb_window.base, g_dtb_window.len);
+    /* The initrd bootfs window stays loader-owned memory. */
+    if (g_initrd_end > g_initrd_start) {
+        uint64_t base = g_initrd_start & ~0xFFFULL;
+        uint64_t end = (g_initrd_end + 0xFFFULL) & ~0xFFFULL;
+        pmm_reserve(base, end - base);
+    }
+}
+
+void arch_boot_initrd(uint64_t *phys, uint64_t *size) {
+    if (g_initrd_end > g_initrd_start) {
+        *phys = g_initrd_start;
+        *size = g_initrd_end - g_initrd_start;
+    } else {
+        *phys = 0;
+        *size = 0;
+    }
+}
+
+const char *arch_boot_cmdline(void) {
+    return g_bootargs;
+}
+
+void arch_boot_info_fill(boot_info_t *bi) {
+    /* BCM2711 discovers no ACPI tables; the PL011 console is fixed hardware and
+     * the GIC-400 needs no boot info handoff fields. */
+    bi->rsdp_phys = 0;
+    bi->ioapic_phys = 0;
+    bi->serial_port = 0;
+    bi->serial_gsi = 0;
+    bi->rtc_gsi = 0;
 }

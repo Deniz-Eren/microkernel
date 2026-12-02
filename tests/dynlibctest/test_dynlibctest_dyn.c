@@ -46,8 +46,8 @@ __attribute__((constructor)) static void dyn_ctor(void) {
     g_ctor_flag = 1;
 }
 
-/* The worker mutates errno and verifies it stays thread-local: the main
- * thread must keep observing its own errno slot after the join. */
+/* The worker mutates errno and verifies it stays thread-local: the main thread
+ * must keep observing its own errno slot after the join. */
 static void *worker(void *arg) {
     (void)arg;
     errno = 99;
@@ -67,8 +67,8 @@ static void handler(int sig) {
 }
 
 int main(int argc, char **argv) {
-    /* Re-exec target for the fork/execve check: exit with a distinctive
-     * code so the parent can verify the full exec chain. */
+    /* Re-exec target for the fork/execve check: exit with a distinctive code so
+     * the parent can verify the full exec chain. */
     if (argc > 1 && strcmp(argv[1], "child") == 0) {
         return 7;
     }
@@ -114,8 +114,8 @@ int main(int argc, char **argv) {
     free(q);
     printf("[OK] dynlibc malloc, realloc, calloc, and free\n");
 
-    /* dlopen: runtime load through /boot/ld.so delegation, symbol
-     * resolution, data symbols, constructors, and dlclose. */
+    /* dlopen: runtime load through /boot/ld.so delegation, symbol resolution,
+     * data symbols, constructors, and dlclose. */
     errno = 0;
     void *h = dlopen("libdldyn.so", RTLD_NOW);
     if (!h) {
@@ -141,8 +141,8 @@ int main(int argc, char **argv) {
     }
     printf("[OK] dynlibc dlopen, dlsym, dlclose, and dlerror\n");
 
-    /* pthreads + TLS errno: the shared library TCB carries per-thread
-     * errno slots addressed through FS.base. */
+    /* pthreads + TLS errno: the shared library TCB carries per-thread errno
+     * slots addressed through FS.base. */
     errno = 42;
     pthread_t th;
     void *ret = (void *)1;
@@ -171,8 +171,8 @@ int main(int argc, char **argv) {
     }
     printf("[OK] dynlibc SIGUSR1 handler with errno preserved\n");
 
-    /* fork/execve: the child re-executes this dynamic image (the kernel
-     * reloads PT_INTERP ld.so and libc.so) and exits with code 7. */
+    /* fork/execve: the child re-executes this dynamic image (the kernel reloads
+     * PT_INTERP ld.so and libc.so) and exits with code 7. */
     pid_t pid = fork();
     if (pid < 0) {
         return DYN_EXIT_PROCGEN;

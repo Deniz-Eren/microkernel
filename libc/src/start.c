@@ -25,8 +25,8 @@ extern int main(int argc, char **argv, char **envp);
 extern void __libc_cov_init(const char *progname);
 #endif
 
-/* C++ forward-compatibility hooks: iterate global constructors before main
- * and destructors at exit. */
+/* C++ forward-compatibility hooks: iterate global constructors before main and
+ * destructors at exit. */
 typedef void (*init_fn_t)(void);
 extern init_fn_t __init_array_start[];
 extern init_fn_t __init_array_end[];

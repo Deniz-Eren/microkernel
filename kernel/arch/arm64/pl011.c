@@ -33,8 +33,8 @@
 #define PL011_LCRH_FEN 0x10u
 #define PL011_LCRH_WLEN_8 0x60u
 
-/* 115200 baud divisors for the 48 MHz BCM2711 PL011 UART clock:
- * 48,000,000 / (16 * 115200) = 26.04167 -> IBRD=26, FBRD=3. */
+/* 115200 baud divisors for the 48 MHz BCM2711 PL011 UART clock: 48,000,000 /
+ * (16 * 115200) = 26.04167 -> IBRD=26, FBRD=3. */
 #define PL011_IBRD_115200 26u
 #define PL011_FBRD_115200 3u
 

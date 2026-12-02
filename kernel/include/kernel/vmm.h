@@ -29,8 +29,8 @@
 
 #if defined(__aarch64__)
 /* arm64 higher-half layout: the kernel executes at KERNEL_VIRT_BASE through
- * TTBR1_EL1, the HHDM exposes all RAM, and user space lives in TTBR0_EL1
- * below 0x0000FFFFFFFFFFFF (T0SZ = T1SZ = 16, 4 KiB granules). */
+ * TTBR1_EL1, the HHDM exposes all RAM, and user space lives in TTBR0_EL1 below
+ * 0x0000FFFFFFFFFFFF (T0SZ = T1SZ = 16, 4 KiB granules). */
 #define HHDM_OFFSET 0xFFFF800000000000ULL
 #define KERNEL_VIRT_BASE 0xFFFFFFFF80000000ULL
 #define KERNEL_PHYS_BASE 0x00080000ULL
@@ -77,8 +77,8 @@ static inline uint64_t kern_virt_to_phys(uint64_t vaddr) {
 void vmm_init(void);
 int vmm_map_page(uint64_t vaddr, uint64_t paddr, uint64_t flags);
 
-/* Allocate one physical frame and map it read-write and non-executable at
- * vaddr for the kernel heap. Returns 0 on success. */
+/* Allocate one physical frame and map it read-write and non-executable at vaddr
+ * for the kernel heap. Returns 0 on success. */
 int vmm_map_heap_page(uint64_t vaddr);
 int vmm_map_page_to(uint64_t pml4_phys, uint64_t vaddr, uint64_t paddr,
                     uint64_t flags);
@@ -87,6 +87,12 @@ uint64_t vmm_unmap_page_to(uint64_t pml4_phys, uint64_t vaddr);
 uint64_t vmm_get_phys(uint64_t vaddr); /* 0 if not mapped */
 uint64_t vmm_get_phys_to(uint64_t pml4_phys, uint64_t vaddr);
 uint64_t vmm_get_pte_to(uint64_t pml4_phys, uint64_t vaddr); /* raw PTE or 0 */
+
+/* Read the semantic VMM_* protection bits of the page mapping va under root:
+ * VMM_PRESENT, VMM_WRITE, VMM_USER, VMM_NX, VMM_COW, and the software markers.
+ * Portable code must use this helper instead of decoding raw descriptor bits,
+ * which differ per architecture. Returns 0 when unmapped. */
+uint64_t vmm_get_flags_to(uint64_t pml4_phys, uint64_t vaddr);
 uint64_t vmm_create_user_pml4(void);
 void vmm_destroy_user_pml4(uint64_t pml4_phys);
 int vmm_resolve_cow_to(uint64_t pml4_phys, uint64_t vaddr);

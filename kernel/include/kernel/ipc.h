@@ -87,6 +87,6 @@ void ipc_deliver_irq_pulse(int chanid, chan_msg_t *node, uint32_t code,
 /* Reclaim a dying thread's queue slots and in-flight messages. */
 void ipc_detach_thread(tcb_t *t);
 
-/* Wake a thread out of any IPC block with the given result (e.g. -EINTR
- * when a signal arrives). */
+/* Wake a thread out of any IPC block with the given result (e.g. -EINTR when a
+ * signal arrives). */
 void ipc_unblock_thread(tcb_t *t, long result);

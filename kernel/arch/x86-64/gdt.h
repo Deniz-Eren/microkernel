@@ -11,8 +11,8 @@
 #pragma once
 #include <stdint.h>
 
-/* Note the user-order: SYSRET loads SS = STAR[63:48]+8 and
- * CS = STAR[63:48]+16, so UDATA must precede UCODE in the GDT. */
+/* Note the user-order: SYSRET loads SS = STAR[63:48]+8 and CS = STAR[63:48]+16,
+ * so UDATA must precede UCODE in the GDT. */
 #define GDT_KCODE 0x08
 #define GDT_KDATA 0x10
 #define GDT_UDATA 0x18

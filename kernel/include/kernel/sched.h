@@ -219,8 +219,8 @@ uint32_t proc_alloc_pid(void);
 tcb_t *thread_create(pcb_t *p, uint64_t entry_rip, uint64_t user_rsp,
                      uint8_t priority);
 
-/* Milestone 4 thread lifecycle: create an unarmed EMBRYO thread, then arm
- * it (start context + user stack) to make it runnable. */
+/* Milestone 4 thread lifecycle: create an unarmed EMBRYO thread, then arm it
+ * (start context + user stack) to make it runnable. */
 tcb_t *thread_create_embryo(pcb_t *p, uint8_t priority);
 void thread_arm(tcb_t *t, uint64_t entry_rip, uint64_t arg, uint64_t user_rsp);
 void thread_arm_fork(tcb_t *t, const struct trapframe *tf);
@@ -230,8 +230,8 @@ void proc_reap_zombie_threads(pcb_t *p);
 void proc_reap_zombie(pcb_t *zombie);
 void proc_close_fds(pcb_t *p, int cloexec_only);
 
-/* Allocate a fresh zeroed user stack in p's address space; returns its top
- * VA (stacks grow down), or 0. */
+/* Allocate a fresh zeroed user stack in p's address space; returns its top VA
+ * (stacks grow down), or 0. */
 uint64_t proc_user_stack_alloc(pcb_t *p);
 
 /* Milestone 4/5/POSIX thread and process syscalls (caller is current). */
@@ -262,3 +262,12 @@ void proc_exit_signal(int sig) __attribute__((noreturn));
 
 /* Built by proc_spawn_init(): kernel hands control to sysproc. */
 void proc_spawn_init(void);
+
+/* Fill the boot info handoff and spawn one bootfs image. The arm64 boot path
+ * uses this for the EL0 test binary until the full Ring 3 server lineup ports.
+ * Returns the new process, or NULL when the bootfs or image is absent. */
+pcb_t *proc_spawn_bootfs(const char *name, uint8_t prio);
+
+/* Portable syscall dispatcher; the architecture trap handlers call it with the
+ * saved user (or kernel) register frame. */
+void syscall_handler(struct trapframe *tf);

@@ -166,3 +166,17 @@ A blocked thread forces preemption switches through `sched_unblock()`. The
 monotonic clock tracks four `CNTP` ticks. Two threads keep distinct `q0..q31`
 patterns and `FPCR` bits across context switches ({need}`SWR_PROC_0014`).
 ```
+
+```{ver} Test of arm64 EL0 entry, svc #0 syscalls, and bootfs load
+:id: VER_PROC_0013
+:status: active
+:tags: integration
+:verifies: SWR_PROC_0015, SWR_BOOT_0010
+
+CTest `boot.arm64` (`tests/boot/test_arm64_boot.py`) passes the `boot.tar` ustar
+bootfs to QEMU `-M raspi4b` with `-initrd`. The kernel parses the DTB `/chosen`
+initrd window, loads the freestanding `el0test` binary with the `EM_AARCH64`
+ELF64 loader, and enters it at `EL0`. The test matches the load markers and the
+`SYS_DEBUG_LOG`, `SYS_PROC_GETPID`, and `SYS_PROC_EXIT` verdict lines and fails
+on kernel faults or timeouts ({need}`SWR_PROC_0015`, {need}`SWR_BOOT_0010`).
+```

@@ -13,13 +13,18 @@ The test converts the arm64 kernel ELF into a raw ``kernel8.img`` with
 ``llvm-objcopy``, builds a device tree blob with a ``/memory`` node, a
 ``/memreserve/`` entry, and a ``/reserved-memory`` child, and boots both in QEMU
 ``-M raspi4b`` with ``-dtb`` so the kernel receives the standard ``x0`` DTB
-pointer. It pipes the PL011 serial output (``-serial stdio``) and matches an
-ordered list of anchored expectations. The expectations cover the boot path, the
-W^X memory map, and the ``EL1`` scheduler self tests: ``sys_sched_yield``
-alternation, forced preemption switches, the ``CNTP``-driven monotonic clock,
-and ``NEON/FP`` state isolation across context switches. It terminates QEMU
-immediately once every expectation matches or a fatal fault appears, and fails
-on QEMU errors, timeouts, or missing lines.
+pointer. The ``-initrd`` option loads the ``boot.tar`` ustar bootfs; QEMU
+publishes its physical window through ``/chosen`` ``linux,initrd-start`` and
+``linux,initrd-end``, which the kernel DTB parser reads. It pipes the PL011
+serial output (``-serial stdio``) and matches an ordered list of anchored
+expectations. The expectations cover the boot path, the W^X memory map, the
+``EL1`` scheduler self tests (``sys_sched_yield`` alternation, forced preemption
+switches, the ``CNTP``-driven monotonic clock, and ``NEON/FP`` state isolation
+across context switches), and the ``EL0`` port: the ELF64 loader maps the
+``el0test`` binary from ``boot.tar`` and the binary enters Ring 3 and exercises
+``svc #0`` syscalls. It terminates QEMU immediately once every expectation
+matches or a fatal fault appears, and fails on QEMU errors, timeouts, or missing
+lines.
 """
 
 # need:: VER_BOOT_0005 VER_BOOT_0006 VER_BOOT_0008 VER_IPC_0017 VER_MEM_0005
@@ -43,6 +48,7 @@ EXPECTATIONS = (
     r"\[OK\] arm64 higher-half kernel image verified",
     r"\[OK\] arm64 W\^X VMSAv8-64 maps verified",
     r"\[OK\] arm64 DTB RAM discovery",
+    r"\[OK\] arm64 DTB initrd at phys",
     r"\[OK\] arm64 PMM 4 KiB frame allocator verified",
     r"\[OK\] arm64 kheap alloc and free verified",
     r"\[OK\] arm64 TTBR0_EL1 address space lifecycle verified",
@@ -60,6 +66,11 @@ EXPECTATIONS = (
     r"\[OK\] arm64 IPC priority inheritance verified",
     r"\[OK\] arm64 IPC pulse wakeup verified",
     r"\[OK\] arm64 futex wait and wake verified",
+    r"\[elf\] load seg va=",
+    r"\[proc\] spawned 'el0test' pid=",
+    r"\[OK\] arm64 EL0 svc #0 debug log verified",
+    r"\[OK\] arm64 EL0 getpid verified \(pid=",
+    r"\[OK\] arm64 EL0 test completed",
 )
 
 _FATAL = re.compile(r"!!! kernel exception|!!! system halted|\bPANIC:")
@@ -152,7 +163,11 @@ def build_test_dtb(out: Path) -> None:
 
 
 def run_qemu(
-    qemu: str, kernel_img: Path, dtb: Path, timeout: float
+    qemu: str,
+    kernel_img: Path,
+    dtb: Path,
+    boot_tar: Path,
+    timeout: float,
 ) -> tuple[bool, bool, int, list[str]]:
     """Run QEMU until expectations match, a fault hits, or timeout expires.
 
@@ -166,6 +181,8 @@ def run_qemu(
         str(kernel_img),
         "-dtb",
         str(dtb),
+        "-initrd",
+        str(boot_tar),
         "-serial",
         "stdio",
         "-display",
@@ -228,6 +245,7 @@ def run_qemu(
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--kernel", default="build/arm64/kernel.elf")
+    ap.add_argument("--boot-tar", default="build/arm64/boot.tar")
     ap.add_argument("--qemu", default="qemu-system-aarch64")
     ap.add_argument("--objcopy", default="llvm-objcopy")
     ap.add_argument("--timeout", type=float, default=30.0)
@@ -236,6 +254,11 @@ def main() -> int:
     kernel = Path(args.kernel)
     if not kernel.is_file():
         print(f"[FAIL] boot.arm64 missing kernel {kernel}")
+        return 1
+
+    boot_tar = Path(args.boot_tar)
+    if not boot_tar.is_file():
+        print(f"[FAIL] boot.arm64 missing boot.tar {boot_tar}")
         return 1
 
     kernel_img = kernel.with_name("kernel8.img")
@@ -252,7 +275,7 @@ def main() -> int:
         print(f"[FAIL] boot.arm64 image preparation failed: {exc}")
         return 1
 
-    ok, fatal, cursor, lines = run_qemu(args.qemu, kernel_img, dtb,
+    ok, fatal, cursor, lines = run_qemu(args.qemu, kernel_img, dtb, boot_tar,
                                         args.timeout)
     joined = "".join(lines)
     if fatal or _FATAL.search(joined):

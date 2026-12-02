@@ -191,8 +191,8 @@ int main(void) {
         return 1;
     }
 
-    /* Examine PT_INTERP and DT_NEEDED resolution with the Ring 3 ldd trace
-     * mode (llvm-readelf checks run in the CTest packaging test). */
+    /* Examine PT_INTERP and DT_NEEDED resolution with the Ring 3 ldd trace mode
+     * (llvm-readelf checks run in the CTest packaging test). */
     if (capture("/usr/bin/ldd /usr/bin/tar", out, sizeof(out)) != 0 ||
         strstr(out, "libz.so.1 =>") == NULL ||
         strstr(out, "libc.so =>") == NULL) {

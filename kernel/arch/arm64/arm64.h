@@ -81,14 +81,15 @@ void arm64_fpu_restore(const uint8_t *area);
 /* boot.S: boot page-table builder and MMU enable primitive (identity-linked
  * boot code; not called from C). */
 
-/* dtb.c: flattened device tree RAM discovery. Call arm64_dtb_init once the
- * MMU is up; the blob is read through the higher-half direct map. */
+/* dtb.c: flattened device tree RAM discovery. Call arm64_dtb_init once the MMU
+ * is up; the blob is read through the higher-half direct map. */
 void arm64_dtb_init(uint64_t dtb_phys);
 int arm64_dtb_present(void);
 
-/* arch.c: recoverable synchronous exception dispatcher. Returns 0 to retry
- * the faulting instruction and 1 to skip it; fatal faults never return. */
+/* arch.c: recoverable synchronous exception dispatcher. Returns 0 to retry the
+ * faulting instruction and 1 to skip it; fatal faults never return. */
 int arm64_sync_handler(const trapframe_t *tf);
+void arm64_lower_sync_handler(trapframe_t *tf);
 
 /* gic.c */
 void arm64_gic_init(void);

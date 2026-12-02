@@ -28,8 +28,8 @@
 /* Runtime delegation ABI exported by /boot/ld.so (see ADR_0059). The references
  * are weak: statically linked executables keep the built-in ET_DYN loader
  * below, while shared libc.so resolves the symbols from the interpreter that
- * loaded the process. Errors travel back through
- * caller-provided buffers so dlerror stays thread-local. */
+ * loaded the process. Errors travel back through caller-provided buffers so
+ * dlerror stays thread-local. */
 extern void *ldso_dlopen(const char *file, int mode, char *err, size_t errsz)
     __attribute__((weak));
 extern void *ldso_dlsym(void *handle, const char *name, char *err, size_t errsz)
@@ -912,8 +912,8 @@ int dladdr(const void *restrict addr, Dl_info_t *restrict dlip) {
         return 0;
     }
     if (ldso_dladdr) {
-        /* POSIX defines no errors for dladdr: delegate without touching
-         * the dlerror state. */
+        /* POSIX defines no errors for dladdr: delegate without touching the
+         * dlerror state. */
         return ldso_dladdr(addr, dlip);
     }
     uintptr_t target = (uintptr_t)addr;

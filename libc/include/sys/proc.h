@@ -62,8 +62,8 @@ static inline long ProcWait(long pid, int *status, unsigned options) {
     return __sys3(SYS_PROC_WAIT, pid, (long)(uintptr_t)status, (long)options);
 }
 
-/* Read a bounded snapshot of active and zombie processes into buf. Passing
- * buf == NULL and max_entries == 0 returns the total active+zombie count. */
+/* Read a bounded snapshot of active and zombie processes into buf. Passing buf
+ * == NULL and max_entries == 0 returns the total active+zombie count. */
 static inline long ProcList(struct __k_proc_info *buf, size_t max_entries) {
     return __sys5(SYS_FD_OP, FD_OP_PROC_LIST, (long)(uintptr_t)buf,
                   (long)max_entries, 0, 0);
