@@ -232,11 +232,11 @@ I/O, `posix_getdents`, `scandir`, `statvfs`, and temporary file helpers.
 :refines: ARC_IPC_0001, ICD_IPC_0001, ICD_IPC_0002, ICD_IPC_0017
 :satisfies: SWR_IPC_0013
 
-`servers/netserv/virtio_net.c` controls Modern VirtIO 1.0 PCI `virtio-net` with
-MMIO BARs, adjacent DMA RX/TX virtqueues, and IOAPIC IRQ pulses.
-`servers/netserv/net_proto.c` and `servers/netserv/main.c` give `/dev/net` with
-loopback, Ethernet, ARP, IPv4, IPv6, ICMPv4, ICMPv6, UDP, TCP, and `poll`
-({need}`ICD_IPC_0002`, {need}`ICD_IPC_0017`, {need}`SWR_IPC_0013`).
+`servers/netserv/arch/x86-64/virtio_net.c` controls Modern VirtIO 1.0 PCI
+`virtio-net` with MMIO BARs, adjacent DMA RX/TX virtqueues, and IOAPIC IRQ
+pulses. `servers/netserv/net_proto.c` and `servers/netserv/main.c` give
+`/dev/net` with loopback, Ethernet, ARP, IPv4, IPv6, ICMPv4, ICMPv6, UDP, TCP,
+and `poll` ({need}`ICD_IPC_0002`, {need}`ICD_IPC_0017`, {need}`SWR_IPC_0013`).
 ```
 
 ```{comp} Ring 3 netcat (nc), ping CLI, and host-to-guest network connections

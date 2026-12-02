@@ -8,7 +8,7 @@
  *
  */
 
-#include <kernel/acpi.h>
+#include "acpi.h"
 #include <kernel/arch.h>
 #include <kernel/console.h>
 #include <kernel/kheap.h>

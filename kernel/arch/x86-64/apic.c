@@ -10,6 +10,7 @@
 
 #include "apic.h"
 #include "io.h"
+#include "ioapic.h"
 #include <stddef.h>
 #include <kernel/arch.h>
 #include <kernel/intr.h>

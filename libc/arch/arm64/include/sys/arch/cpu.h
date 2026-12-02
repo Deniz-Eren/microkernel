@@ -14,6 +14,8 @@
 
 #include <stdint.h>
 
+#define ARCH_UTSNAME_MACHINE "aarch64"
+
 static inline void *arch_tls_self_ptr(void) {
     void *self;
     __asm__ volatile("mrs %0, tpidr_el0" : "=r"(self));

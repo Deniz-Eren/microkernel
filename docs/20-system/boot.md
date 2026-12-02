@@ -143,3 +143,17 @@ and the command line to the portable process module through the boot HAL. The
 `x86-64` boot path must give the Multiboot2 `bootfs` module and command line
 through the same HAL ({need}`SYS_BOOT_0001`).
 ```
+
+```{swr} Isolate all architecture-specific code into arch folders
+:id: SWR_BOOT_0011
+:status: active
+:derives: SYS_BOOT_0001
+:traces: ADR_0024, CNV_0007
+
+Common kernel, `libc`, server, and test directories must contain portable code
+only. All architecture-specific source files, assembly files, page-table
+drivers, interrupt controller backends, dynamic-linker relocation headers, and
+hardware driver backends must stay inside `arch/<arch>/` folders. Shared files
+outside `arch/` must not use architecture `#ifdef` blocks
+({need}`SYS_BOOT_0001`, {need}`ADR_0024`, {need}`CNV_0007`).
+```

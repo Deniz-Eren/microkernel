@@ -36,6 +36,10 @@ set(MICROKERNEL_CRT0_SRC
     ${CMAKE_SOURCE_DIR}/libc/arch/x86-64/crt0.S
 )
 
+set(MICROKERNEL_LDSO_START_SRC
+    ${CMAKE_SOURCE_DIR}/libc/arch/x86-64/ldso_start.S
+)
+
 set(MICROKERNEL_LIBC_ASM_SRCS
     ${CMAKE_SOURCE_DIR}/libc/arch/x86-64/setjmp.S
 )

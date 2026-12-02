@@ -9,10 +9,10 @@
  */
 
 #include <stdint.h>
-#include <kernel/acpi.h>
+#include "acpi.h"
+#include "multiboot.h"
 #include <kernel/arch.h>
 #include <kernel/kheap.h>
-#include <kernel/multiboot.h>
 #include <kernel/panic.h>
 #include <kernel/pmm.h>
 #include <kernel/printk.h>

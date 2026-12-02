@@ -83,3 +83,15 @@ makes sure that all `kernel/core/*.c` modules, `SYS_*` syscalls, and `struct
 __k_fd_entry` fields agree with `tests/arch/microkernel_allowlist.json` and
 connect to accepted ADRs ({need}`SWR_DOCS_0006`).
 ```
+
+```{ver} Test of strict architecture folder isolation in CTest
+:id: VER_DOCS_0008
+:status: active
+:tags: unit
+:verifies: SWR_BOOT_0011
+
+CTest `arch.microkernel_boundary` (`tests/arch/test_microkernel_boundary.py`)
+scans all C, header, and assembly files in `kernel/`, `libc/`, `servers/`,
+`bin/`, and `tests/`. The test fails if any file outside `arch/` contains an
+architecture `#ifdef` block ({need}`SWR_BOOT_0011`).
+```

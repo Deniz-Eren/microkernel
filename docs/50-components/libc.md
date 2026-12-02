@@ -415,10 +415,10 @@ into the Ring 3 sysroot ({need}`ARC_LIBC_0001`, {need}`SWR_LIBC_0031`).
 :refines: ARC_LIBC_0001
 :satisfies: SWR_LIBC_0032
 
-`libc/ldso/ldso.c` and `libc/ldso/start.S` give the freestanding Ring 3 dynamic
-linker. They relocate from `PT_DYNAMIC`, load `DT_NEEDED` libraries through
-`/dev/vfs`, find symbols in global scope, and obey W^X with `VMProtect`. They do
-constructors and go to `AT_ENTRY` ({need}`ARC_LIBC_0001`,
+`libc/ldso/ldso.c` and `libc/arch/x86-64/ldso_start.S` give the freestanding
+Ring 3 dynamic linker. They relocate from `PT_DYNAMIC`, load `DT_NEEDED`
+libraries through `/dev/vfs`, find symbols in global scope, and obey W^X with
+`VMProtect`. They do constructors and go to `AT_ENTRY` ({need}`ARC_LIBC_0001`,
 {need}`SWR_LIBC_0032`).
 ```
 

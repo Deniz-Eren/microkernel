@@ -9,7 +9,7 @@
  */
 
 #include <kernel/arch.h>
-#include <kernel/multiboot.h>
+#include "multiboot.h"
 #include <kernel/pmm.h>
 #include <stddef.h>
 #include <kernel/printk.h>

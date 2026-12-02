@@ -14,6 +14,8 @@
 
 #include <stdint.h>
 
+#define ARCH_UTSNAME_MACHINE "x86_64"
+
 static inline void *arch_tls_self_ptr(void) {
     void *self;
     __asm__ volatile("movq %%fs:0, %0" : "=r"(self));

@@ -45,12 +45,12 @@ This test compiles the project with `-DMICROKERNEL_ARCH=x86-64` and starts
 :tags: integration
 :verifies: SWR_BOOT_0005
 
-The QEMU test harness starts `tests/simdtest/test_simd.c` to do a test of
-`AVX2`, `FMA`, `BMI1`, `BMI2`, and `boot_info_t` indicators. This test makes
-sure that the kernel isolates `YMM` and `MXCSR` state across threads and keeps
-it across `fork`. CTest `boot.x86_64_v3` (`tests/boot/test_x86_64_v3.py`) does a
-check of older CPU boot stop, scalar Ring 0 code, and Ring 3 `AVX2` and `FMA`
-instructions ({need}`SWR_BOOT_0005`).
+The QEMU test harness starts `tests/simdtest/arch/x86-64/test_simd.c` to do a
+test of `AVX2`, `FMA`, `BMI1`, `BMI2`, and `boot_info_t` indicators. This test
+makes sure that the kernel isolates `YMM` and `MXCSR` state across threads and
+keeps it across `fork`. CTest `boot.x86_64_v3` (`tests/boot/test_x86_64_v3.py`)
+does a check of older CPU boot stop, scalar Ring 0 code, and Ring 3 `AVX2` and
+`FMA` instructions ({need}`SWR_BOOT_0005`).
 ```
 
 ```{ver} Test of arm64 raspi4b boot and PL011 serial output

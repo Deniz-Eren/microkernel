@@ -1,10 +1,16 @@
 ##
 # @file     CMakeLists.txt
-# @brief    Build configuration for the x86-64-v3 SIMD and XSAVE test binary
+# @brief    Build the Ring 3 SIMD/FP context isolation and ABI test
 #
 # @copyright
 # Copyright (c) 2026 Deniz Eren <deniz.eren@outlook.com>
 # SPDX-License-Identifier: MIT
 #
 
-microkernel_add_user_executable(simdtest test_simd.c)
+file(GLOB SIMDTEST_ARCH_SRCS CONFIGURE_DEPENDS
+    "${CMAKE_CURRENT_SOURCE_DIR}/arch/${MICROKERNEL_ARCH}/*.c"
+)
+
+microkernel_add_user_executable(simdtest
+    ${SIMDTEST_ARCH_SRCS}
+)

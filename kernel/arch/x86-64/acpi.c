@@ -8,7 +8,7 @@
  *
  */
 
-#include <kernel/acpi.h>
+#include "acpi.h"
 #include <kernel/arch.h>
 #include <kernel/printk.h>
 #include <kernel/string.h>

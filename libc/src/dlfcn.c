@@ -18,6 +18,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/arch/reloc.h>
 #include <sys/mman.h>
 #include <sys/stat.h>
 #include <unistd.h>
@@ -53,7 +54,6 @@ extern int ldso_dladdr(const void *addr, Dl_info_t *dlip) __attribute__((weak));
 #define ELFCLASS64 2u
 #define ELFDATA2LSB 1u
 #define ET_DYN 3u
-#define EM_X86_64 62u
 
 #define PT_LOAD 1u
 #define PT_DYNAMIC 2u
@@ -85,12 +85,6 @@ extern int ldso_dladdr(const void *addr, Dl_info_t *dlip) __attribute__((weak));
 #define STB_GLOBAL 1u
 #define STB_WEAK 2u
 #define SHN_UNDEF 0u
-
-#define R_X86_64_NONE 0u
-#define R_X86_64_64 1u
-#define R_X86_64_GLOB_DAT 6u
-#define R_X86_64_JUMP_SLOT 7u
-#define R_X86_64_RELATIVE 8u
 
 typedef struct {
     unsigned char e_ident[16];
@@ -384,15 +378,15 @@ static int apply_rela_table(struct dl_object *obj, const dl_rela_t *rela,
             return -1;
         }
         uint64_t *slot = (uint64_t *)target;
-        if (type == R_X86_64_NONE) {
+        if (type == ARCH_R_NONE) {
             continue;
         }
-        if (type == R_X86_64_RELATIVE) {
+        if (type == ARCH_R_RELATIVE) {
             *slot = (uint64_t)((int64_t)obj->load_bias + rela[i].r_addend);
             continue;
         }
-        if (type == R_X86_64_64 || type == R_X86_64_GLOB_DAT ||
-            type == R_X86_64_JUMP_SLOT) {
+        if (type == ARCH_R_ABS64 || type == ARCH_R_GLOB_DAT ||
+            type == ARCH_R_JUMP_SLOT) {
             if (!obj->symtab || sym_idx >= obj->nsyms) {
                 dl_set_error("dlopen: invalid relocation symbol index");
                 return -1;
@@ -418,7 +412,7 @@ static int apply_rela_table(struct dl_object *obj, const dl_rela_t *rela,
                     sval = (uint64_t)(uintptr_t)found;
                 }
             }
-            if (type == R_X86_64_64) {
+            if (type == ARCH_R_ABS64) {
                 *slot = (uint64_t)((int64_t)sval + rela[i].r_addend);
             } else {
                 *slot = sval;
@@ -502,11 +496,13 @@ static struct dl_object *dlopen_locked(const char *file, int mode) {
         eh->e_ident[EI_MAG2] != 'L' || eh->e_ident[EI_MAG3] != 'F' ||
         eh->e_ident[EI_CLASS] != ELFCLASS64 ||
         eh->e_ident[EI_DATA] != ELFDATA2LSB || eh->e_type != ET_DYN ||
-        eh->e_machine != EM_X86_64 || eh->e_phnum == 0u ||
+        eh->e_machine != ARCH_ELF_MACHINE || eh->e_phnum == 0u ||
         eh->e_phentsize != sizeof(dl_phdr_t) ||
         eh->e_phoff + (uint64_t)eh->e_phnum * sizeof(dl_phdr_t) > fsz) {
         free(fbuf);
-        dl_set_error("dlopen: '%s' is not a valid x86-64 ET_DYN ELF", path);
+        dl_set_error("dlopen: '%s' is not a valid " MICROKERNEL_ARCH
+                     " ET_DYN ELF",
+                     path);
         return NULL;
     }
 

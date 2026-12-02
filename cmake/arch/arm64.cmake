@@ -27,6 +27,10 @@ set(MICROKERNEL_CRT0_SRC
     ""
 )
 
+set(MICROKERNEL_LDSO_START_SRC
+    ""
+)
+
 set(MICROKERNEL_LIBC_ASM_SRCS
     ""
 )

@@ -133,6 +133,17 @@ a Changelog](https://keepachangelog.com).
 
 ### Changed
 
+- Isolated all remaining architecture-specific code into `arch/<arch>/` folders
+  (`TSK_0263`). Moved `kernel/main.c`, `multiboot.{c,h}`, and `acpi.{c,h}` into
+  `kernel/arch/x86-64/`, split x86-64 PML4 page tables and IOAPIC logic out of
+  `kernel/core/vmm.c` and `kernel/core/intr.c` into `kernel/arch/x86-64/`, and
+  removed `acpi.c` and `multiboot.c` from `microkernel_allowlist.json`. Moved
+  `ld.so` startup assembly, ELF relocation constants (`sys/arch/reloc.h`),
+  `utsname` machine names, x86-64 math builtins
+  (`libc/arch/x86-64/math_arch.c`), `blkdrv` VirtIO-blk, `netserv` VirtIO-net,
+  `simdtest`, and `test_el0.c` into their `arch/<arch>/` folders, updated
+  `rtcdrv` and `ttyserv` CMake selection, and added an automated architecture
+  `#ifdef` boundary check (`VER_DOCS_0008`, `SWR_BOOT_0011`).
 - Re-packed 32 existing C/header block comments for the updated
   `docs-traceability-setup` `check_text.py` C comment checker, and updated
   `./scripts/env.sh check-text --fix <path...>` and `AGENTS.md` to accept

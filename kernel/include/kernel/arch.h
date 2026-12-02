@@ -14,15 +14,16 @@
 
 #include <stddef.h>
 #include <stdint.h>
+#include <kernel/trapframe.h>
 #include <sys/arch/cpu.h>
 #include <sys/bootinfo.h>
 
 #ifndef MICROKERNEL_ARCH
-#define MICROKERNEL_ARCH "x86-64"
+#error "MICROKERNEL_ARCH must be defined by cmake/arch/<arch>.cmake"
 #endif
 
 #ifndef ARCH_ELF_MACHINE
-#define ARCH_ELF_MACHINE 62 /* EM_X86_64 */
+#error "ARCH_ELF_MACHINE must be defined by cmake/arch/<arch>.cmake"
 #endif
 
 struct cpu_local;
@@ -88,6 +89,12 @@ void arch_fpu_init_template(uint8_t *fpu_area);
 void arch_fpu_save_current(uint8_t *fpu_area);
 void arch_fpu_restore_current(const uint8_t *fpu_area);
 void arch_irq_eoi(void);
+uint32_t arch_irq_max(void);
+int arch_irq_vector_to_line(uint64_t vec, uint32_t *irq_out);
+void arch_irq_attach_line(uint32_t irq);
+void arch_irq_mask_line(uint32_t irq);
+void arch_irq_unmask_line(uint32_t irq);
+void arch_trapframe_set_iopl(trapframe_t *tf, uint64_t level);
 uint32_t arch_bsp_cpu_id(void);
 uint32_t arch_pci_cfg_read32(uint8_t bus, uint8_t slot, uint8_t func,
                              uint8_t offset);

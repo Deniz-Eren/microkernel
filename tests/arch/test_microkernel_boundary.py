@@ -7,7 +7,7 @@
 # SPDX-License-Identifier: MIT
 #
 
-# need:: VER_DOCS_0007
+# need:: VER_DOCS_0007 VER_DOCS_0008
 """Automated microkernel Ring 0 boundary gate (CNV_0007 / WDR_0010).
 
 Verifies that kernel/core/*.c modules, SYS_* syscalls in
@@ -32,6 +32,11 @@ _SYS_RE = re.compile(r"^#define\s+(SYS_[A-Z0-9_]+)\s+(\d+)\b", re.MULTILINE)
 _FD_STRUCT_RE = re.compile(r"struct\s+__k_fd_entry\s*\{([^}]*)\};", re.DOTALL)
 _FIELD_RE = re.compile(r"\b([A-Za-z_][A-Za-z0-9_]*)\s*(?:\[[^\]]*\])?\s*;")
 _DEBUG_LOG_CALL_RE = re.compile(r"\bSYS_DEBUG_LOG\b")
+_ARCH_IFDEF_RE = re.compile(
+    r"^\s*#\s*(?:if|ifdef|ifndef|elif)\b.*"
+    r"(?:\b__x86_64__\b|\b__aarch64__\b|\b__amd64__\b|\b__arm64__\b)",
+    re.MULTILINE,
+)
 _SYS_DEBUG_LOG_ALLOWED = frozenset(
     {
         "libc/include/sys/microkernel.h",
@@ -158,6 +163,25 @@ class MicrokernelBoundaryTests(unittest.TestCase):
             [],
             "User-space files must write to fd 1/fd 2 (stdout/stderr), not "
             f"SYS_DEBUG_LOG directly: {violations}",
+        )
+
+    def test_no_arch_ifdefs_outside_arch_dirs(self) -> None:
+        violations: list[str] = []
+        for sub in ("kernel", "libc", "servers", "bin", "tests"):
+            for path in sorted((_ROOT / sub).rglob("*")):
+                if path.suffix not in (".c", ".h", ".S") or not path.is_file():
+                    continue
+                rel = path.relative_to(_ROOT)
+                if "arch" in rel.parts:
+                    continue
+                text = path.read_text(encoding="utf-8", errors="ignore")
+                if _ARCH_IFDEF_RE.search(text):
+                    violations.append(rel.as_posix())
+        self.assertEqual(
+            violations,
+            [],
+            "Architecture #ifdef blocks must stay inside arch/<arch>/ "
+            f"directories (ADR_0024): {violations}",
         )
 
 

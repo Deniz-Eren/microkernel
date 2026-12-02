@@ -348,9 +348,9 @@ add_custom_command(
     OUTPUT ${LDSO_START_O}
     COMMAND ${CMAKE_C_COMPILER} ${USER_CFLAGS}
             -target ${MICROKERNEL_TARGET_TRIPLE}
-            -c ${LDSO_DIR}/start.S -o ${LDSO_START_O}
-    DEPENDS ${LDSO_DIR}/start.S
-    COMMENT "Stage 2: compiling ld.so entry (start.S)"
+            -c ${MICROKERNEL_LDSO_START_SRC} -o ${LDSO_START_O}
+    DEPENDS ${MICROKERNEL_LDSO_START_SRC}
+    COMMENT "Stage 2: compiling ld.so entry (${MICROKERNEL_ARCH})"
     VERBATIM
 )
 
@@ -464,7 +464,6 @@ file(GLOB KERNEL_CORE_SRCS CONFIGURE_DEPENDS
     ${CMAKE_SOURCE_DIR}/kernel/arch/${MICROKERNEL_ARCH}/*.c
 )
 if(MICROKERNEL_BUILD_USERLAND)
-    list(APPEND KERNEL_CORE_SRCS ${CMAKE_SOURCE_DIR}/kernel/main.c)
     file(GLOB KERNEL_CORE_GLOB CONFIGURE_DEPENDS
         ${CMAKE_SOURCE_DIR}/kernel/core/*.c)
     list(APPEND KERNEL_CORE_SRCS ${KERNEL_CORE_GLOB})
@@ -525,7 +524,7 @@ add_dependencies(kernel.elf install_headers)
 #------------------------------------------------------------------------------
 if(MICROKERNEL_ARCH STREQUAL "arm64" AND NOT MICROKERNEL_COVERAGE)
     add_executable(el0test EXCLUDE_FROM_ALL
-        ${CMAKE_SOURCE_DIR}/tests/boot/test_el0.c
+        ${CMAKE_SOURCE_DIR}/tests/boot/arch/arm64/test_el0.c
     )
     target_compile_options(el0test PRIVATE
         -ffreestanding
@@ -559,7 +558,7 @@ if(MICROKERNEL_ARCH STREQUAL "arm64" AND NOT MICROKERNEL_COVERAGE)
         COMMENT "Packing arm64 boot.tar (EL0 test bootfs)"
         VERBATIM
     )
-    add_custom_target(boot_tar DEPENDS ${CMAKE_BINARY_DIR}/boot.tar)
+    add_custom_target(boot_tar ALL DEPENDS ${CMAKE_BINARY_DIR}/boot.tar)
 endif()
 
 #------------------------------------------------------------------------------

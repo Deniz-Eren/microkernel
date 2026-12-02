@@ -21,36 +21,6 @@ connects to the normative model through `:traces:`.
 :columns: id; title; status; traces as "Traces to"; traces_back as "Traced by"
 ```
 
-### TSK_0263 — Isolate all remaining arch-specific code into arch folders
-
-```{task} Isolate all remaining arch-specific code into arch folders
-:id: TSK_0263
-:status: open
-:traces: ADR_0024, CNV_0007, SYS_BOOT_0001, SYS_MEM_0001, SYS_LIBC_0001
-
-Move `kernel/main.c`, `kernel/core/multiboot.c`, `kernel/core/acpi.c`,
-`kernel/include/kernel/multiboot.h`, and `kernel/include/kernel/acpi.h` into
-`kernel/arch/x86-64/`. Split `x86-64` page-table code out of `kernel/core/vmm.c`
-into `kernel/arch/x86-64/vmm.c`, and move IOAPIC code out of
-`kernel/core/intr.c` behind an IRQ HAL. Route `proc_spawn_init` boot-module and
-platform bootinfo queries through `kernel/include/kernel/arch.h` HAL hooks, and
-update `tests/arch/microkernel_allowlist.json` and `CMakeLists.txt`.
-
-Move `libc/ldso/start.S` and `x86-64` relocation code from `libc/ldso/ldso.c`
-and `libc/src/dlfcn.c` into `libc/arch/x86-64/`. Remove `#ifdef __x86_64__` and
-`#ifdef __aarch64__` from `kernel/include/kernel/vmm.h` (use `arch_vmm.h`),
-`kernel/include/kernel/arch.h`, `kernel/lib/console.c`, `libc/src/utsname.c`,
-`libc/src/math_basic.c`, and `libc/src/math_round.c`. Split `x86-64` backends
-into `arch/x86-64/` for `servers/blkdrv/`, `servers/netserv/`, and
-`tests/simdtest/`, and use architecture-selected sources in
-`servers/rtcdrv/CMakeLists.txt` and `servers/ttyserv/CMakeLists.txt`.
-
-Add a check in `tests/arch/test_microkernel_boundary.py` that rejects
-architecture `#ifdef` blocks outside `arch/`, and pass all `x86-64` and `arm64`
-CTests ({need}`ADR_0024`, {need}`CNV_0007`, {need}`SYS_BOOT_0001`,
-{need}`SYS_MEM_0001`, {need}`SYS_LIBC_0001`).
-```
-
 ### TSK_0251 — Add arm64 libc runtime (crt0, setjmp, fenv, and libc.a)
 
 ```{task} Add arm64 libc runtime (crt0, setjmp, fenv, and libc.a)

@@ -1,6 +1,5 @@
 {
   "kernel_core_modules": {
-    "acpi.c": "ADR_0022",
     "channel.c": "ADR_0002",
     "cov.c": "ADR_0025",
     "elf.c": "ADR_0002",
@@ -8,7 +7,6 @@
     "intr.c": "ADR_0008",
     "ipc.c": "ADR_0002",
     "kheap.c": "ADR_0002",
-    "multiboot.c": "ADR_0002",
     "pmm.c": "ADR_0007",
     "proc.c": "ADR_0002",
     "sched.c": "ADR_0002",

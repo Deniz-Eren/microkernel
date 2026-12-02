@@ -13,137 +13,20 @@
 
 /* need:: COMP_LIBC_0007 */
 
-double floor(double x) {
-#if defined(__x86_64__) && defined(__AVX__)
-    double r = 0.0;
-    __asm__("vroundsd $1, %1, %1, %0" : "=x"(r) : "x"(x));
-    return r;
-#else
-    if (!isfinite(x) || x == 0.0) {
-        return x;
-    }
-    double t = trunc(x);
-    return (t > x) ? (t - 1.0) : t;
-#endif
-}
-
-float floorf(float x) {
-#if defined(__x86_64__) && defined(__AVX__)
-    float r = 0.0f;
-    __asm__("vroundss $1, %1, %1, %0" : "=x"(r) : "x"(x));
-    return r;
-#else
-    return (float)floor((double)x);
-#endif
-}
-
 long double floorl(long double x) {
     return (long double)floor((double)x);
-}
-
-double ceil(double x) {
-#if defined(__x86_64__) && defined(__AVX__)
-    double r = 0.0;
-    __asm__("vroundsd $2, %1, %1, %0" : "=x"(r) : "x"(x));
-    return r;
-#else
-    if (!isfinite(x) || x == 0.0) {
-        return x;
-    }
-    double t = trunc(x);
-    return (t < x) ? (t + 1.0) : t;
-#endif
-}
-
-float ceilf(float x) {
-#if defined(__x86_64__) && defined(__AVX__)
-    float r = 0.0f;
-    __asm__("vroundss $2, %1, %1, %0" : "=x"(r) : "x"(x));
-    return r;
-#else
-    return (float)ceil((double)x);
-#endif
 }
 
 long double ceill(long double x) {
     return (long double)ceil((double)x);
 }
 
-double trunc(double x) {
-#if defined(__x86_64__) && defined(__AVX__)
-    double r = 0.0;
-    __asm__("vroundsd $3, %1, %1, %0" : "=x"(r) : "x"(x));
-    return r;
-#else
-    if (!isfinite(x) || fabs(x) >= 4503599627370496.0) {
-        return x;
-    }
-    return copysign((double)(int64_t)x, x);
-#endif
-}
-
-float truncf(float x) {
-#if defined(__x86_64__) && defined(__AVX__)
-    float r = 0.0f;
-    __asm__("vroundss $3, %1, %1, %0" : "=x"(r) : "x"(x));
-    return r;
-#else
-    return (float)trunc((double)x);
-#endif
-}
-
 long double truncl(long double x) {
     return (long double)trunc((double)x);
 }
 
-double rint(double x) {
-#if defined(__x86_64__) && defined(__AVX__)
-    double r = 0.0;
-    __asm__("vroundsd $4, %1, %1, %0" : "=x"(r) : "x"(x));
-    return r;
-#else
-    return nearbyint(x);
-#endif
-}
-
-float rintf(float x) {
-#if defined(__x86_64__) && defined(__AVX__)
-    float r = 0.0f;
-    __asm__("vroundss $4, %1, %1, %0" : "=x"(r) : "x"(x));
-    return r;
-#else
-    return (float)rint((double)x);
-#endif
-}
-
 long double rintl(long double x) {
     return (long double)rint((double)x);
-}
-
-double nearbyint(double x) {
-#if defined(__x86_64__) && defined(__AVX__)
-    /* Imm8 0x0C = current MXCSR rounding (0x04) | suppress FE_INEXACT (0x08).
-     */
-    double r = 0.0;
-    __asm__("vroundsd $12, %1, %1, %0" : "=x"(r) : "x"(x));
-    return r;
-#else
-    fenv_t env;
-    (void)feholdexcept(&env);
-    double r = rint(x);
-    (void)fesetenv(&env);
-    return r;
-#endif
-}
-
-float nearbyintf(float x) {
-#if defined(__x86_64__) && defined(__AVX__)
-    float r = 0.0f;
-    __asm__("vroundss $12, %1, %1, %0" : "=x"(r) : "x"(x));
-    return r;
-#else
-    return (float)nearbyint((double)x);
-#endif
 }
 
 long double nearbyintl(long double x) {
@@ -178,26 +61,6 @@ float roundf(float x) {
 
 long double roundl(long double x) {
     return (long double)round((double)x);
-}
-
-long lrint(double x) {
-#if defined(__x86_64__) && defined(__AVX__)
-    long r = 0;
-    __asm__("vcvtsd2si %1, %0" : "=r"(r) : "x"(x));
-    return r;
-#else
-    return (long)rint(x);
-#endif
-}
-
-long lrintf(float x) {
-#if defined(__x86_64__) && defined(__AVX__)
-    long r = 0;
-    __asm__("vcvtss2si %1, %0" : "=r"(r) : "x"(x));
-    return r;
-#else
-    return (long)rintf(x);
-#endif
 }
 
 long lrintl(long double x) {
