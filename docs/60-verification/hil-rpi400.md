@@ -19,7 +19,7 @@ flowchart TD
     ELF["start4.elf in RAM (DWC2 PHY setup)"]
     IMG["microkernel8.img at 0x80000 (_start arms PM watchdog)"]
     CDC["Ring 3 USB CDC-ACM server (/dev/ttyACM0)"]
-    RST["watchdog::reboot_now() or timeout resets SoC"]
+    RST["arm64_watchdog_reboot_now() or timeout resets SoC"]
     ROM --> ELF
     ELF --> IMG
     IMG --> CDC
@@ -56,10 +56,11 @@ instructions, before MMU setup, privilege-level drop, or peripheral init:
   approximately `16.0` seconds)
 
 Once the MMU is active, the kernel maps `0xFE100000` as `Device-nGnRnE` memory.
-The kernel exposes `watchdog::kick(seconds)` to extend the active deadline. It
-also exposes `watchdog::reboot_now()` to reset the SoC back into `RPIBOOT`
-(`0a5c:2711`) while 5 V power stays connected. If an early boot bug locks up
-before `_start` arms the watchdog, unplug and replug the USB-C cable manually.
+The kernel exposes `arm64_watchdog_kick(seconds)` to extend the active deadline.
+It also exposes `arm64_watchdog_reboot_now()` to reset the SoC back into
+`RPIBOOT` (`0a5c:2711`) while 5 V power stays connected. If an early boot bug
+locks up before `_start` arms the watchdog, unplug and replug the USB-C cable
+manually.
 
 ## Step 2: One-time configuration
 
@@ -91,9 +92,9 @@ Each cycle of the host loop (`boards/rpi400.yaml` with `reboot_mode: watchdog`)
 does these steps:
 
 1. **Reset / `RPIBOOT` wait:** In `watchdog` mode, the runner waits for the Pi
-   400 to enumerate as `0a5c:2711` after the previous `watchdog::reboot_now()`
-   or watchdog timeout reset. In optional `uhubctl` mode, the runner cycles hub
-   port 5 V `VBUS`.
+   400 to enumerate as `0a5c:2711` after the previous
+   `arm64_watchdog_reboot_now()` or watchdog timeout reset. In optional
+   `uhubctl` mode, the runner cycles hub port 5 V `VBUS`.
 2. **Package:** The runner builds `boot.img` with `microkernel8.img`, a
    `config.txt` (`arm_64bit=1`, `boot_ramdisk=1`,
    `dtoverlay=dwc2,dr_mode=peripheral`), and the copied `start4.elf`,
@@ -133,7 +134,7 @@ All four manual checks must pass before enabling unattended agent runs in Step 4
 1. **RAM-boot and `/dev/ttyACM0` console:** Run `tools/hil` manually over the
    single USB-C cable to upload a minimal test image. Capture its startup banner
    on `/dev/ttyACM0` and observe a clean `/dev/ttyACM0` disconnect when
-   `watchdog::reboot_now()` fires.
+   `arm64_watchdog_reboot_now()` fires.
 2. **Automatic `RPIBOOT` re-entry:** Without touching the USB-C cable, confirm
    that `0a5c:2711` reappears automatically in `lsusb`.
 3. **Timeout recovery on deliberate hang:** Upload an image with an infinite

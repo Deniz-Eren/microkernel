@@ -73,7 +73,7 @@ A single data-capable USB-C cable connects a Linux host port (5 V, at least 1.5
 A) directly to the target USB-C OTG port with no external hub. Target firmware
 arms its hardware watchdog at the very top of `_start` before MMU setup,
 privilege-level drop, or peripheral initialization. The kernel exposes
-`watchdog::kick(seconds)` and `watchdog::reboot_now()` helpers.
+`arm64_watchdog_kick(seconds)` and `arm64_watchdog_reboot_now()` helpers.
 
 When a test completes, hangs, or faults, the watchdog triggers a full SoC reset.
 The target drops straight back into Boot ROM RAM-load mode while 5 V supply

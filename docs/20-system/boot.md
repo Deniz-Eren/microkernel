@@ -94,12 +94,12 @@ output ({need}`SYS_BOOT_0001`).
 
 The `arm64` boot path must arm the BCM2711 hardware watchdog (`0xFE10001C` and
 `0xFE100024`) in the first instructions of `_start`. It must expose
-`watchdog::kick()` and `watchdog::reboot_now()` helpers and stay safe under QEMU
-`-M raspi4b` with `-no-reboot`. The boot path must drop from `EL3` or `EL2` to
-`EL1` and park the secondary cores. The kernel must install the `EL1` exception
-vector table and map `0xFE100000` as `Device-nGnRnE`. It must also dispatch
-interrupts through the BCM2711 `GIC-400` and drive the ARM generic timer tick at
-`EL1` ({need}`SYS_BOOT_0001`).
+`arm64_watchdog_kick()` and `arm64_watchdog_reboot_now()` helpers and stay safe
+under QEMU `-M raspi4b` with `-no-reboot`. The boot path must drop from `EL3` or
+`EL2` to `EL1` and park the secondary cores. The kernel must install the `EL1`
+exception vector table and map `0xFE100000` as `Device-nGnRnE`. It must also
+dispatch interrupts through the BCM2711 `GIC-400` and drive the ARM generic
+timer tick at `EL1` ({need}`SYS_BOOT_0001`).
 ```
 
 ```{swr} Give the board-neutral host HIL runner in tools/hil/

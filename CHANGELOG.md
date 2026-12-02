@@ -162,6 +162,20 @@ a Changelog](https://keepachangelog.com).
 
 ### Changed
 
+- Reorganized `docs/records/TASKS.md` into optimal milestone sequence while
+  keeping `TSK_0254` unchanged. Placed real Pi 400 bring-up (`TSK_0245`,
+  `TSK_0246`, `TSK_0072`, `TSK_0073`) right after `arm64` `sh` (`TSK_0258`), and
+  split `TSK_0074` into concrete Ring 3 Pi 400 driver tasks for HDMI framebuffer
+  (`TSK_0074`), BCM2711 PCIe and VL805 enumeration (`TSK_0264`), xHCI host
+  controller (`TSK_0265`), USB HID keyboard and local HDMI console (`TSK_0266`),
+  and BCM54213PE GENET Ethernet (`TSK_0267`). Moved `TSK_0237` (`fsync`) and
+  `TSK_0238` (`wcwidth`/`wcswidth`) ahead of `TSK_0079`, updated `TSK_0253` and
+  `TSK_0258` for `TSK_0263` relocation headers and CMake gating, trimmed
+  repeated scaffolding text, and replaced stale C++ `watchdog::` names with
+  freestanding C17 `arm64_watchdog_kick()` and `arm64_watchdog_reboot_now()`
+  across `TASKS.md`, `ROADMAP.md`, `docs/20-system/boot.md`,
+  `docs/60-verification/hil-rpi400.md`, and
+  `docs/60-verification/hil-testing.md`.
 - Clarified `TSK_0254` and `TSK_0252` in `docs/records/TASKS.md`: specified the
   BCM2711 System Timer backend for `arm64` `rtcdrv`, the PID 1 `sysproc`
   ownership invariant, and moving full `ttytest` `SIGWINCH`/`ISIG` signal checks
