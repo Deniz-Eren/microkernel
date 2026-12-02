@@ -44,8 +44,8 @@ Obey these rules on each task before you examine files or start commands:
   (`--fail-on-fail`, give a unique phrase from the new `[OK]` line), and
   `./scripts/env.sh [--arch arm64] libc-exports [regex]` to list exported
   `libc.so` symbols. Use `./scripts/formatter-agent.sh --fix` for C format and
-  `./scripts/env.sh check-text --fix <file.md...>` for Markdown prose packing
-  (explicit `.md` paths only; do not write ad-hoc Python text-wrapping scripts).
+  `./scripts/env.sh check-text --fix <path...>` for prose and comment packing
+  (explicit file paths only; do not write ad-hoc Python text-wrapping scripts).
   Start `./scripts/env.sh next-ids` for traceability IDs. Start
   `./scripts/env.sh check-fast` until clean, then start
   `./scripts/build-agent.sh` before each commit.

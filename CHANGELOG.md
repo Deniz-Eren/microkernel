@@ -133,6 +133,11 @@ a Changelog](https://keepachangelog.com).
 
 ### Changed
 
+- Re-packed 32 existing C/header block comments for the updated
+  `docs-traceability-setup` `check_text.py` C comment checker, and updated
+  `./scripts/env.sh check-text --fix <path...>` and `AGENTS.md` to accept
+  explicit source and Markdown paths now that `check_text.py --fix` preserves C
+  comment delimiters safely.
 - Added `TSK_0263` right after `TSK_0250` in `docs/records/TASKS.md` to move all
   remaining architecture-specific files (`kernel/main.c`, `multiboot.{c,h}`,
   `acpi.{c,h}`, `x86-64` VMM, IOAPIC, `proc_spawn_init` HAL hooks, `ld.so`

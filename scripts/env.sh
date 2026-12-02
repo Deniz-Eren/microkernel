@@ -377,23 +377,17 @@ PY
             exit 1
         fi
         _has_fix=0
-        _md_only=1
         _path_cnt=0
         for _a in "$@"; do
             if [ "$_a" = "--fix" ]; then
                 _has_fix=1
             elif [ "${_a#-}" = "$_a" ]; then
                 _path_cnt=$((_path_cnt + 1))
-                case "$_a" in
-                    *.md) ;;
-                    *) _md_only=0 ;;
-                esac
             fi
         done
-        if [ "$_has_fix" -eq 1 ] && \
-           { [ "$_path_cnt" -eq 0 ] || [ "$_md_only" -eq 0 ]; }; then
+        if [ "$_has_fix" -eq 1 ] && [ "$_path_cnt" -eq 0 ]; then
             echo "[env.sh] error: 'check-text --fix' requires explicit" \
-                ".md paths (do not run --fix on C sources)." >&2
+                "file paths." >&2
             exit 2
         fi
         exec python3 "$CHECK_TEXT" --root "$ROOT" "$@"
