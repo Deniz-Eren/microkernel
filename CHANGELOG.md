@@ -193,6 +193,15 @@ a Changelog](https://keepachangelog.com).
 
 ### Changed
 
+- Improved agent scaffolding in `scripts/env.sh`, `AGENTS.md`,
+  `docs/skills/arm64-bcm2711-hw/SKILL.md`, and
+  `docs/skills/state-management/SKILL.md`: added `TEXT: PASS`/`TEXT: FAIL` and
+  `CHECK-FAST: PASS`/`CHECK-FAST: FAIL` summary banners plus `check-text
+  --changed` support in `scripts/env.sh`, replaced the stale
+  `scripts/check_text.py` path in `AGENTS.md` with `./scripts/env.sh
+  check-text`, added an `arm64` HAL ABI side-by-side audit checklist to
+  `arm64-bcm2711-hw`, and documented newest-first `CHANGELOG.md` edit anchoring
+  in `state-management`.
 - Upgraded container `aarch64-softmmu` QEMU in `Containerfile` and
   `docs/THIRD-PARTY-NOTICES.md` from `9.2.4` to `11.2.0-rc2` to get BCM2711
   System Timer GIC-400 SPI routing (`SPI 64`–`67`), PCIe host bridge, and GENET
@@ -322,6 +331,10 @@ a Changelog](https://keepachangelog.com).
 
 ### Fixed
 
+- Fixed subnormal underflow `errno = ERANGE` reporting in
+  `libc/src/stdlib_float.c` for 64-bit and 113-bit `long double` significands by
+  removing the leftover `prec < 64` guard now that significands use `unsigned
+  __int128`.
 - Fixed seven latent arm64 bugs in the signal, TLS, float parsing, and scheduler
   paths (`TSK_0252`). `sig_frame_t` moved into each arch `arch_trapframe.h`
   because the shared x86-64 layout overflowed the arm64 frame on delivery and

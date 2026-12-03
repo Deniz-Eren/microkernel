@@ -39,19 +39,20 @@ Obey these rules on each task before you examine files or start commands:
   kernel builds (skips Sphinx docs), `./scripts/env.sh docs` for standalone docs
   in `build/docs/`, `./scripts/env.sh lint [paths...]` for targeted
   `clang-tidy`, `./scripts/env.sh ctest [args...]` for targeted CTests,
-  `./scripts/env.sh --arch arm64 test` for `arm64` QEMU boot tests,
-  `./scripts/env.sh test-fast '<unique-phrase>'` for fast QEMU debug tests
-  (`--fail-on-fail`, give a unique phrase from the new `[OK]` line), and
-  `./scripts/env.sh [--arch arm64] libc-exports [regex]` to list exported
-  `libc.so` symbols. Use `./scripts/formatter-agent.sh --fix` for C format and
-  `./scripts/env.sh check-text --fix <path...>` for prose and comment packing
-  (explicit file paths only; do not write ad-hoc Python text-wrapping scripts).
-  Do not write `TSK_` or `RDM_` IDs in C, assembly, or CMake comments (Sphinx
-  rejects planning IDs in code). Start `./scripts/env.sh next-ids` for
-  traceability IDs. Start `./scripts/env.sh check-fast` and `./scripts/env.sh
-  docs` until clean before you start `./scripts/build-agent.sh` (do not loop
-  `build-agent.sh` to repair prose, STE, or docs errors). Use `./scripts/env.sh
-  check-commit-msg --fix build/commit-msg.txt` before `git commit`.
+  `./scripts/env.sh --arch arm64 test [--verbose|--dump <sec>]` for `arm64` QEMU
+  boot tests, `./scripts/env.sh [--arch arm64] test-fast '<unique-phrase>'` for
+  fast QEMU debug tests (`--fail-on-fail`, give a unique phrase from the new
+  `[OK]` line), and `./scripts/env.sh [--arch arm64] libc-exports [regex]` to
+  list exported `libc.so` symbols. Use `./scripts/formatter-agent.sh --fix` for
+  C format and `./scripts/env.sh check-text --fix <path...>` (or `--fix
+  --changed`) for prose and comment packing (do not write ad-hoc Python
+  text-wrapping scripts). Do not write `TSK_` or `RDM_` IDs in C, assembly, or
+  CMake comments (Sphinx rejects planning IDs in code). Start `./scripts/env.sh
+  next-ids` for traceability IDs. Start `./scripts/env.sh check-fast` and
+  `./scripts/env.sh docs` until clean before you start
+  `./scripts/build-agent.sh` (do not loop `build-agent.sh` to repair prose, STE,
+  or docs errors). Use `./scripts/env.sh check-commit-msg --fix
+  build/commit-msg.txt` before `git commit`.
 - **Architecture naming, task closure, and hardware accuracy:** Always use
   `x86-64` and `arm64` for directory, CMake, and document names (use `aarch64`
   only in LLVM target triples and `qemu-system-aarch64`). Read
@@ -278,7 +279,7 @@ document.
     [docs/records/CONVENTIONS.md](docs/records/CONVENTIONS.md) (`CNV_0007`).
 - **Source-text and `.editorconfig` rules (`docs-traceability-setup`):** All new
   and changed files must obey `.editorconfig` (UTF-8, LF, last newline, max line
-  width). They must also succeed on `scripts/check_text.py` (maximum line
+  width). They must also succeed on `./scripts/env.sh check-text` (maximum line
   length, greedy prose layout, and Doxygen file headers) with `clang-format`,
   `clang-tidy`, `ste-writing-skill` (when installed), `posix-issue8-os-dev`, and
   CTest. Repair content as an alternative to weak rules. Refer to

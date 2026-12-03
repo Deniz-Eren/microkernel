@@ -238,8 +238,7 @@ static long double scale_result(unsigned __int128 sig, int exp2, int neg,
             sig >>= 1;
             exp2++;
         }
-        if (exp2 == emin && prec < 64 &&
-            sig < ((unsigned __int128)1 << (prec - 1))) {
+        if (exp2 == emin && sig < ((unsigned __int128)1 << (prec - 1))) {
             errno = ERANGE;
         }
     }
@@ -469,7 +468,7 @@ static long double parse_dec_bigint(const char *digits, int ndig, int exp10,
                 return neg ? -0.0L : 0.0L;
             }
             long double v = ldbl_scale_u128(sig, emin - (prec - 1));
-            if (prec < 64 && sig < ((unsigned __int128)1 << (prec - 1))) {
+            if (sig < ((unsigned __int128)1 << (prec - 1))) {
                 errno = ERANGE;
             }
             return neg ? -v : v;

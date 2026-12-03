@@ -144,6 +144,13 @@ python3 docs/skills/arm64-bcm2711-hw/scripts/validate_skill.py --audit-repo
   input argument value.
 - Maintain 16-byte stack pointer alignment at every public function entry and
   exception boundary.
+- Never assume an existing `arm64` HAL stub or shared struct is ABI-complete
+  because it compiles. Before you connect a portable core module (`signal`,
+  `shm`, `smp`, or `ld.so`), compare `kernel/arch/arm64/` and `libc/arch/arm64/`
+  side-by-side against `x86-64`.
+- Verify each shared frame size with `_Static_assert`. Confirm link-register
+  (`x30`) returns, `TPIDR_EL0` self-pointer dereference, `SPSR_EL1`
+  sanitization, and return-to-user signal delivery hooks.
 
 ## Copyright and Originality Rules
 

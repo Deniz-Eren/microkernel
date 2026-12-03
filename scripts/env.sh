@@ -395,20 +395,47 @@ PY
             exit 1
         fi
         _has_fix=0
+        _has_changed=0
         _path_cnt=0
+        _args=()
         for _a in "$@"; do
             if [ "$_a" = "--fix" ]; then
                 _has_fix=1
-            elif [ "${_a#-}" = "$_a" ]; then
-                _path_cnt=$((_path_cnt + 1))
+                _args+=("$_a")
+            elif [ "$_a" = "--changed" ]; then
+                _has_changed=1
+            else
+                _args+=("$_a")
+                if [ "${_a#-}" = "$_a" ]; then
+                    _path_cnt=$((_path_cnt + 1))
+                fi
             fi
         done
+        if [ "$_has_changed" -eq 1 ]; then
+            while IFS= read -r _p; do
+                if [ -n "$_p" ] && [ -f "$ROOT/$_p" ]; then
+                    _args+=("$_p")
+                    _path_cnt=$((_path_cnt + 1))
+                fi
+            done < <(git -C "$ROOT" status --porcelain --untracked-files=all \
+                | awk '{print $NF}' | grep -v '^build/' || true)
+            if [ "$_path_cnt" -eq 0 ]; then
+                echo "TEXT: PASS (no changed files)"
+                exit 0
+            fi
+        fi
         if [ "$_has_fix" -eq 1 ] && [ "$_path_cnt" -eq 0 ]; then
             echo "[env.sh] error: 'check-text --fix' requires explicit" \
-                "file paths." >&2
+                "file paths or --changed." >&2
             exit 2
         fi
-        exec python3 "$CHECK_TEXT" --root "$ROOT" "$@"
+        if python3 "$CHECK_TEXT" --root "$ROOT" "${_args[@]}"; then
+            echo "TEXT: PASS"
+            exit 0
+        else
+            echo "TEXT: FAIL"
+            exit 1
+        fi
         ;;
     check-ste)
         shift
@@ -489,6 +516,11 @@ PY
         if [ -f "$ROOT/build/arm64/CTestTestfile.cmake" ]; then
             ensure_image
             crun ctest --test-dir build/arm64 --output-on-failure || rc=1
+        fi
+        if [ "$rc" -eq 0 ]; then
+            echo "CHECK-FAST: PASS"
+        else
+            echo "CHECK-FAST: FAIL"
         fi
         exit "$rc"
         ;;

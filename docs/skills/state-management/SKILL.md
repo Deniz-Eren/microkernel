@@ -51,7 +51,10 @@ deviations from conventions):
 ## CHANGELOG.md
 
 The [keepachangelog skill](../keepachangelog/SKILL.md) gives the procedure for
-`CHANGELOG.md`. Put each important change into its `## [Unreleased]` section.
+`CHANGELOG.md`. Put each new entry at the top of its category under `##
+[Unreleased]` (newest-first git commit sequence). Anchor edits against `##
+[Unreleased]` and the first existing bullet so entries never land at the bottom
+of a category.
 
 ## THIRD-PARTY-NOTICES.md
 
