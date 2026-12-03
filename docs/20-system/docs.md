@@ -87,3 +87,19 @@ syscall in `libc/include/sys/microkernel.h`, and each `struct __k_fd_entry`
 field against `tests/arch/microkernel_allowlist.json`. Each named `ADR_` must
 have the status `accepted` ({need}`SYS_DOCS_0001`).
 ```
+
+```{swr} Provide and check the exportable user and developer manual
+:id: SWR_DOCS_0007
+:status: active
+:derives: SYS_DOCS_0001
+:traces: WDR_0015, BDR_0003
+
+The documentation build must export `docs/manual/` as a standalone HTML site and
+CPack `manual` component with no `TSK_` or `RDM_` IDs. Each utility page in
+`docs/manual/utilities/<name>.md` and `docs/manual/utilities/builtins/<name>.md`
+must include these 9 headings in order: `Synopsis`, `Description`, `Options`,
+`Operands`, `Environment`, `Input and Output`, `Exit Status`, `Examples`, and
+`See Also`. Punctuation built-ins must use safe lowercase filenames (`dot.md`
+for `.` and `colon.md` for `:`), and every page must appear in its section
+`index.md` ({need}`SYS_DOCS_0001`).
+```

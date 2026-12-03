@@ -95,3 +95,16 @@ scans all C, header, and assembly files in `kernel/`, `libc/`, `servers/`,
 `bin/`, and `tests/`. The test fails if any file outside `arch/` contains an
 architecture `#ifdef` block ({need}`SWR_BOOT_0011`).
 ```
+
+```{ver} Test of exportable manual structure and utility page template
+:id: VER_DOCS_0009
+:status: active
+:tags: unit
+:verifies: SWR_DOCS_0007
+
+CTest `traceability.unit` (`tests/traceability/test_manual_docs.py`) verifies
+that `docs/manual/` contains no `TSK_` or `RDM_` planning IDs. It also checks
+that every utility and built-in page includes the 9 required headings in order
+and appears in its section `index.md`. CTest `docs.manual` builds the standalone
+HTML manual with Sphinx `-W` ({need}`SWR_DOCS_0007`).
+```

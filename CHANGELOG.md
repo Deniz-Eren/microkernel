@@ -22,6 +22,14 @@ a Changelog](https://keepachangelog.com).
 
 ### Added
 
+- Added current as-is reference pages under `docs/manual/utilities/` and
+  `docs/manual/utilities/builtins/` for all 107 shipped Ring 3 utilities and 26
+  `sh` built-in commands, documenting their implemented options, operands,
+  environment variables, and exit statuses in `docs/manual/utilities/index.md`
+  and `docs/manual/utilities/builtins/index.md`. Moved utility page template and
+  built-in filename requirements into `SWR_DOCS_0007` (`docs/20-system/`) with
+  automated verification in `VER_DOCS_0009`
+  (`tests/traceability/test_manual_docs.py`).
 - Added the exportable end-user, programmer, and administrator manual under
   `docs/manual/` (`WDR_0015`) with STE-compliant folders and `index.md` hubs for
   Getting Started, System Architecture, System Administration, Device Drivers,
