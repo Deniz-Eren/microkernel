@@ -57,9 +57,10 @@ set(MICROKERNEL_KERNEL_LINKER_SCRIPT
 # The arm64 kernel compiles the portable core modules the EL0 port needs. The
 # DTB parser in kernel/arch/arm64/dtb.c supplies the boot memory map that
 # kernel/core/pmm.c consumes through the boot memory HAL. kernel/core/vmm.c
-# serves the portable VMMap syscalls for the static Ring 3 libc tests, and the
-# signal, SHM, IRQ event, and coverage hooks stay as -ENOSYS stubs in
-# kernel/arch/arm64/bringup.c until their port tasks.
+# serves the portable VMMap syscalls for the static Ring 3 libc tests, and
+# kernel/core/intr.c dispatches GIC-400 SPIs to Ring 3 IPC pulses. The signal,
+# SHM, and coverage hooks stay as -ENOSYS stubs in kernel/arch/arm64/bringup.c
+# until their port tasks.
 set(MICROKERNEL_KERNEL_CORE_SRCS
     ${CMAKE_SOURCE_DIR}/kernel/core/channel.c
     ${CMAKE_SOURCE_DIR}/kernel/core/ipc.c
@@ -70,6 +71,7 @@ set(MICROKERNEL_KERNEL_CORE_SRCS
     ${CMAKE_SOURCE_DIR}/kernel/core/entropy.c
     ${CMAKE_SOURCE_DIR}/kernel/core/ustar.c
     ${CMAKE_SOURCE_DIR}/kernel/core/elf.c
+    ${CMAKE_SOURCE_DIR}/kernel/core/intr.c
     ${CMAKE_SOURCE_DIR}/kernel/core/syscall.c
     ${CMAKE_SOURCE_DIR}/kernel/core/proc.c
     ${CMAKE_SOURCE_DIR}/kernel/core/vmm.c

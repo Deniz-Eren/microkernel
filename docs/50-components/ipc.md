@@ -46,8 +46,10 @@ and `IOPLSet` behind `CAP_SYS_INTR`. It blocks active IRQ pins until
 :satisfies: SWR_IPC_0006
 
 `servers/rtcdrv/arch/x86-64/cmos_rtc.c` operates in Ring 3 with `IOPLSet(3)` and
-receives hardware IRQ 8 pulses through `AttachIntrEvent` and `IntrUnmask`. It
-records `/dev/rtc` and gives replies to clients with `ReadMsgV` and `WriteMsgV`
+receives hardware IRQ 8 pulses through `AttachIntrEvent` and `IntrUnmask`.
+`servers/rtcdrv/arch/arm64/st_rtc.c` maps the BCM2711 System Timer with
+`VMMapMMIO` and receives the GIC-400 INTID 99 match pulses. Both backends record
+`/dev/rtc` and give replies to clients with `ReadMsgV` and `WriteMsgV`
 ({need}`ICD_IPC_0001`, {need}`ICD_IPC_0002`, {need}`SWR_IPC_0006`).
 ```
 
@@ -125,11 +127,12 @@ and `PULSE_CODE_FD_CLOSE` slot removal. It gives `/etc/ld.so.conf` and the
 :refines: ARC_IPC_0001, ICD_IPC_0001, ICD_IPC_0002, ICD_IPC_0010
 :satisfies: SWR_IPC_0008
 
-`servers/ttyserv/main.c` and `servers/ttyserv/arch/x86-64/uart_16550.c` operate
-with `CAP_SYS_INTR` and COM1 IRQ 4 pulses and record `/dev/tty`. They give
-canonical and raw `<termios.h>` line control and give replies to deferred
-synchronous `read` and `ppoll` messages ({need}`ICD_IPC_0010`,
-{need}`SWR_IPC_0008`).
+`servers/ttyserv/main.c` with the `servers/ttyserv/arch/x86-64/uart_16550.c`
+COM1 IRQ 4 backend and the `servers/ttyserv/arch/arm64/uart_pl011.c` BCM2711
+UART0 INTID 153 backend operate with `CAP_SYS_INTR` IRQ pulses and record
+`/dev/tty`. They give canonical and raw `<termios.h>` line control and give
+replies to deferred synchronous `read` and `ppoll` messages
+({need}`ICD_IPC_0010`, {need}`SWR_IPC_0008`).
 ```
 
 ```{comp} POSIX.1-2024 libc termios, isatty, and /dev/tty client wrappers

@@ -21,6 +21,7 @@
 #include <kernel/string.h>
 #include <kernel/time.h>
 #include <kernel/trapframe.h>
+#include <kernel/intr.h>
 #include <kernel/vmm.h>
 #include "arm64.h"
 
@@ -149,12 +150,20 @@ void arm64_irq_handler(const trapframe_t *tf) {
         sched_tick(arch_tf_is_user(tf));
         return;
     }
-    if (intid != ARM64_GIC_SPURIOUS_ID) {
-        /* No other interrupt source is enabled in this build. Park the line so
-         * an unexpected source cannot storm the CPU. */
-        arm64_gic_disable_irq(intid);
-        arm64_gic_eoi(intid);
+    if (intid == ARM64_GIC_SPURIOUS_ID) {
+        return;
     }
+    /* GIC-400 SPIs dispatch through the portable IRQ-to-IPC pulse path. The
+     * pulse delivery masks the line (arch_irq_mask_line) and issues the EOI
+     * (arch_irq_eoi); the owning Ring 3 server re-enables the line through
+     * SYS_INTR_UNMASK after it drains the device. */
+    if (intr_dispatch_irq(intid)) {
+        return;
+    }
+    /* No Ring 3 slot is attached to this enabled source. Park the line so an
+     * unexpected source cannot storm the CPU. */
+    arm64_gic_disable_irq(intid);
+    arm64_gic_eoi(intid);
 }
 
 void arch_timer_init(void) {
@@ -179,6 +188,50 @@ void arch_irq_eoi(void) {
     if (g_active_intid != ARM64_GIC_SPURIOUS_ID && g_active_intid != 0u) {
         arm64_gic_eoi(g_active_intid);
     }
+}
+
+/* GIC-400 interrupt line limits (GICV2_ARCH IHI 0048B.b Sec 2.2.1): INTID 0 to
+ * 31 are SGIs and PPIs the kernel owns, and SPIs start at INTID 32. The
+ * portable IRQ slots index by raw GIC INTID, so Ring 3 servers attach the
+ * BCM2711 SPI INTIDs (for example UART0 SPI 121 -> INTID 153). */
+#define ARM64_IRQ_MAX 256u
+#define ARM64_IRQ_PPI_MAX 32u
+
+uint32_t arch_irq_max(void) {
+    return ARM64_IRQ_MAX;
+}
+
+int arch_irq_vector_to_line(uint64_t vec, uint32_t *irq_out) {
+    if (vec >= ARM64_IRQ_MAX || vec < ARM64_IRQ_PPI_MAX) {
+        return 0;
+    }
+    *irq_out = (uint32_t)vec;
+    return 1;
+}
+
+void arch_irq_attach_line(uint32_t irq) {
+    if (irq >= ARM64_IRQ_PPI_MAX && irq < ARM64_IRQ_MAX) {
+        arm64_gic_enable_irq(irq);
+    }
+}
+
+void arch_irq_mask_line(uint32_t irq) {
+    if (irq >= ARM64_IRQ_PPI_MAX && irq < ARM64_IRQ_MAX) {
+        arm64_gic_disable_irq(irq);
+    }
+}
+
+void arch_irq_unmask_line(uint32_t irq) {
+    if (irq >= ARM64_IRQ_PPI_MAX && irq < ARM64_IRQ_MAX) {
+        arm64_gic_enable_irq(irq);
+    }
+}
+
+void arch_trapframe_set_iopl(trapframe_t *tf, uint64_t level) {
+    /* AArch64 has no x86 IOPL: the EL model separates privileges, so the
+     * portable hook only records the level in the thread control block. */
+    (void)tf;
+    (void)level;
 }
 
 uint32_t arch_bsp_cpu_id(void) {

@@ -264,9 +264,13 @@ void proc_exit_signal(int sig) __attribute__((noreturn));
 void proc_spawn_init(void);
 
 /* Fill the boot info handoff and spawn one bootfs image. The arm64 boot path
- * uses this for the EL0 test binary until the full Ring 3 server lineup ports.
- * Returns the new process, or NULL when the bootfs or image is absent. */
+ * uses these helpers to start sysproc, the Ring 3 servers, and the Ring 3 tests
+ * with their hardware arguments. Returns the new process, or NULL when the
+ * bootfs or image is absent. */
 pcb_t *proc_spawn_bootfs(const char *name, uint8_t prio);
+pcb_t *proc_spawn_bootfs_argv(const char *name, const char *const *argv,
+                              int argc, uint8_t prio);
+void proc_map_bootfs_readonly(pcb_t *p);
 
 /* Portable syscall dispatcher; the architecture trap handlers call it with the
  * saved user (or kernel) register frame. */

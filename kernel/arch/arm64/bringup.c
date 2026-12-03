@@ -9,8 +9,6 @@
  * for one:
  *   signal_* and sys_sig*       : no-op or -ENOSYS; kernel/core/signal.c
  *                                 joins with the signal port.
- *   sys_intr_* and sys_iopl_set : -ENOSYS; kernel/core/intr.c joins with the
- *                                 IRQ event port.
  *   sys_shm_* and shm_*         : -ENOSYS or no-op; kernel/core/shm.c joins
  *                                 with the SHM port.
  *   sys_cov_write               : -ENOSYS; the coverage build switch joins
@@ -27,7 +25,6 @@
 #include <stddef.h>
 #include <stdint.h>
 #include <kernel/cov.h>
-#include <kernel/intr.h>
 #include <kernel/ipc.h>
 #include <kernel/panic.h>
 #include <kernel/sched.h>
@@ -111,34 +108,6 @@ long sys_sigtimedwait(uint64_t set_va, uint64_t info_va, uint64_t timeout_va,
 
 long sys_sigsuspend(uint64_t mask_va) {
     (void)mask_va;
-    return -ENOSYS;
-}
-
-long sys_intr_attach_event(uint64_t irq, uint64_t chanid, uint64_t code,
-                           uint64_t value) {
-    (void)irq;
-    (void)chanid;
-    (void)code;
-    (void)value;
-    return -ENOSYS;
-}
-
-long sys_intr_unmask(uint64_t irq) {
-    (void)irq;
-    return -ENOSYS;
-}
-
-long sys_iopl_set(trapframe_t *tf, uint64_t level) {
-    (void)tf;
-    (void)level;
-    return -ENOSYS;
-}
-
-long sys_pci_cfg(uint64_t op, uint64_t bdf, uint64_t offset, uint64_t arg) {
-    (void)op;
-    (void)bdf;
-    (void)offset;
-    (void)arg;
     return -ENOSYS;
 }
 

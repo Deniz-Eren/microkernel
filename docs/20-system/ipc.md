@@ -74,7 +74,8 @@ functions `pipe2` ([pipe2][fn-pipe2]), `dup3`, and `ppoll` ([ppoll][fn-ppoll],
 :status: active
 :derives: SYS_IPC_0001
 
-The kernel must send hardware IRQs through the IOAPIC as IPC pulses with
+The kernel must send hardware IRQs through the architecture interrupt controller
+(the IOAPIC on x86-64, the GIC-400 on arm64) as IPC pulses with
 `AttachIntrEvent` and `IntrUnmask`. It must put `IOPLSet` behind `CAP_SYS_INTR`
 and move multi-buffer payloads with `ReadMsgV` and `WriteMsgV`
 ({need}`SYS_IPC_0001`).

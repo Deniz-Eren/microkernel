@@ -563,6 +563,24 @@ if(MICROKERNEL_ARCH STREQUAL "arm64" AND NOT MICROKERNEL_COVERAGE)
     add_subdirectory(tests/mathtest)
     add_subdirectory(tests/simdtest)
 
+    # Static Ring 3 server stack (CNV_0007): the servers compile per-arch
+    # sources from servers/<name>/arch/<arch>/ and link libc.a statically.
+    add_subdirectory(servers/sysproc)
+    add_subdirectory(servers/ttyserv)
+    add_subdirectory(servers/pipeserv)
+    add_subdirectory(servers/sockserv)
+    add_subdirectory(servers/vfsserv)
+    add_subdirectory(servers/ipcserv)
+    add_subdirectory(servers/rtcdrv)
+    add_subdirectory(servers/usbserv)
+
+    # Static Ring 3 verification tests for the arm64 QEMU boot test.
+    add_subdirectory(tests/ipccli)
+    add_subdirectory(tests/drvtest)
+    add_subdirectory(tests/vfstest)
+    add_subdirectory(tests/socktest)
+    add_subdirectory(tests/usbtest)
+
     add_executable(el0test EXCLUDE_FROM_ALL
         ${CMAKE_SOURCE_DIR}/tests/boot/arch/arm64/test_el0.c
     )
@@ -597,7 +615,7 @@ if(MICROKERNEL_ARCH STREQUAL "arm64" AND NOT MICROKERNEL_COVERAGE)
                 --output ${CMAKE_BINARY_DIR}/boot.tar
                 el0test=$<TARGET_FILE:el0test>
                 ${ARM64_BOOT_MODULES}
-        DEPENDS el0test ${ARM64_BOOT_DEPS}
+        DEPENDS el0test ${ARM64_BOOT_DEPS} c crt0
                 ${CMAKE_SOURCE_DIR}/scripts/mk_boot_tar.py
         COMMENT "Packing arm64 boot.tar (EL0 and static libc test bootfs)"
         VERBATIM

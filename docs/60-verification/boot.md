@@ -118,3 +118,18 @@ the `EL0` test and waits for each exit. It matches the slab reclamation,
 realloc, thread stress, `fenv` and `math` rounding, `NEON`, and `FPCR` isolation
 markers. It fails on a nonzero exit or a fault ({need}`SWR_LIBC_0041`).
 ```
+
+```{ver} Test of the arm64 Ring 3 server stack and IRQ pulse tests in QEMU
+:id: VER_BOOT_0010
+:status: active
+:tags: integration
+:verifies: SWR_IPC_0006
+
+CTest `boot.arm64` (`tests/boot/test_arm64_boot.py`) spawns `sysproc` as PID 1
+with channel 1. It then spawns `ttyserv`, `pipeserv`, `sockserv`, `vfsserv`,
+`ipcserv`, and `rtcdrv` from the `arm64` `boot.tar`. It matches the PL011 UART0
+INTID 153 loopback pulse and the BCM2711 System Timer INTID 99 three-pulse
+burst. It also matches the `/dev/echo` round trips, the unprivileged `IOPLSet`
+and `AttachIntrEvent` rejections, and the `/dev/rtc` scatter-gather round trip.
+It fails on a nonzero exit or a fault ({need}`SWR_IPC_0006`).
+```

@@ -22,6 +22,22 @@ a Changelog](https://keepachangelog.com).
 
 ### Added
 
+- Added the arm64 Ring 3 IRQ, MMIO, and DMA path with the static server stack
+  (`TSK_0254`). The arm64 kernel compiles portable `kernel/core/intr.c` and
+  dispatches GIC-400 SPIs to Ring 3 IPC pulses through the new `arch_irq_*` HAL
+  in `kernel/arch/arm64/arch.c` (line slots index raw GIC INTIDs, SGIs and PPIs
+  stay kernel-owned). `sysproc` spawns as PID 1 and owns channel 1 before the
+  servers start, and the EL1 self tests no longer claim PID 1 or reserve channel
+  1. `servers/ttyserv/arch/arm64/uart_pl011.c` maps the BCM2711 UART0 window at
+  `0xFE201000` with `VMMapMMIO`, verifies the SPI 121 (INTID 153) pulse path
+  with the PL011 loopback mode, and serves TX through the kernel console lock.
+  `servers/rtcdrv/arch/arm64/st_rtc.c` maps the BCM2711 System Timer at
+  `0xFE003000` and services three real SPI 67 (INTID 99) match pulses.
+  `sysproc`, `ttyserv`, `pipeserv`, `sockserv`, `vfsserv`, `ipcserv`, and
+  `usbserv` build statically against `libc.a`, and CTest `boot.arm64` runs
+  `ipccli`, `drvtest`, `vfstest`, `socktest`, and `usbtest` against that stack
+  with test stdout flowing through `/dev/tty` on QEMU `-M raspi4b`.
+
 - Added the arm64 static `libc.a` runtime and Ring 3 test coverage (`TSK_0251`).
   `libc/arch/arm64/` gains `crt0.S`, `setjmp.S` (`AAPCS64` callee-saved state
   including `d8` to `d15`), `fenv.c` (`FPCR`/`FPSR`), `math_arch.c` (scalar

@@ -26,6 +26,7 @@
 #include <kernel/uaccess.h>
 #include <kernel/vmm.h>
 #include <sys/errno.h>
+#include <sys/intr.h>
 #include <sys/microkernel.h>
 #include "../../core/channel.h"
 #include "arm64.h"
@@ -437,7 +438,9 @@ static void arm64_sched_self_test_start(void) {
     if (!g_test_proc) {
         panic("arm64 sched self test: out of kernel memory");
     }
-    g_test_proc->pid = 1u;
+    /* EL1 self tests never claim PID 1: the Ring 3 sysproc name server owns PID
+     * 1 and channel 1, and this fake PCB only labels kernel threads. */
+    g_test_proc->pid = proc_alloc_pid();
     /* EL1 test threads touch only higher-half VAs, but TTBR0_EL1 must keep the
      * device window for GIC and PL011 MMIO: use the boot root. */
     g_test_proc->pml4_phys = vmm_get_cr3();
@@ -715,6 +718,16 @@ static void futex_waker_thread(uint64_t arg) {
 
 static void arm64_spawn_and_wait(const char *name);
 
+/* Spawn one long-lived Ring 3 server image; a failed spawn halts the boot. */
+static pcb_t *spawn_server(const char *name) {
+    pcb_t *p = proc_spawn_bootfs(name, 100);
+    if (!p) {
+        printk("!!! system halted arm64 %s spawn failed\n", name);
+        arch_cpu_halt();
+    }
+    return p;
+}
+
 static void ipc_monitor_thread(uint64_t arg) {
     (void)arg;
     /* Keep the serial verdict order stable: wait for the scheduler monitor. */
@@ -759,6 +772,52 @@ static void ipc_monitor_thread(uint64_t arg) {
     arm64_spawn_and_wait("heaptest");
     arm64_spawn_and_wait("mathtest");
     arm64_spawn_and_wait("simdtest");
+
+    /* Ring 3 server stack: sysproc already owns (PID 1, channel 1) from the
+     * kmain boot path. Wait for the name service channel before the servers
+     * ATTACH their paths, then start the hardware servers and the Ring 3
+     * verification tests. Spawning and waiting keeps every verdict anchored to
+     * a deterministic serial order. */
+    for (;;) {
+        channel_t *name_svc = channel_get(1);
+        if (name_svc != NULL && name_svc->owner_pid == 1u) {
+            break;
+        }
+        sys_sched_yield();
+    }
+    printk("[OK] arm64 sysproc owns PID 1 and channel 1\n");
+
+    /* BCM2711 UART0 (PL011) at 0xFE201000: GIC-400 SPI 121 -> INTID 153. */
+    const char *tty_argv[] = {"ttyserv", "-p", "0xFE201000", "-i", "153"};
+    pcb_t *tty = proc_spawn_bootfs_argv("ttyserv", tty_argv, 5, 105);
+    if (!tty) {
+        printk("!!! system halted arm64 ttyserv spawn failed\n");
+        arch_cpu_halt();
+    }
+    tty->caps |= CAP_SYS_INTR;
+
+    spawn_server("pipeserv");
+    spawn_server("sockserv");
+    pcb_t *vfs = spawn_server("vfsserv");
+    if (vfs) {
+        proc_map_bootfs_readonly(vfs);
+    }
+    spawn_server("ipcserv");
+
+    /* BCM2711 System Timer match 3 at 0xFE003000: SPI 67 -> INTID 99. */
+    const char *rtc_argv[] = {"rtcdrv", "-i", "99"};
+    pcb_t *drv = proc_spawn_bootfs_argv("rtcdrv", rtc_argv, 2, 100);
+    if (!drv) {
+        printk("!!! system halted arm64 rtcdrv spawn failed\n");
+        arch_cpu_halt();
+    }
+    drv->caps |= CAP_SYS_INTR;
+
+    arm64_spawn_and_wait("ipccli");
+    arm64_spawn_and_wait("drvtest");
+    arm64_spawn_and_wait("vfstest");
+    arm64_spawn_and_wait("socktest");
+    arm64_spawn_and_wait("usbtest");
     test_thread_exit();
 }
 
@@ -908,13 +967,6 @@ void kmain_arm64(uint64_t dtb_phys) {
     /* The Generic Timer ticks feed the portable 1 ms accounting clocks. */
     arm64_monotonic_self_test();
 
-    /* Reserve IPC channel 1 with a placeholder owner: on x86-64 the pid 1
-     * sysproc name server owns (pid 1, channel 1), and Ring 3 libc tty probes
-     * target that identity. The arm64 boot has no name server, and without the
-     * reservation the first self-test process (pid 1) would claim channel 1 and
-     * a blocking libc probe would hang against its zombie. */
-    (void)channel_precreate_sysproc(0u);
-
     /* Start the 256-level scheduler and hand the CPU to the EL1 kernel test
      * threads: sched_yield alternation, forced priority preemption, and NEON/FP
      * state isolation across context switches. The monitor thread prints the
@@ -923,6 +975,15 @@ void kmain_arm64(uint64_t dtb_phys) {
      * panicking in kzalloc. */
     if (arm64_dtb_present()) {
         sched_init();
+        /* PID 1: the Ring 3 sysproc name server. Spawn it before every other
+         * process so it owns (PID 1, channel 1); the priority 110 boot thread
+         * creates channel 1 before the priority 100 servers and tests run, and
+         * the Ring 3 libc tty probes resolve /dev/tty through that identity. */
+        pcb_t *sysproc = proc_spawn_bootfs("sysproc", 110);
+        if (!sysproc) {
+            panic("arm64 boot: sysproc spawn failed");
+        }
+        sysproc->caps |= CAP_SYS_INTR;
         sched_activate();
         arm64_sched_self_test_start();
         arm64_ipc_self_test_start();

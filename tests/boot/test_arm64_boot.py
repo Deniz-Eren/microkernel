@@ -24,13 +24,19 @@ the ``EL1`` scheduler self tests (``sys_sched_yield`` alternation, forced
 preemption switches, the ``CNTP``-driven monotonic clock, and ``NEON/FP`` state
 isolation across context switches), and the ``EL0`` port: the ELF64 loader maps
 the ``el0test`` binary from ``boot.tar`` and the binary enters Ring 3 and
-exercises ``svc #0`` syscalls. It terminates QEMU immediately once every
-expectation matches or a fatal fault appears, and fails on QEMU errors,
-timeouts, or missing lines.
+exercises ``svc #0`` syscalls. The bootfs also carries the static Ring 3 server
+stack: ``sysproc`` owns PID 1 and channel 1 as the name server, ``ttyserv``
+verifies the PL011 GIC-400 SPI 121 (INTID 153) pulse path, ``rtcdrv`` receives
+three BCM2711 System Timer SPI 67 (INTID 99) pulses, and ``pipeserv``,
+``sockserv``, ``vfsserv``, and ``ipcserv`` record their service paths. The
+static Ring 3 tests ``ipccli``, ``drvtest``, ``vfstest``, ``socktest``, and
+``usbtest`` run against that stack with their stdout flowing through
+``/dev/tty``. It terminates QEMU immediately once every expectation matches or a
+fatal fault appears, and fails on QEMU errors, timeouts, or missing lines.
 """
 
-# need:: VER_BOOT_0005 VER_BOOT_0006 VER_BOOT_0008 VER_BOOT_0009 VER_IPC_0017
-# need:: VER_MEM_0005 VER_PROC_0012
+# need:: VER_BOOT_0005 VER_BOOT_0006 VER_BOOT_0008 VER_BOOT_0009 VER_BOOT_0010
+# need:: VER_IPC_0017 VER_MEM_0005 VER_PROC_0012
 
 from __future__ import annotations
 
@@ -60,6 +66,7 @@ EXPECTATIONS = (
     r"\[OK\] arm64 raspi4b GIC timer MMU IPC verified",
     r"\[OK\] arm64 monotonic clock tracks CNTP ticks",
     r"\[sched\] 256-level SMP bitmap scheduler ready \(fpu=528 align=16\)",
+    r"\[proc\] spawned 'sysproc' pid=1",
     r"\[OK\] arm64 sched_yield alternation verified",
     r"\[OK\] arm64 priority preemption verified",
     r"\[OK\] arm64 NEON/FP isolation verified",
@@ -86,6 +93,20 @@ EXPECTATIONS = (
     r"\[proc\] spawned 'simdtest' pid=",
     r"\[OK\] arm64 NEON vectors, FMA, and FP rounding verified",
     r"\[OK\] preemptive FPCR and NEON q-register thread isolation verified",
+    r"\[OK\] arm64 sysproc owns PID 1 and channel 1",
+    r"\[OK\] ttyserv handled UART0 IRQ 153 pulse via GIC-400",
+    r"\[OK\] ttyserv registered /dev/tty \(chanid=",
+    r"\[OK\] name resolved /dev/echo -> pid=",
+    r"\[OK\] ipc client done",
+    r"\[OK\] unprivileged IOPLSet and AttachIntrEvent rejected with "
+    r"EPERM",
+    r"\[OK\] drvtest ReadMsgV/WriteMsgV /dev/rtc round trip succeeded "
+    r"\(irqs=3\)",
+    r"\[OK\] bootfs /boot readdir, ELF read, fstat, and EROFS verified",
+    r"\[OK\] AF_UNIX socketpair, SOCK_CLOEXEC/SOCK_NONBLOCK, MSG_PEEK, and "
+    r"shutdown verified",
+    r"\[OK\] usb descriptors, EP0 enumeration, CDC, ring buffers, and DWC2 "
+    r"core verified",
 )
 
 _FATAL = re.compile(r"!!! kernel exception|!!! system halted|\bPANIC:")

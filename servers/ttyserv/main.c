@@ -32,7 +32,9 @@
 #define DEFAULT_UART_BASE 0x3F8u
 #define DEFAULT_UART_IRQ 4u
 
-static uint16_t g_uart_base = (uint16_t)DEFAULT_UART_BASE;
+/* The base spans 16-bit x86 port I/O windows and 32-bit MMIO windows (the arm64
+ * PL011 lives at 0xFE201000). */
+static uint32_t g_uart_base = DEFAULT_UART_BASE;
 static uint32_t g_uart_irq = DEFAULT_UART_IRQ;
 
 #define EDIT_CAP 512u
@@ -828,12 +830,12 @@ int main(int argc, char **argv) {
     for (int i = 1; i + 1 < argc; i++) {
         if (strcmp(argv[i], "-p") == 0) {
             unsigned long p = strtoul(argv[++i], NULL, 0);
-            if (p > 0UL && p <= 0xFFF8UL) {
-                g_uart_base = (uint16_t)p;
+            if (p > 0UL && p <= 0xFFFFF000UL) {
+                g_uart_base = (uint32_t)p;
             }
         } else if (strcmp(argv[i], "-i") == 0) {
             unsigned long irq = strtoul(argv[++i], NULL, 0);
-            if (irq > 0UL && irq < 24UL) {
+            if (irq > 0UL && irq < 256UL) {
                 g_uart_irq = (uint32_t)irq;
             }
         }

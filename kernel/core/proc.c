@@ -1823,3 +1823,20 @@ pcb_t *proc_spawn_bootfs(const char *name, uint8_t prio) {
     return spawn_image(g_bootinfo.boot_tar_phys, g_bootinfo.boot_tar_size, name,
                        prio, 0);
 }
+
+pcb_t *proc_spawn_bootfs_argv(const char *name, const char *const *argv,
+                              int argc, uint8_t prio) {
+    if (proc_boot_info_fill() != 0) {
+        printk("[proc] no bootfs initrd: '%s' spawn skipped\n", name);
+        return NULL;
+    }
+    return spawn_image_argv(g_bootinfo.boot_tar_phys, g_bootinfo.boot_tar_size,
+                            name, argv, argc, prio, 0);
+}
+
+void proc_map_bootfs_readonly(pcb_t *p) {
+    if (proc_boot_info_fill() != 0) {
+        return;
+    }
+    map_bootfs_readonly(p, g_bootinfo.boot_tar_phys, g_bootinfo.boot_tar_size);
+}
