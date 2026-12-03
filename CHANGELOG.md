@@ -185,6 +185,11 @@ a Changelog](https://keepachangelog.com).
 
 ### Changed
 
+- Upgraded container `aarch64-softmmu` QEMU in `Containerfile` and
+  `docs/THIRD-PARTY-NOTICES.md` from `9.2.4` to `11.2.0-rc2` to get BCM2711
+  System Timer GIC-400 SPI routing (`SPI 64`–`67`), PCIe host bridge, and GENET
+  Gigabit Ethernet support on `-M raspi4b`. Corrected `BCM2711_SPI_AUX` to
+  `SPI=93` / `INTID=125` in `arm64-bcm2711-manifest.tsv`.
 - Hardened `crun()` in `scripts/env.sh` with Podman `--timeout` (default 600 s,
   or 60 s for ad-hoc `qemu-system-*` invocations without `timeout`) and
   `INT`/`TERM`/`HUP` container cleanup traps so killed agent commands cannot

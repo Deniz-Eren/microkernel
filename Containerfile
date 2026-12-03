@@ -41,18 +41,26 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 
 # Debian bookworm ships QEMU 7.2, which has no `-M raspi4b` machine (added in
-# QEMU 9.0). Build a minimal upstream QEMU aarch64-softmmu (TCG only) for the
+# QEMU 9.0, with BCM2711 System Timer GIC routing, PCIe, and GENET added in
+# QEMU 11.2). Build a minimal upstream QEMU aarch64-softmmu (TCG only) for the
 # ARM64 boot tests; qemu-system-x86_64 stays the Debian package.
 RUN set -eux; \
-    curl -fsSL -o /tmp/qemu.tar.xz https://download.qemu.org/qemu-9.2.4.tar.xz; \
-    echo "f3cc1c4eabfdb288218ac3e33763dbe9e276d8bc890b867a2335d58de2ddd39a  /tmp/qemu.tar.xz" | sha256sum -c -; \
+    curl -fsSL -o /tmp/py312.tar.gz \
+        https://github.com/astral-sh/python-build-standalone/releases/download/20261201/cpython-3.12.16%2B20261201-x86_64-unknown-linux-gnu-install_only.tar.gz; \
+    echo "ed82eead6b80ced86c75b6c7ecaa204e2dc4cb5b780eea0475f68414595afe55  /tmp/py312.tar.gz" | sha256sum -c -; \
+    tar -C /tmp -xzf /tmp/py312.tar.gz; \
+    curl -fsSL -o /tmp/qemu.tar.xz https://download.qemu.org/qemu-11.2.0-rc2.tar.xz; \
+    echo "2f242d8d7da9732b5c807653b3793e25dfba8863211d9aa1c0775fc4e0831178  /tmp/qemu.tar.xz" | sha256sum -c -; \
     tar -C /tmp -xJf /tmp/qemu.tar.xz; \
-    cd /tmp/qemu-9.2.4; \
-    ./configure --target-list=aarch64-softmmu --without-default-features \
+    cd /tmp/qemu-11.2.0-rc2; \
+    sed -i 's/static const struct {/const struct {/g' \
+        hw/arm/fsl-imx8mm.c hw/arm/fsl-imx8mp.c; \
+    ./configure --python=/tmp/python/bin/python3 \
+        --target-list=aarch64-softmmu --without-default-features \
         --prefix=/usr/local; \
     make -j"$(nproc)"; \
     make install; \
-    cd /; rm -rf /tmp/qemu-9.2.4 /tmp/qemu.tar.xz; \
+    cd /; rm -rf /tmp/qemu-11.2.0-rc2 /tmp/qemu.tar.xz /tmp/python /tmp/py312.tar.gz; \
     qemu-system-aarch64 --version | head -1 > /dev/null
 
 # Ensure unversioned llvm and clang tool symlinks exist (Debian ships versioned names)
