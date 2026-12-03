@@ -58,15 +58,18 @@ set(MICROKERNEL_KERNEL_LINKER_SCRIPT
 # DTB parser in kernel/arch/arm64/dtb.c supplies the boot memory map that
 # kernel/core/pmm.c consumes through the boot memory HAL. kernel/core/vmm.c
 # serves the portable VMMap syscalls for the static Ring 3 libc tests, and
-# kernel/core/intr.c dispatches GIC-400 SPIs to Ring 3 IPC pulses. The signal,
-# SHM, and coverage hooks stay as -ENOSYS stubs in kernel/arch/arm64/bringup.c
-# until their port tasks.
+# kernel/core/intr.c dispatches GIC-400 SPIs to Ring 3 IPC pulses. The signal
+# and SHM ports join through kernel/core/signal.c and kernel/core/shm.c; the
+# coverage hooks stay as -ENOSYS stubs in kernel/arch/arm64/bringup.c until the
+# userland build switch ports.
 set(MICROKERNEL_KERNEL_CORE_SRCS
     ${CMAKE_SOURCE_DIR}/kernel/core/channel.c
     ${CMAKE_SOURCE_DIR}/kernel/core/ipc.c
     ${CMAKE_SOURCE_DIR}/kernel/core/kheap.c
     ${CMAKE_SOURCE_DIR}/kernel/core/pmm.c
     ${CMAKE_SOURCE_DIR}/kernel/core/sched.c
+    ${CMAKE_SOURCE_DIR}/kernel/core/signal.c
+    ${CMAKE_SOURCE_DIR}/kernel/core/shm.c
     ${CMAKE_SOURCE_DIR}/kernel/core/time.c
     ${CMAKE_SOURCE_DIR}/kernel/core/entropy.c
     ${CMAKE_SOURCE_DIR}/kernel/core/ustar.c

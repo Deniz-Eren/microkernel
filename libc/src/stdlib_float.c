@@ -132,12 +132,12 @@ static void bi_sub(struct bigint *a, const struct bigint *b) {
     bi_trim(a);
 }
 
-static uint64_t bi_extract_top(const struct bigint *a, int top_bits,
-                               int *round_bit, int *sticky_bit) {
+static unsigned __int128 bi_extract_top(const struct bigint *a, int top_bits,
+                                        int *round_bit, int *sticky_bit) {
     int bl = bi_bitlen(a);
     int shift = bl - top_bits;
     if (shift <= 0) {
-        uint64_t v = 0ULL;
+        unsigned __int128 v = 0;
         for (int i = a->len - 1; i >= 0; i--) {
             v = (v << 32) | a->w[i];
         }
@@ -146,7 +146,7 @@ static uint64_t bi_extract_top(const struct bigint *a, int top_bits,
         return v << (-shift);
     }
 
-    uint64_t res = 0ULL;
+    unsigned __int128 res = 0;
     for (int k = top_bits - 1; k >= 0; k--) {
         int bit_idx = shift + k;
         uint32_t bit = (a->w[bit_idx / 32] >> (bit_idx % 32)) & 1u;
@@ -183,9 +183,31 @@ static int ci_match(const char *s, const char *lit) {
     return 1;
 }
 
-static long double scale_result(uint64_t sig, int exp2, int neg, int prec,
-                                int emin, int emax, int sticky_in) {
-    if (sig == 0ULL) {
+/* Assemble an exact long double from an integer significand m (at most prec
+ * bits, prec at most 113) scaled by 2^s. Each limb converts exactly (64 bits
+ * fit every long double format) and the two products need at most 113
+ * significand bits combined, so the sum is exact on binary128 and correctly
+ * rounded on x87 80-bit. Direct unsigned __int128 to long double conversions
+ * stay out: they would pull compiler-rt __floatunti* builtins into the x86-64
+ * userland link, which does not carry the builtins archive. */
+static long double ldbl_scale_u128(unsigned __int128 m, int s) {
+    if (m == 0) {
+        return 0.0L;
+    }
+    uint64_t hi = (uint64_t)(m >> 64);
+    uint64_t lo = (uint64_t)m;
+    long double v =
+        ldexpl((long double)hi, s + 64) + ldexpl((long double)lo, s);
+    if (!isfinite(v)) {
+        errno = ERANGE;
+        return HUGE_VALL;
+    }
+    return v;
+}
+
+static long double scale_result(unsigned __int128 sig, int exp2, int neg,
+                                int prec, int emin, int emax, int sticky_in) {
+    if (sig == 0) {
         return neg ? -0.0L : 0.0L;
     }
 
@@ -201,22 +223,23 @@ static long double scale_result(uint64_t sig, int exp2, int neg, int prec,
         }
         for (int i = 0; i < shift; i++) {
             sticky |= round_bit;
-            round_bit = (int)(sig & 1ULL);
+            round_bit = (int)(sig & 1);
             sig >>= 1;
         }
         exp2 = emin;
-        if (round_bit && (sticky || (sig & 1ULL))) {
+        if (round_bit && (sticky || (sig & 1))) {
             sig++;
         }
-        if (sig == 0ULL) {
+        if (sig == 0) {
             errno = ERANGE;
             return neg ? -0.0L : 0.0L;
         }
-        if (prec < 64 && sig == (1ULL << prec)) {
+        if (sig == ((unsigned __int128)1 << prec)) {
             sig >>= 1;
             exp2++;
         }
-        if (exp2 == emin && prec < 64 && sig < (1ULL << (prec - 1))) {
+        if (exp2 == emin && prec < 64 &&
+            sig < ((unsigned __int128)1 << (prec - 1))) {
             errno = ERANGE;
         }
     }
@@ -226,7 +249,7 @@ static long double scale_result(uint64_t sig, int exp2, int neg, int prec,
         return neg ? -HUGE_VALL : HUGE_VALL;
     }
 
-    long double v = ldexpl((long double)sig, exp2 - (prec - 1));
+    long double v = ldbl_scale_u128(sig, exp2 - (prec - 1));
     if (!isfinite(v)) {
         errno = ERANGE;
         return neg ? -HUGE_VALL : HUGE_VALL;
@@ -236,7 +259,7 @@ static long double scale_result(uint64_t sig, int exp2, int neg, int prec,
 
 static long double parse_hex_float(const char *s, const char **end_out, int neg,
                                    int prec, int emin, int emax) {
-    uint64_t sig = 0ULL;
+    unsigned __int128 sig = 0;
     int sig_bits = 0;
     int round_bit = 0;
     int sticky = 0;
@@ -276,7 +299,7 @@ static long double parse_hex_float(const char *s, const char **end_out, int neg,
                 continue;
             }
             if (sig_bits < prec) {
-                sig = (sig << 1) | (uint64_t)bit;
+                sig = (sig << 1) | (unsigned __int128)bit;
                 sig_bits++;
                 if (!seen_dot) {
                     exp2++;
@@ -326,7 +349,7 @@ static long double parse_hex_float(const char *s, const char **end_out, int neg,
     }
     *end_out = after_sig;
 
-    if (sig == 0ULL) {
+    if (sig == 0) {
         return neg ? -0.0L : 0.0L;
     }
 
@@ -338,11 +361,10 @@ static long double parse_hex_float(const char *s, const char **end_out, int neg,
     long long msb_exp = exp2 - 1;
 
     if (msb_exp >= emin) {
-        if (round_bit && (sticky || (sig & 1ULL))) {
+        if (round_bit && (sticky || (sig & 1))) {
             sig++;
-            if ((prec < 64 && sig == (1ULL << prec)) ||
-                (prec == 64 && sig == 0ULL)) {
-                sig = (prec == 64) ? (1ULL << 63) : (sig >> 1);
+            if (sig == ((unsigned __int128)1 << prec)) {
+                sig >>= 1;
                 msb_exp++;
             }
         }
@@ -369,7 +391,7 @@ static long double parse_dec_bigint(const char *digits, int ndig, int exp10,
         bi_mul_add(&num, 10u, (uint32_t)(digits[i] - '0'));
     }
 
-    uint64_t sig = 0ULL;
+    unsigned __int128 sig = 0;
     int exp2 = 0;
     int round_bit = 0;
     int sticky = sticky_dig;
@@ -420,12 +442,12 @@ static long double parse_dec_bigint(const char *digits, int ndig, int exp10,
             }
         }
 
-        sig = 0ULL;
+        sig = 0;
         for (int i = 0; i < qbits; i++) {
             sig <<= 1;
             if (bi_cmp(&num, &den) >= 0) {
                 bi_sub(&num, &den);
-                sig |= 1ULL;
+                sig |= 1;
             }
             bi_shl(&num, 1);
         }
@@ -439,15 +461,15 @@ static long double parse_dec_bigint(const char *digits, int ndig, int exp10,
         }
 
         if (msb_exp < emin) {
-            if (round_bit && (sticky || (sig & 1ULL))) {
+            if (round_bit && (sticky || (sig & 1))) {
                 sig++;
             }
-            if (sig == 0ULL) {
+            if (sig == 0) {
                 errno = ERANGE;
                 return neg ? -0.0L : 0.0L;
             }
-            long double v = ldexpl((long double)sig, emin - (prec - 1));
-            if (prec < 64 && sig < (1ULL << (prec - 1))) {
+            long double v = ldbl_scale_u128(sig, emin - (prec - 1));
+            if (prec < 64 && sig < ((unsigned __int128)1 << (prec - 1))) {
                 errno = ERANGE;
             }
             return neg ? -v : v;
@@ -456,11 +478,10 @@ static long double parse_dec_bigint(const char *digits, int ndig, int exp10,
     }
 
     if (exp2 >= emin) {
-        if (round_bit && (sticky || (sig & 1ULL))) {
+        if (round_bit && (sticky || (sig & 1))) {
             sig++;
-            if ((prec < 64 && sig == (1ULL << prec)) ||
-                (prec == 64 && sig == 0ULL)) {
-                sig = (prec == 64) ? (1ULL << 63) : (sig >> 1);
+            if (sig == ((unsigned __int128)1 << prec)) {
+                sig >>= 1;
                 exp2++;
             }
         }

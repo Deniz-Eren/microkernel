@@ -18,9 +18,9 @@ _start:
     b .Lhang
 .size _start, . - _start
 
-/* Signal return trampoline: the kernel sets the handler's return address
- * here. On entry SP points at the kernel-built sig_frame_t (the handler's
- * ret popped the trampoline address into LR). */
+/* Signal return trampoline: the kernel installs this address in the handler's
+ * LR (x30). On entry SP points at the kernel-built sig_frame_t and stays
+ * 16-byte aligned (AAPCS64). */
 .globl __sigreturn_trampoline
 .type __sigreturn_trampoline, @function
 __sigreturn_trampoline:

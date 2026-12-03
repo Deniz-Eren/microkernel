@@ -581,6 +581,37 @@ if(MICROKERNEL_ARCH STREQUAL "arm64" AND NOT MICROKERNEL_COVERAGE)
     add_subdirectory(tests/socktest)
     add_subdirectory(tests/usbtest)
 
+    # Static Ring 3 process, signal, SHM, and pthreads tests over the portable
+    # fork/execve/COW, signal, SHM, timer, and futex core modules.
+    add_subdirectory(tests/sigtest)
+    add_subdirectory(tests/proctest)
+    add_subdirectory(tests/timetest)
+    add_subdirectory(tests/pthreadtest)
+    add_subdirectory(tests/forkpipetest)
+    add_subdirectory(tests/aiotest)
+    add_subdirectory(tests/canceltest)
+    add_subdirectory(tests/libctest)
+    add_subdirectory(tests/shmtest)
+    add_subdirectory(tests/ttytest)
+    add_subdirectory(tests/stdiotest)
+
+    # Static bootfs helpers for the process tests: proctest system()/popen
+    # probes /bin/sh and pipes through /bin/cat, and proctest plus forkpipetest
+    # exec /bin/true, /bin/false, and exechelper through the vfsserv /bin
+    # symlink.
+    microkernel_add_user_executable(true
+        ${CMAKE_SOURCE_DIR}/bin/utils/true.c)
+    microkernel_add_user_executable(false
+        ${CMAKE_SOURCE_DIR}/bin/utils/false.c)
+    microkernel_add_user_executable(cat ${CMAKE_SOURCE_DIR}/bin/utils/cat.c)
+    microkernel_add_user_executable(sh
+        ${CMAKE_SOURCE_DIR}/bin/sh/main.c
+        ${CMAKE_SOURCE_DIR}/bin/sh/lexer.c
+        ${CMAKE_SOURCE_DIR}/bin/sh/parser.c
+        ${CMAKE_SOURCE_DIR}/bin/sh/expand.c
+        ${CMAKE_SOURCE_DIR}/bin/sh/exec.c
+        ${CMAKE_SOURCE_DIR}/bin/sh/builtins.c)
+
     add_executable(el0test EXCLUDE_FROM_ALL
         ${CMAKE_SOURCE_DIR}/tests/boot/arch/arm64/test_el0.c
     )

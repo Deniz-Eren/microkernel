@@ -21,6 +21,28 @@ initial IDs or links.
 :columns: id; title; status; traces as "Traces to"; traces_back as "Traced by"
 ```
 
+### TSK_0252 — Add arm64 fork, execve, COW, signals, SHM, and pthreads
+
+```{task} Add arm64 fork, execve, COW, signals, SHM, and pthreads
+:id: TSK_0252
+:status: done
+:traces: ADR_0024, WDR_0011, SYS_PROC_0001, SYS_SIG_0001, SYS_MEM_0001
+
+Connect portable `kernel/core/signal.c`, `kernel/core/shm.c`, `fork` COW,
+`execve`, `aio`, cancellation, timers, and `pthreads` on `arm64`. Keep all
+`arm64` signal-frame, TLS (`TPIDR_EL0`), and context-switch code inside
+`kernel/arch/arm64/` and `libc/arch/arm64/`. Keep `SYS_VM_MAP`, `SYS_VM_UNMAP`,
+`SYS_VM_PROTECT`, and `SYS_SHM_OP` operational with `VMSAv8-64` W^X tables.
+Remove the `signal` and `shm` stubs in `kernel/arch/arm64/` and keep the
+single-CPU `smp` stub until `TSK_0255`.
+
+Verify signal stacks and TLB barriers against `ARM_ARM` (D1 and D5) and
+`AAPCS64`. Add QEMU `-M raspi4b` tests for `proctest`, `sigtest`, `ttytest`,
+`shmtest`, `pthreadtest`, and `forkpipetest`. Also run `timetest`, `aiotest`,
+`canceltest`, `stdiotest`, and `libctest` ({need}`ADR_0024`, {need}`WDR_0011`,
+{need}`SYS_PROC_0001`, {need}`SYS_SIG_0001`, {need}`SYS_MEM_0001`).
+```
+
 ### TSK_0254 — Add arm64 Ring 3 IRQ/MMIO/DMA, PL011 ttyserv, rtcdrv, and servers
 
 ```{task} Add arm64 Ring 3 IRQ/MMIO/DMA, PL011 ttyserv, rtcdrv, and servers

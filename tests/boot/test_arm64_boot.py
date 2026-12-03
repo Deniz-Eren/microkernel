@@ -31,12 +31,19 @@ three BCM2711 System Timer SPI 67 (INTID 99) pulses, and ``pipeserv``,
 ``sockserv``, ``vfsserv``, and ``ipcserv`` record their service paths. The
 static Ring 3 tests ``ipccli``, ``drvtest``, ``vfstest``, ``socktest``, and
 ``usbtest`` run against that stack with their stdout flowing through
-``/dev/tty``. It terminates QEMU immediately once every expectation matches or a
-fatal fault appears, and fails on QEMU errors, timeouts, or missing lines.
+``/dev/tty``. The static Ring 3 port tests ``sigtest``, ``proctest``,
+``timetest``, ``pthreadtest``, ``forkpipetest``, ``aiotest``, ``canceltest``,
+``libctest``, ``shmtest``, ``ttytest``, and ``stdiotest`` then exercise the
+portable signal, fork/execve/COW, timer, pthreads, AIO, cancellation, SHM, and
+stdio core modules; the static ``sh``, ``true``, ``false``, and ``exechelper``
+bootfs helpers back the ``proctest`` and ``forkpipetest``/``stdiotest`` exec and
+``system()`` probes. It terminates QEMU immediately once every expectation
+matches or a fatal fault appears, and fails on QEMU errors, timeouts, or missing
+lines.
 """
 
 # need:: VER_BOOT_0005 VER_BOOT_0006 VER_BOOT_0008 VER_BOOT_0009 VER_BOOT_0010
-# need:: VER_IPC_0017 VER_MEM_0005 VER_PROC_0012
+# need:: VER_BOOT_0011 VER_IPC_0017 VER_MEM_0005 VER_PROC_0012
 
 from __future__ import annotations
 
@@ -107,6 +114,69 @@ EXPECTATIONS = (
     r"shutdown verified",
     r"\[OK\] usb descriptors, EP0 enumeration, CDC, ring buffers, and DWC2 "
     r"core verified",
+    # Static Ring 3 process, signal, SHM, and pthreads port tests over the
+    # portable fork/execve/COW, signal, SHM, timer, and futex core modules.
+    r"\[OK\] sigaction rejects SIGKILL and SIGSTOP with EINVAL",
+    r"\[OK\] signal mask saved and restored across sigreturn",
+    r"\[OK\] sigqueue and sigwaitinfo queued value verified",
+    r"\[OK\] pause slept until SIGALRM and returned EINTR",
+    r"\[OK\] sigtest raising SIGUSR2 \(unhandled\)",
+    r"\[sig\] pid [0-9]+ tid [0-9]+ terminated by signal 12",
+    r"\[OK\] VMMap/mmap W\^X, mprotect, msync, and munmap verified",
+    r"\[OK\] ProcCreate spawned procchild pid=",
+    r"\[OK\] procchild COW read and private write succeeded",
+    r"\[OK\] waitpid reaped procchild",
+    r"\[OK\] VMCloneCow isolated parent and child writes cleanly",
+    r"\[OK\] execl, execle, and execlp executed bootfs utilities",
+    r"\[OK\] system ran /bin/sh -c and reported the exit status",
+    r"\[OK\] popen/pclose reader and writer pipes verified",
+    r"\[OK\] SIGKILL terminated the resumed child",
+    r"\[OK\] CLOCK_MONOTONIC, CLOCK_REALTIME, and clock_nanosleep verified",
+    r"\[OK\] POSIX timer_create/timer_settime fired [0-9]+ SIGUSR1 ticks",
+    r"\[OK\] Base time\.h calendar, tzset/tzname, mktime, asctime/ctime,",
+    r"\[OK\] pthreads FS\.base TLS, mutex, spinlock, barrier, rwlock, and "
+    r"TSD verified",
+    r"\[OK\] pthread_cond_clockwait and sem_wait/sem_clockwait verified",
+    r"\[OK\] threads\.h call_once and tss verified",
+    r"\[OK\] pthread_atfork LIFO prepare and FIFO parent/child verified",
+    r"\[OK\] PTHREAD_MUTEX_ROBUST EOWNERDEAD and ENOTRECOVERABLE verified",
+    r"\[OK\] named sem_open/sem_wait/sem_post/sem_close/sem_unlink",
+    r"\[OK\] fork COW isolated parent and child",
+    r"\[OK\] pipe2, dup3 O_CLOEXEC, and execve argv/envp/pipe verified",
+    r"\[OK\] ppoll finite timeout and atomic sigmask EINTR verified",
+    r"\[OK\] aio_read, aio_write, aio_suspend, and SIGEV_SIGNAL verified",
+    r"\[OK\] aio_cancel, aio_suspend EAGAIN timeout, and aio_fsync "
+    r"verified",
+    r"\[OK\] lio_listio LIO_WAIT and LIO_NOWAIT batch verified",
+    r"\[OK\] pthread_cancel woke cond_wait and ran cleanup with mutex "
+    r"re-acquired",
+    r"\[OK\] PTHREAD_CANCEL_DISABLE, testcancel, and LIFO cleanup "
+    r"verified",
+    r"\[OK\] cancellation points read, ppoll, sem_wait, and "
+    r"clock_nanosleep verified",
+    r"\[OK\] flockfile/ftrylockfile/funlockfile serialized concurrent "
+    r"stdio",
+    r"\[OK\] strlcpy, strlcat, reallocarray, and secure_getenv verified",
+    r"\[OK\] getentropy\(32\) uniqueness and >256 EINVAL verified",
+    r"\[OK\] <wchar\.h> wmem\*, wcs\*, wcsto\*, wcstoimax/wcstoumax, and "
+    r"wcsftime verified",
+    r"\[OK\] SHM shm_open/shm_unlink, ftruncate, and cross-process "
+    r"MAP_SHARED verified",
+    r"\[OK\] ML/MLR mlock, munlock, mlockall, and munlockall verified",
+    r"\[OK\] isatty, /dev/tty, tcgetattr/tcsetattr, and speeds verified",
+    r"\[OK\] canonical line discipline \(VERASE, VKILL, ICRNL, VEOF\) "
+    r"verified",
+    r"\[OK\] raw mode and multi-server ppoll \(TTY \+ pipe\) verified",
+    r"\[OK\] Ring 3 PTY \(/dev/ptmx, /dev/pts/N\), ioctl, SIGWINCH, ISIG, "
+    r"and POLLHUP verified",
+    r"\[OK\] buffered stdio fopen, fread/fwrite, fgets, ungetc, fseek, and "
+    r"fdopen verified",
+    r"\[OK\] setenv/unsetenv and execvp PATH lookup with environ "
+    r"propagation verified",
+    r"\[OK\] Base stdio scanf\*, getline/getdelim, dprintf, asprintf, "
+    r"fmemopen, open_memstream, freopen, and fgetpos/fsetpos verified",
+    r"\[OK\] Wide stdio fwide, fgetwc/fputwc/ungetwc, fwprintf/swprintf, "
+    r"fwscanf/swscanf, and open_wmemstream verified",
 )
 
 _FATAL = re.compile(r"!!! kernel exception|!!! system halted|\bPANIC:")

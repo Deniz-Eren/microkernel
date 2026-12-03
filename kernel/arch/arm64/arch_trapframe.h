@@ -116,13 +116,38 @@ static inline void arch_tf_setup_fork_child(trapframe_t *dst,
 
 static inline void arch_tf_setup_signal_handler(trapframe_t *tf,
                                                 uint64_t handler, unsigned sig,
-                                                uint64_t ret_va, uint8_t iopl) {
+                                                uint64_t frame_va,
+                                                uint64_t restorer,
+                                                uint8_t iopl) {
     (void)iopl;
-    tf->sp = ret_va;
+    /* AAPCS64: SP stays 16-byte aligned and the frame sits at SP on handler
+     * entry, so __sigreturn_trampoline reads the frame address from SP. The
+     * handler returns through the x30 link register (AAELF64 C.1), so the
+     * trampoline address rides in x30 instead of a stack slot. */
+    tf->sp = frame_va;
     tf->elr = handler;
+    tf->x30 = restorer;
     tf->x0 = sig;
     tf->spsr = ARM64_SPSR_M_EL0T;
 }
+
+/* Sanitize a sig_frame_t restored from Ring 3: Ring 3 keeps only the NZCV
+ * condition flags, and the return always resumes at EL0t with DAIF clear so the
+ * Generic Timer can preempt the thread (ARM_ARM D1.8.2). */
+static inline void arch_tf_sanitize_sigreturn(trapframe_t *tf, uint8_t iopl) {
+    (void)iopl;
+    tf->spsr = (tf->spsr & 0xF0000000ULL) | ARM64_SPSR_M_EL0T;
+}
+
+/* Kernel/user shared signal frame: the saved trapframe, the signal number, and
+ * the saved blocked-signal mask. The trapframe prefix lets sys_sigreturn copy
+ * the interrupted context back into the live frame. The size stays a multiple
+ * of 16 so the user-stack frame keeps 16-byte SP alignment (AAPCS64). */
+typedef struct sig_frame {
+    trapframe_t tf;
+    uint64_t sig;
+    uint64_t saved_mask;
+} sig_frame_t;
 
 /* switch_to saves x19-x30 (12 registers, 96 bytes) below the new trapframe. The
  * 96-byte callee frame keeps the stack pointer 16-byte aligned. */

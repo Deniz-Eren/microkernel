@@ -21,22 +21,14 @@
  * __sigreturn_trampoline, which invokes SYS_SIGRETURN(frame_va); the kernel
  * then copies the saved trapframe and blocked_signals mask back so the
  * interrupted context resumes transparently (including the interrupted
- * syscall's return value in RAX).
+ * syscall's return value register). The sig_frame_t layout is arch-specific and
+ * stays in kernel/arch/<arch>/arch_trapframe.h with the trapframe.
  *
  * Signals with SIG_IGN are discarded; signals with SIG_DFL terminate the
  * process. SIGKILL and SIGSTOP cannot be caught, ignored, or blocked.
  */
 #include <stdint.h>
 #include <kernel/trapframe.h>
-
-/* Kernel/user shared frame: full trapframe + signal bookkeeping. */
-typedef struct sig_frame {
-    uint64_t gpr[15]; /* rax rbx rcx rdx rsi rdi rbp r8..r15 (tf order) */
-    uint64_t vec, err;
-    uint64_t rip, cs, rflags, rsp, ss;
-    uint64_t sig;
-    uint64_t saved_mask; /* saved blocked_signals (keeps 16-byte alignment) */
-} sig_frame_t;
 
 /* Check the current thread for deliverable signals and rewrite tf for handler
  * dispatch. Call at every return-to-user-mode boundary (the frame must be a

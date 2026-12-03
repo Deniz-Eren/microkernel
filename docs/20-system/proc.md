@@ -203,11 +203,11 @@ must drive the 1 ms accounting tick, and the build must compile
 
 The `arm64` build must enter Ring 3 through the lower-EL vector slots and
 dispatch `ESR_EL1` `EC == 0x15` (`svc #0`) to the portable syscall handler. It
-must compile `kernel/core/ustar.c`, `elf.c` (`EM_AARCH64`), `syscall.c`, and
-`proc.c`. `VMM_USER` mappings without `VMM_NX` must set `PXN` only and leave
-`UXN` clear so `EL0` code executes. The build must keep unported signal, SHM,
-IRQ event, VMMap, and coverage hooks as `-ENOSYS` stubs ({need}`SYS_PROC_0001`,
-{need}`SYS_BOOT_0001`).
+must compile `kernel/core/ustar.c`, `elf.c` (`EM_AARCH64`), `syscall.c`,
+`proc.c`, `signal.c`, and `shm.c`. `VMM_USER` mappings without `VMM_NX` must set
+`PXN` only and leave `UXN` clear so `EL0` code executes. The build must keep the
+coverage hooks as `-ENOSYS` stubs and the single-CPU `smp` stub until their port
+tasks join ({need}`SYS_PROC_0001`, {need}`SYS_BOOT_0001`).
 ```
 
 [hdr-wait]:

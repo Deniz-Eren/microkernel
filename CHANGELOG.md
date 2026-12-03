@@ -22,6 +22,14 @@ a Changelog](https://keepachangelog.com).
 
 ### Added
 
+- Added the arm64 process, signal, SHM, and pthreads Ring 3 port (`TSK_0252`).
+  The arm64 kernel compiles the portable `kernel/core/signal.c` and
+  `kernel/core/shm.c` core modules, `kernel/arch/arm64/bringup.c` keeps only the
+  `-ENOSYS` coverage hooks, and the static `sh`, `true`, `false`, and `cat`
+  bootfs helpers back the `system()`, `popen`, and `exec*` probes of the process
+  tests. CTest `boot.arm64` now also spawns `sigtest`, `proctest`, `timetest`,
+  `pthreadtest`, `forkpipetest`, `aiotest`, `canceltest`, `libctest`, `shmtest`,
+  `ttytest`, and `stdiotest` on QEMU `-M raspi4b`.
 - Added `--verbose`, `--expect`, `--fail-on-fail`, and `--dump <sec>` options to
   `tests/boot/test_arm64_boot.py`, symmetric `--dump <sec>` and `--verbose`
   options to `tests/test_runner.py`, and `arm64` argument passthrough and
@@ -314,6 +322,23 @@ a Changelog](https://keepachangelog.com).
 
 ### Fixed
 
+- Fixed seven latent arm64 bugs in the signal, TLS, float parsing, and scheduler
+  paths (`TSK_0252`). `sig_frame_t` moved into each arch `arch_trapframe.h`
+  because the shared x86-64 layout overflowed the arm64 frame on delivery and
+  restored x86-ordered state on `sigreturn`. The arm64 signal handler entry
+  keeps the `AAPCS64` 16-byte `SP` alignment at the frame and passes the
+  trampoline in `x30` instead of an x86-64 return-address slot.
+  `arm64_irq_handler` and the copy-on-write return path deliver pending signals
+  at the return-to-user boundary like the x86-64 `IDT` path. `arch_tls_self_ptr`
+  on arm64 reads the self pointer through `TPIDR_EL0` so raw `ThreadSpawn`
+  threads get `NULL` instead of a bogus block pointer. `sys_sigreturn` sanitizes
+  the restored frame through the new `arch_tf_sanitize_sigreturn` hook so Ring 3
+  cannot forge `EL1h`, mask `DAIF`, or re-enter ring 0 through a tampered frame.
+  The libc decimal and hex float parsers build the significand in `unsigned
+  __int128` and assemble it with exact two-limb `ldexpl` products so `strtold`
+  and `wcstold` operate with full `binary128` precision on arm64. The arm64 EL1
+  monitor thread runs at priority 80 so its `sched_yield` wait spins never
+  starve lower-priority Ring 3 threads such as the `pipeserv` poll ticker.
 - Fixed `arm64` VMM and `libc` runtime edge cases from `TSK_0251`: returned
   `-ENOMEM`/`-EACCES` instead of `-1` (`-EPERM`) from `arch_vmm_*` range helpers
   in `kernel/arch/arm64/vmm.c`, normalized binary128 exponents in `sqrtl()` so

@@ -17,6 +17,7 @@
 #include <kernel/console.h>
 #include <kernel/printk.h>
 #include <kernel/sched.h>
+#include <kernel/signal.h>
 #include <kernel/smp.h>
 #include <kernel/string.h>
 #include <kernel/time.h>
@@ -41,6 +42,8 @@
 _Static_assert(sizeof(trapframe_t) == 288, "vectors.S trapframe size drift");
 _Static_assert(sizeof(trapframe_t) % 16 == 0,
                "trapframe must keep 16-byte stack alignment");
+_Static_assert(sizeof(sig_frame_t) % 16 == 0,
+               "sig_frame_t must keep 16-byte stack alignment");
 
 /* Last acknowledged interrupt, for the portable arch_irq_eoi() hook. */
 static uint32_t g_active_intid;
@@ -89,6 +92,9 @@ void arm64_lower_sync_handler(trapframe_t *tf) {
         uint32_t dfsc = (uint32_t)(iss & ESR_ISS_DFSC_MASK);
         if ((iss & ESR_ISS_WNR) != 0 && dfsc >= 0xC && dfsc <= 0xF &&
             vmm_resolve_cow_to(vmm_get_cr3(), tf->far) == 0) {
+            /* Return-to-user boundary: deliver any signal a copy-on-write
+             * wakeup made deliverable by rewriting the EL0 frame. */
+            signal_deliver_check(tf);
             return; /* retry the faulting store */
         }
     }
@@ -136,7 +142,7 @@ void arm64_fatal(const void *frame, uint64_t esr, uint64_t elr, uint64_t far,
     arch_cpu_halt();
 }
 
-void arm64_irq_handler(const trapframe_t *tf) {
+void arm64_irq_handler(trapframe_t *tf) {
     uint32_t intid = arm64_gic_ack();
     g_active_intid = intid;
     if (intid == ARM64_GIC_PPI_CNTP) {
@@ -148,22 +154,23 @@ void arm64_irq_handler(const trapframe_t *tf) {
         cpu->ticks++;
         time_tick();
         sched_tick(arch_tf_is_user(tf));
-        return;
+    } else if (intid != ARM64_GIC_SPURIOUS_ID) {
+        /* GIC-400 SPIs dispatch through the portable IRQ-to-IPC pulse path. The
+         * pulse delivery masks the line (arch_irq_mask_line) and issues the EOI
+         * (arch_irq_eoi); the owning Ring 3 server re-enables the line through
+         * SYS_INTR_UNMASK after it drains the device. */
+        if (!intr_dispatch_irq(intid)) {
+            /* No Ring 3 slot is attached to this enabled source. Park the line
+             * so an unexpected source cannot storm the CPU. */
+            arm64_gic_disable_irq(intid);
+            arm64_gic_eoi(intid);
+        }
     }
-    if (intid == ARM64_GIC_SPURIOUS_ID) {
-        return;
-    }
-    /* GIC-400 SPIs dispatch through the portable IRQ-to-IPC pulse path. The
-     * pulse delivery masks the line (arch_irq_mask_line) and issues the EOI
-     * (arch_irq_eoi); the owning Ring 3 server re-enables the line through
-     * SYS_INTR_UNMASK after it drains the device. */
-    if (intr_dispatch_irq(intid)) {
-        return;
-    }
-    /* No Ring 3 slot is attached to this enabled source. Park the line so an
-     * unexpected source cannot storm the CPU. */
-    arm64_gic_disable_irq(intid);
-    arm64_gic_eoi(intid);
+    /* Return-to-user boundary for interrupt frames: deliver any pending signal
+     * by rewriting the parked EL0 frame. If the tick's schedule() switched
+     * away, this check runs when the thread finally resumes. The check ignores
+     * kernel frames, and spurious IDs skip the EOI path. */
+    signal_deliver_check(tf);
 }
 
 void arch_timer_init(void) {

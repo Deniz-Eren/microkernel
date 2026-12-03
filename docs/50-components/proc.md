@@ -156,8 +156,8 @@ entries ({need}`ARC_PROC_0001`, {need}`SWR_PROC_0013`).
 
 `kernel/arch/arm64/switch.S` saves `x19` to `x30` and switches the eager
 `NEON/FP` image on every context switch. `kernel/arch/arm64/arch_trapframe.h`
-gives the `EL1` trapframe and portable accessors. `kernel/arch/arm64/smp.c`
-addresses the `BSP` `cpu_local` block through `TPIDR_EL1`.
-`kernel/arch/arm64/bringup.c` keeps minimal single-CPU hooks for the modules
-that join in later tasks ({need}`SWR_PROC_0014`).
+gives the `EL1` trapframe, the arch-specific `sig_frame_t`, and portable
+accessors. `kernel/arch/arm64/smp.c` addresses the `BSP` `cpu_local` block
+through `TPIDR_EL1`. `kernel/arch/arm64/bringup.c` keeps the `-ENOSYS` coverage
+hooks until the coverage build switch joins ({need}`SWR_PROC_0014`).
 ```

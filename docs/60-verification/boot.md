@@ -133,3 +133,21 @@ burst. It also matches the `/dev/echo` round trips, the unprivileged `IOPLSet`
 and `AttachIntrEvent` rejections, and the `/dev/rtc` scatter-gather round trip.
 It fails on a nonzero exit or a fault ({need}`SWR_IPC_0006`).
 ```
+
+```{ver} Test of the arm64 signal, SHM, process, and pthreads port tests in QEMU
+:id: VER_BOOT_0011
+:status: active
+:tags: integration
+:verifies: SYS_PROC_0001, SYS_SIG_0001, SYS_MEM_0001
+
+CTest `boot.arm64` (`tests/boot/test_arm64_boot.py`) spawns the static Ring 3
+port tests from the `arm64` `boot.tar` after the server stack tests. The port
+tests are `sigtest`, `proctest`, `timetest`, `pthreadtest`, `forkpipetest`,
+`aiotest`, `canceltest`, `libctest`, `shmtest`, `ttytest`, and `stdiotest`. The
+test matches the signal delivery, `sigreturn`, fork, `execve`, COW isolation,
+and POSIX timer markers. It matches the pthreads, `ppoll` sigmask, AIO,
+cancellation, `wcsto*`, `SHM`, `PTY`, and buffered stdio markers. The static
+`sh`, `true`, `false`, `cat`, and `exechelper` bootfs helpers back the
+`system()`, `popen`, and `exec*` probes. The test fails on a nonzero exit or a
+fault ({need}`SYS_PROC_0001`, {need}`SYS_SIG_0001`, {need}`SYS_MEM_0001`).
+```

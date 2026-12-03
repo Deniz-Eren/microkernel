@@ -494,6 +494,10 @@ void sys_sigreturn(trapframe_t *tf) {
         t->blocked_signals = (uint32_t)f.saved_mask & ~SIG_UNBLOCKABLE_MASK;
     }
     memcpy(tf, &f, sizeof(trapframe_t));
+    /* Sanitize the user-restored CPU state: Ring 3 cannot forge privileged
+     * mode, interrupt masking, or ring-0 selectors through a tampered
+     * sig_frame_t. */
+    arch_tf_sanitize_sigreturn(tf, t ? t->iopl : 0u);
     signal_deliver_check(tf);
 }
 
@@ -763,7 +767,10 @@ void signal_deliver_check(trapframe_t *tf) {
 
         uint64_t frame_va =
             (arch_tf_user_sp(tf) - sizeof(sig_frame_t)) & ~15ULL;
-        uint64_t ret_va = frame_va - 8; /* handler's return address slot */
+        /* x86-64 pushes the trampoline address in the return-address slot below
+         * the frame; arm64 passes it in the x30 link register instead and
+         * treats the slot as spare stack padding. */
+        uint64_t ret_va = frame_va - 8;
 
         if (copy_to_user(frame_va, &f, sizeof(f)) < 0 ||
             copy_to_user(ret_va, &restorer, 8) < 0) {
@@ -779,7 +786,8 @@ void signal_deliver_check(trapframe_t *tf) {
         t->blocked_signals =
             (t->blocked_signals | add_mask) & ~SIG_UNBLOCKABLE_MASK;
 
-        arch_tf_setup_signal_handler(tf, handler, sig, ret_va, t->iopl);
+        arch_tf_setup_signal_handler(tf, handler, sig, frame_va, restorer,
+                                     t->iopl);
         return;
     }
 }

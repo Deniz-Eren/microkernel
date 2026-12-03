@@ -28,6 +28,7 @@
 #include <sys/errno.h>
 #include <sys/intr.h>
 #include <sys/microkernel.h>
+#include <sys/signal.h>
 #include "../../core/channel.h"
 #include "arm64.h"
 
@@ -716,6 +717,7 @@ static void futex_waker_thread(uint64_t arg) {
     test_thread_exit();
 }
 
+static void arm64_spawn_and_wait_exit(const char *name, int expect_exit);
 static void arm64_spawn_and_wait(const char *name);
 
 /* Spawn one long-lived Ring 3 server image; a failed spawn halts the boot. */
@@ -818,13 +820,33 @@ static void ipc_monitor_thread(uint64_t arg) {
     arm64_spawn_and_wait("vfstest");
     arm64_spawn_and_wait("socktest");
     arm64_spawn_and_wait("usbtest");
+
+    /* Portable core port tests: signals, fork/execve/COW, timers, pthreads,
+     * AIO, cancellation, libc Issue 8, SHM, TTY, and buffered stdio. The sh,
+     * true, and false bootfs helpers back the proctest system(), popen, and
+     * execl probes; exechelper backs the forkpipetest and stdiotest exec
+     * probes. */
+    /* sigtest terminates itself with an unhandled SIGUSR2 after its verdicts:
+     * the kernel logs the termination and exits with 128 + SIGUSR2. */
+    arm64_spawn_and_wait_exit("sigtest", 128 + SIGUSR2);
+    arm64_spawn_and_wait("proctest");
+    arm64_spawn_and_wait("timetest");
+    arm64_spawn_and_wait("pthreadtest");
+    arm64_spawn_and_wait("forkpipetest");
+    arm64_spawn_and_wait("aiotest");
+    arm64_spawn_and_wait("canceltest");
+    arm64_spawn_and_wait("libctest");
+    arm64_spawn_and_wait("shmtest");
+    arm64_spawn_and_wait("ttytest");
+    arm64_spawn_and_wait("stdiotest");
     test_thread_exit();
 }
 
-/* Spawn one bootfs Ring 3 image and yield until it turns zombie. A nonzero exit
- * code halts the machine with a fatal marker so the QEMU boot test fails on
- * [FAIL] verdicts even when every [OK] line already matched. */
-static void arm64_spawn_and_wait(const char *name) {
+/* Spawn one bootfs Ring 3 image and yield until it turns zombie. An exit code
+ * other than the expected value halts the machine with a fatal marker so the
+ * QEMU boot test fails on [FAIL] verdicts even when every [OK] line already
+ * matched. */
+static void arm64_spawn_and_wait_exit(const char *name, int expect_exit) {
     pcb_t *p = proc_spawn_bootfs(name, 100);
     if (!p) {
         printk("!!! system halted arm64 spawn failed: %s\n", name);
@@ -833,10 +855,14 @@ static void arm64_spawn_and_wait(const char *name) {
     while (p->state == PROC_ALIVE) {
         sys_sched_yield();
     }
-    if (p->state != PROC_ZOMBIE || p->exit_code != 0) {
+    if (p->state != PROC_ZOMBIE || p->exit_code != expect_exit) {
         printk("!!! system halted arm64 %s exited %d\n", name, p->exit_code);
         arch_cpu_halt();
     }
+}
+
+static void arm64_spawn_and_wait(const char *name) {
+    arm64_spawn_and_wait_exit(name, 0);
 }
 
 /* Create the IPC and futex test processes, map their user buffers in private
@@ -877,12 +903,17 @@ static void arm64_ipc_self_test_start(void) {
         panic("arm64 IPC self test: channel_create failed");
     }
 
+    /* The monitor thread owns the whole Ring 3 spawn-and-wait sequence and
+     * waits through sys_sched_yield() spins, so it must stay below every Ring 3
+     * priority (servers at 100 to 110, pipeserv ticker at 90): sched_yield
+     * keeps the CPU when only lower-priority threads are ready, and a spinning
+     * monitor at 100 would starve them for the whole boot. */
     const struct {
         void (*entry)(uint64_t);
         pcb_t *proc;
         uint8_t prio;
     } spec[] = {
-        {ipc_monitor_thread, g_ipc_srv_proc, 100},
+        {ipc_monitor_thread, g_ipc_srv_proc, 80},
         {ipc_server_thread, g_ipc_srv_proc, 100},
         {ipc_client_thread, g_ipc_cli_proc, 200},
         {futex_waiter_thread, g_futex_proc, 100},

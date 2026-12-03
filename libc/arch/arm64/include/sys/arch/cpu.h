@@ -17,9 +17,13 @@
 #define ARCH_UTSNAME_MACHINE "aarch64"
 
 static inline void *arch_tls_self_ptr(void) {
-    void *self;
-    __asm__ volatile("mrs %0, tpidr_el0" : "=r"(self));
-    return self;
+    /* TPIDR_EL0 addresses the TLS block: the self pointer lives at offset 0
+     * (%fs:0 convention). Raw ThreadSpawn threads keep TPIDR_EL0 at the zeroed
+     * bottom of their user stack, so the load yields NULL until libc installs
+     * the real TLS block. */
+    void *const *base;
+    __asm__ volatile("mrs %0, tpidr_el0" : "=r"(base));
+    return base ? *base : (void *)0;
 }
 
 static inline void arch_cpu_relax(void) {

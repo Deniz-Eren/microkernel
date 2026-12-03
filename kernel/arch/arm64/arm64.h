@@ -106,4 +106,4 @@ uint64_t arm64_timer_ticks(void);
 /* arch.c */
 void arm64_fatal(const void *frame, uint64_t esr, uint64_t elr, uint64_t far,
                  uint64_t isp) __attribute__((noreturn));
-void arm64_irq_handler(const trapframe_t *tf);
+void arm64_irq_handler(trapframe_t *tf);
