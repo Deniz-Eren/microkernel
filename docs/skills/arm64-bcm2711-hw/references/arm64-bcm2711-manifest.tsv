@@ -176,6 +176,8 @@ BCM2711_PERIPH	Sec_1.2	BCM2711_GICD_BASE	mmio_window	GIC400	0xFF841000	https://d
 BCM2711_PERIPH	Sec_1.2	BCM2711_GICC_BASE	mmio_window	GIC400	0xFF842000	https://datasheets.raspberrypi.com/bcm2711/bcm2711-peripherals.pdf
 BCM2711_PERIPH	Sec_6.3	BCM2711_SPI_AUX	intid	GIC400	SPI=29,INTID=61	https://datasheets.raspberrypi.com/bcm2711/bcm2711-peripherals.pdf
 BCM2711_PERIPH	Sec_6.3	BCM2711_SPI_MBOX	intid	GIC400	SPI=33,INTID=65	https://datasheets.raspberrypi.com/bcm2711/bcm2711-peripherals.pdf
+BCM2711_PERIPH	Sec_6.3	BCM2711_SPI_SYSTMR_1	intid	GIC400	SPI=65,INTID=97	https://datasheets.raspberrypi.com/bcm2711/bcm2711-peripherals.pdf
+BCM2711_PERIPH	Sec_6.3	BCM2711_SPI_SYSTMR_3	intid	GIC400	SPI=67,INTID=99	https://datasheets.raspberrypi.com/bcm2711/bcm2711-peripherals.pdf
 BCM2711_PERIPH	Sec_6.3	BCM2711_SPI_USB_DWC2	intid	GIC400	SPI=73,INTID=105	https://datasheets.raspberrypi.com/bcm2711/bcm2711-peripherals.pdf
 BCM2711_PERIPH	Sec_6.3	BCM2711_SPI_UART0	intid	GIC400	SPI=121,INTID=153	https://datasheets.raspberrypi.com/bcm2711/bcm2711-peripherals.pdf
 BCM2711_PERIPH	Sec_6.3	BCM2711_SPI_EMMC2	intid	GIC400	SPI=126,INTID=158	https://datasheets.raspberrypi.com/bcm2711/bcm2711-peripherals.pdf

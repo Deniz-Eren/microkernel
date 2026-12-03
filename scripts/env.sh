@@ -41,7 +41,17 @@ ensure_image() {
 }
 
 crun() {
-    podman run --rm --init -v "$ROOT:/workspace:Z" -w /workspace "$IMAGE" "$@"
+    local timeout_sec="${MICROKERNEL_CONTAINER_TIMEOUT:-600}"
+    local cname="mk-${ARCH}-$$-${RANDOM}"
+    local rc=0
+    trap 'podman kill "$cname" >/dev/null 2>&1 || true; exit 130' INT
+    trap 'podman kill "$cname" >/dev/null 2>&1 || true; exit 143' TERM HUP
+    podman run --rm --init --name "$cname" --timeout "$timeout_sec" \
+        -v "$ROOT:/workspace:Z" -w /workspace "$IMAGE" "$@" <&0 &
+    local pid=$!
+    wait "$pid" || rc=$?
+    trap - INT TERM HUP
+    return "$rc"
 }
 
 crun_tty() {
@@ -489,6 +499,12 @@ PY
         ;;
     *)
         ensure_image
-        crun "$@"
+        if [[ "$*" == *qemu-system-* ]] && [ "$1" != "timeout" ]; then
+            MICROKERNEL_CONTAINER_TIMEOUT="${MICROKERNEL_CONTAINER_TIMEOUT:-60}"
+            export MICROKERNEL_CONTAINER_TIMEOUT
+            crun "$@"
+        else
+            crun "$@"
+        fi
         ;;
 esac

@@ -180,6 +180,13 @@ a Changelog](https://keepachangelog.com).
 
 ### Changed
 
+- Hardened `crun()` in `scripts/env.sh` with Podman `--timeout` (default 600 s,
+  or 60 s for ad-hoc `qemu-system-*` invocations without `timeout`) and
+  `INT`/`TERM`/`HUP` container cleanup traps so killed agent commands cannot
+  leave orphaned QEMU containers running. Added BCM2711 System Timer GIC SPI
+  entries (`SPI=65`/`INTID=97` and `SPI=67`/`INTID=99`) to
+  `arm64-bcm2711-manifest.tsv` and documented the QEMU `-M raspi4b` `dumpdtb`
+  behavior in `docs/skills/arm64-bcm2711-hw/SKILL.md`.
 - Increased Sphinx root `toctree` `:maxdepth:` from `2` to `3` in
   `docs/index.md` and `docs/manual/index.md` so the left navigation sidebar
   displays one additional heading depth in both the full documentation and the

@@ -169,3 +169,6 @@ python3 docs/skills/arm64-bcm2711-hw/scripts/validate_skill.py --audit-repo
   (double) or `%s0` (float) operand modifiers. Bare `%0` expands to `v0` and
   fails assembly. Also use `__asm__ volatile` for rounding-mode-dependent FP
   instructions.
+- QEMU `-M raspi4b` does not exit on `-machine dumpdtb=...` (unlike `-M virt`).
+  It boots and spins forever. Read BCM2711 addresses and GIC SPIs from
+  `references/arm64-bcm2711-manifest.tsv` instead of dumping a DTB from QEMU.
