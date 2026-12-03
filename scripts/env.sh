@@ -165,9 +165,10 @@ case "${1:-shell}" in
             esac
         done
         ensure_image
-        if [ "$ARCH" = "arm64" ] && [ "$#" -eq 0 ]; then
+        if [ "$ARCH" = "arm64" ]; then
             crun python3 tests/boot/test_arm64_boot.py \
-                --kernel "${BUILD_DIR}/kernel.elf" --qemu qemu-system-aarch64
+                --kernel "${BUILD_DIR}/kernel.elf" --qemu qemu-system-aarch64 \
+                "$@"
         else
             crun python3 tests/test_runner.py --arch "$ARCH" "$@"
         fi
@@ -189,8 +190,14 @@ case "${1:-shell}" in
                 ;;
         esac
         ensure_image
-        crun python3 tests/test_runner.py --arch "$ARCH" \
-            --timeout 45 --fail-on-fail --expect "$PAT" "$@"
+        if [ "$ARCH" = "arm64" ]; then
+            crun python3 tests/boot/test_arm64_boot.py \
+                --kernel "${BUILD_DIR}/kernel.elf" --qemu qemu-system-aarch64 \
+                --timeout 45 --fail-on-fail --expect "$PAT" "$@"
+        else
+            crun python3 tests/test_runner.py --arch "$ARCH" \
+                --timeout 45 --fail-on-fail --expect "$PAT" "$@"
+        fi
         ;;
     run)
         shift

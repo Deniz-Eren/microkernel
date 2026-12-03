@@ -29,10 +29,14 @@ you know the core layout rules.
 ## Arm64 Toolchain and ABI Notes
 
 - Use `./scripts/env.sh --arch arm64 build-code`, `./scripts/env.sh --arch arm64
-  test`, and `./scripts/env.sh --arch arm64 ctest` for `arm64` work. Never start
+  test` (with `--verbose`, `--dump <sec>`, or `--expect <regex>`),
+  `./scripts/env.sh --arch arm64 test-fast '<phrase>'`, and `./scripts/env.sh
+  --arch arm64 ctest` for `arm64` work. Never start
   `tests/boot/test_arm64_boot.py` directly on the host because it needs
-  container `llvm-objcopy` and `qemu-system-aarch64`. The `build-code` command
-  builds `kernel.elf` and also builds `boot_tar` once that target exists.
+  container `llvm-objcopy` and `qemu-system-aarch64`. On `x86-64`,
+  `./scripts/env.sh test --dump <sec>` also dumps raw serial output cleanly. The
+  `build-code` command builds `kernel.elf` and also builds `boot_tar` once that
+  target exists.
 - Always pass joined `-z<opt>` flags (such as `-zmax-page-size=4096` and
   `-znoseparate-code`) in CMake `target_link_options()` because CMake
   deduplicates repeated `-z` tokens.

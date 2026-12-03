@@ -22,6 +22,11 @@ a Changelog](https://keepachangelog.com).
 
 ### Added
 
+- Added `--verbose`, `--expect`, `--fail-on-fail`, and `--dump <sec>` options to
+  `tests/boot/test_arm64_boot.py`, symmetric `--dump <sec>` and `--verbose`
+  options to `tests/test_runner.py`, and `arm64` argument passthrough and
+  `test-fast` routing in `scripts/env.sh` so raw QEMU serial logs can be
+  inspected cleanly on both architectures without ad-hoc QEMU commands.
 - Added current as-is reference pages under `docs/manual/utilities/` and
   `docs/manual/utilities/builtins/` for all 107 shipped Ring 3 utilities and 26
   `sh` built-in commands, documenting their implemented options, operands,

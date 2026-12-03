@@ -110,6 +110,7 @@ EXPECTATIONS = (
 )
 
 _FATAL = re.compile(r"!!! kernel exception|!!! system halted|\bPANIC:")
+_FAIL_LINE = re.compile(r"\[FAIL\]")
 
 
 def build_test_dtb(out: Path) -> None:
@@ -204,10 +205,13 @@ def run_qemu(
     dtb: Path,
     boot_tar: Path,
     timeout: float,
-) -> tuple[bool, bool, int, list[str]]:
+    expectations: tuple[str, ...] = EXPECTATIONS,
+    fail_on_fail: bool = False,
+    dump_only: bool = False,
+) -> tuple[bool, bool, bool, int, list[str]]:
     """Run QEMU until expectations match, a fault hits, or timeout expires.
 
-    Returns (all_matched, fatal_seen, next_expected_idx, captured_lines).
+    Returns (all_matched, fatal_seen, fail_seen, next_expected_idx, lines).
     """
     cmd = [
         qemu,
@@ -233,9 +237,9 @@ def run_qemu(
         text=True,
         errors="replace",
     )
-    compiled = [re.compile(pat) for pat in EXPECTATIONS]
+    compiled = [] if dump_only else [re.compile(pat) for pat in expectations]
     out: list[str] = []
-    state = {"cursor": 0, "fatal": False}
+    state = {"cursor": 0, "fatal": False, "fail": False}
     done = threading.Event()
 
     def reader() -> None:
@@ -247,6 +251,12 @@ def run_qemu(
                     state["fatal"] = True
                     done.set()
                     return
+                if fail_on_fail and _FAIL_LINE.search(line):
+                    state["fail"] = True
+                    done.set()
+                    return
+                if dump_only:
+                    continue
                 idx = state["cursor"]
                 if idx < len(compiled) and compiled[idx].search(line):
                     state["cursor"] = idx + 1
@@ -274,8 +284,18 @@ def run_qemu(
             proc.wait(timeout=5)
 
     thread.join(timeout=2)
-    matched_all = state["cursor"] >= len(compiled) and not state["fatal"]
-    return matched_all, bool(state["fatal"]), int(state["cursor"]), out
+    matched_all = (
+        (dump_only or state["cursor"] >= len(compiled))
+        and not state["fatal"]
+        and not state["fail"]
+    )
+    return (
+        matched_all,
+        bool(state["fatal"]),
+        bool(state["fail"]),
+        int(state["cursor"]),
+        out,
+    )
 
 
 def main() -> int:
@@ -285,6 +305,30 @@ def main() -> int:
     ap.add_argument("--qemu", default="qemu-system-aarch64")
     ap.add_argument("--objcopy", default="llvm-objcopy")
     ap.add_argument("--timeout", type=float, default=120.0)
+    ap.add_argument(
+        "-v",
+        "--verbose",
+        action="store_true",
+        help="Print full captured PL011 serial output even on success.",
+    )
+    ap.add_argument(
+        "--expect",
+        action="append",
+        default=[],
+        help="Override expectations with one or more ordered regexes.",
+    )
+    ap.add_argument(
+        "--fail-on-fail",
+        action="store_true",
+        help="Stop and fail immediately when a [FAIL] line appears.",
+    )
+    ap.add_argument(
+        "--dump",
+        type=float,
+        default=0.0,
+        metavar="SEC",
+        help="Run for SEC seconds (or until fault) and print raw serial log.",
+    )
     args, _ = ap.parse_known_args()
 
     kernel = Path(args.kernel)
@@ -311,20 +355,42 @@ def main() -> int:
         print(f"[FAIL] boot.arm64 image preparation failed: {exc}")
         return 1
 
-    ok, fatal, cursor, lines = run_qemu(args.qemu, kernel_img, dtb, boot_tar,
-                                        args.timeout)
+    dump_only = args.dump > 0.0
+    timeout = args.dump if dump_only else args.timeout
+    expectations = tuple(args.expect) if args.expect else EXPECTATIONS
+    ok, fatal, fail_seen, cursor, lines = run_qemu(
+        args.qemu,
+        kernel_img,
+        dtb,
+        boot_tar,
+        timeout,
+        expectations=expectations,
+        fail_on_fail=args.fail_on_fail,
+        dump_only=dump_only,
+    )
     joined = "".join(lines)
     if fatal or _FATAL.search(joined):
         print("[FAIL] boot.arm64 kernel fault on serial output")
         print(joined)
         return 1
 
+    if fail_seen:
+        print("[FAIL] boot.arm64 [FAIL] line seen on serial output")
+        print(joined)
+        return 1
+
+    if dump_only:
+        print(joined, end="")
+        return 0
+
     if not ok:
-        pattern = EXPECTATIONS[min(cursor, len(EXPECTATIONS) - 1)]
+        pattern = expectations[min(cursor, len(expectations) - 1)]
         print(f"[FAIL] boot.arm64 expectation not met: {pattern}")
         print(joined)
         return 1
 
+    if args.verbose:
+        print(joined, end="")
     print("[OK] boot.arm64 raspi4b boot and serial output verified")
     return 0
 

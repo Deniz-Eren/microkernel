@@ -260,18 +260,35 @@ def main() -> int:
         "--blk-img",
         default=str(_ROOT / "build" / "x86-64" / "test-blk.img"),
     )
+    ap.add_argument(
+        "-v",
+        "--verbose",
+        action="store_true",
+        help="Stream serial output live (default on x86-64; for CLI parity).",
+    )
+    ap.add_argument(
+        "--dump",
+        type=float,
+        default=0.0,
+        metavar="SEC",
+        help="Boot for SEC seconds (or until fatal fault) and dump serial log.",
+    )
     ap.add_argument("--cpu", default=None)
     ap.add_argument("--smp", type=int, default=2)
     ap.add_argument("--qemu", default=None)
     args = ap.parse_args()
 
-    expects = list(args.expect)
-    for ef in args.expect_file:
-        expects.extend(_load_expect_file(ef))
+    dump_only = args.dump > 0.0
+    expects = [] if dump_only else list(args.expect)
+    if not dump_only:
+        for ef in args.expect_file:
+            expects.extend(_load_expect_file(ef))
 
-    if not expects:
+    if not dump_only and not expects:
         print("test_runner: no --expect patterns given", file=sys.stderr)
         return 2
+    if dump_only:
+        args.timeout = args.dump
 
     decoder = (
         CoverageStreamDecoder(Path(args.cov_out)) if args.cov_out else None
@@ -333,9 +350,13 @@ def main() -> int:
                         if not matched[i]:
                             matched[i] = True
                             matched_lines[i] = line.strip()
-                if all(matched) and (
-                    not args.wait_cov
-                    or (decoder is not None and decoder.complete)
+                if (
+                    not dump_only
+                    and all(matched)
+                    and (
+                        not args.wait_cov
+                        or (decoder is not None and decoder.complete)
+                    )
                 ):
                     success.set()
                     continue
@@ -385,7 +406,8 @@ def main() -> int:
             result = "FAIL (qemu exited early, rc=%s)" % proc.returncode
             break
         if (
-            not args.no_fail_fast
+            not dump_only
+            and not args.no_fail_fast
             and not args.wait_cov
             and len(spawned) >= 15
             and "stresstest" in spawned.values()
@@ -426,6 +448,9 @@ def main() -> int:
                 file=sys.stderr,
             )
             return 1
+    if dump_only and not fatal_event.is_set():
+        print(f"[test_runner] DUMP complete ({args.timeout:.1f}s)")
+        return 0
     if success.is_set():
         if len(patterns) <= 5:
             for pat_str, mline in zip(expects, matched_lines):
