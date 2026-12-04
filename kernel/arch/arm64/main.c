@@ -839,6 +839,14 @@ static void ipc_monitor_thread(uint64_t arg) {
     arm64_spawn_and_wait("shmtest");
     arm64_spawn_and_wait("ttytest");
     arm64_spawn_and_wait("stdiotest");
+
+    /* Dynamic loader stage: PT_INTERP /boot/ld.so loads the freestanding
+     * dlsoctest_dyn image, the shared libc.so backs dynlibctest_dyn (dlopen,
+     * pthreads, TLS errno, signals, fork/execve), and lddtrace plus ldconfig
+     * run through the ld.so image itself. */
+    arm64_spawn_and_wait("dlsoctest");
+    arm64_spawn_and_wait("dynlibctest");
+    arm64_spawn_and_wait("lddtest");
     test_thread_exit();
 }
 

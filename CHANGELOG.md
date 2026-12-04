@@ -22,6 +22,13 @@ a Changelog](https://keepachangelog.com).
 
 ### Added
 
+- Added the arm64 dynamic loader stage (`TSK_0253`). The arm64 build now links
+  `build/arm64/ld.so`, `build/arm64/libc.so` (with the freestanding
+  `libclang_rt.builtins-aarch64.a` archive), `ldd`, and `ldconfig`, and packs
+  them into `boot.tar` with the `dlsoctest`, `dynlibctest`, and `lddtest`
+  dynamic linker tests. `libc/arch/arm64/ldso_start.S` adds the `AAPCS64` loader
+  entry, and `arch_icache_sync_range()` now does `CTR_EL0` line-size `dc cvau`
+  and `ic ivau` maintenance with `dsb ish` and `isb` barriers.
 - Added the arm64 process, signal, SHM, and pthreads Ring 3 port (`TSK_0252`).
   The arm64 kernel compiles the portable `kernel/core/signal.c` and
   `kernel/core/shm.c` core modules, `kernel/arch/arm64/bringup.c` keeps only the

@@ -175,13 +175,17 @@ add_custom_target(crt0 DEPENDS ${SYSROOT_DIR}/usr/lib/crt0.o)
 add_dependencies(c crt0)
 endif() # MICROKERNEL_BUILD_USERLAND OR MICROKERNEL_STATIC_LIBC_SUPPORTED
 
-if(MICROKERNEL_BUILD_USERLAND)
+# The dynamic loader stage (libc.so and ld.so) also builds for architectures
+# with MICROKERNEL_DYNLOADER_SUPPORTED (arm64) ahead of the full userland.
+if(MICROKERNEL_BUILD_USERLAND OR MICROKERNEL_DYNLOADER_SUPPORTED)
 #------------------------------------------------------------------------------
 # Stage 2: shared libc.so (-fPIC) alongside static libc.a. Dynamic Ring 3
 # executables link against libc.so and load /boot/ld.so; static executables keep
 # linking libc.a. In coverage builds the instrumented libc.a objects carry the
 # profile runtime, so libc.so stays linkable with the same source-file
-# properties (cov_runtime.c provides the freestanding stubs).
+# properties (cov_runtime.c provides the freestanding stubs). Arm64 links the
+# bare-metal compiler-rt builtins archive so fp128 and 128-bit integer helpers
+# resolve inside the shared library.
 #------------------------------------------------------------------------------
 set(LIBC_SO_OUT ${CMAKE_BINARY_DIR}/libc.so)
 add_library(libcso_obj OBJECT ${LIBC_SRCS} ${MICROKERNEL_LIBC_ASM_SRCS})
@@ -201,7 +205,9 @@ add_custom_command(
             -z separate-code
             --hash-style=both
             --build-id=none
+            ${MICROKERNEL_USER_SO_LINK_FLAGS}
             $<TARGET_OBJECTS:libcso_obj>
+            ${MICROKERNEL_BUILTINS_LIB}
             -o ${LIBC_SO_OUT}
     DEPENDS libcso_obj $<TARGET_OBJECTS:libcso_obj>
     COMMENT "Stage 2: linking shared libc.so"
@@ -223,6 +229,7 @@ set_property(GLOBAL APPEND PROPERTY MICROKERNEL_BOOT_MODULES
     "libc.so=${LIBC_SO_OUT}")
 set_property(GLOBAL APPEND PROPERTY MICROKERNEL_BOOT_DEPS libcso)
 
+if(MICROKERNEL_BUILD_USERLAND)
 include(cmake/zlib.cmake)
 include(cmake/openssl.cmake)
 include(cmake/tzcode.cmake)
@@ -233,8 +240,8 @@ include(cmake/tar.cmake)
 #------------------------------------------------------------------------------
 set(CMAKE_C_LINK_EXECUTABLE
     "${CMAKE_LINKER} <LINK_FLAGS> <OBJECTS> <LINK_LIBRARIES> -o <TARGET>")
-
-endif() # MICROKERNEL_BUILD_USERLAND
+endif() # MICROKERNEL_BUILD_USERLAND (Group A ports)
+endif() # MICROKERNEL_BUILD_USERLAND OR MICROKERNEL_DYNLOADER_SUPPORTED
 
 #------------------------------------------------------------------------------
 # Stage 3: static Ring 3 executable helper (used by x86-64 userland targets and
@@ -281,7 +288,9 @@ function(microkernel_add_user_executable name)
     set_property(GLOBAL APPEND PROPERTY MICROKERNEL_BOOT_DEPS ${name})
 endfunction()
 
-if(MICROKERNEL_BUILD_USERLAND)
+# The shared library, dynamic executable, and ld.so stages also build for
+# architectures with MICROKERNEL_DYNLOADER_SUPPORTED (arm64).
+if(MICROKERNEL_BUILD_USERLAND OR MICROKERNEL_DYNLOADER_SUPPORTED)
 
 function(microkernel_add_user_shared_library name)
     set(boot_name "${name}")
@@ -311,6 +320,7 @@ function(microkernel_add_user_shared_library name)
                 -z separate-code
                 --hash-style=both
                 --build-id=none
+                ${MICROKERNEL_USER_SO_LINK_FLAGS}
                 $<TARGET_OBJECTS:${obj_target}>
                 -o "${out_so}"
         DEPENDS ${obj_target} $<TARGET_OBJECTS:${obj_target}>
@@ -353,6 +363,10 @@ function(microkernel_add_user_dynamic_executable name)
         --build-id=none
         ${SYSROOT_DIR}/usr/lib/crt0.o
     )
+    if(MICROKERNEL_USER_MAX_PAGE_SIZE)
+        target_link_options(${name} PRIVATE
+            -zmax-page-size=${MICROKERNEL_USER_MAX_PAGE_SIZE})
+    endif()
     set_target_properties(${name} PROPERTIES LINK_DEPENDS
         ${MICROKERNEL_USER_DYN_LINKER_SCRIPT})
     target_link_libraries(${name} PRIVATE ${LIBC_SO_OUT})
@@ -395,6 +409,7 @@ add_custom_command(
             -z separate-code
             --hash-style=both
             --build-id=none
+            ${MICROKERNEL_USER_SO_LINK_FLAGS}
             ${LDSO_START_O} $<TARGET_OBJECTS:ldso_obj>
             -o ${LDSO_OUT}
     DEPENDS ${LDSO_START_O} ldso_obj $<TARGET_OBJECTS:ldso_obj>
@@ -411,6 +426,7 @@ set_property(GLOBAL APPEND PROPERTY MICROKERNEL_BOOT_MODULES
     "ldd=${LDSO_OUT}")
 set_property(GLOBAL APPEND PROPERTY MICROKERNEL_BOOT_DEPS ldso)
 
+if(MICROKERNEL_BUILD_USERLAND)
 add_subdirectory(servers/sysproc)
 add_subdirectory(servers/pipeserv)
 add_subdirectory(servers/vfsserv)
@@ -472,7 +488,8 @@ add_custom_command(
     VERBATIM
 )
 add_custom_target(boot_tar DEPENDS ${CMAKE_BINARY_DIR}/boot.tar)
-endif() # MICROKERNEL_BUILD_USERLAND
+endif() # MICROKERNEL_BUILD_USERLAND (servers, bin, ports, tests, boot.tar)
+endif() # MICROKERNEL_BUILD_USERLAND OR MICROKERNEL_DYNLOADER_SUPPORTED
 
 #------------------------------------------------------------------------------
 # Stage 4: Ring 0 kernel
@@ -594,6 +611,15 @@ if(MICROKERNEL_ARCH STREQUAL "arm64" AND NOT MICROKERNEL_COVERAGE)
     add_subdirectory(tests/shmtest)
     add_subdirectory(tests/ttytest)
     add_subdirectory(tests/stdiotest)
+
+    # Dynamic loader stage: the shared libc.so, /boot/ld.so, ldd, and ldconfig
+    # bootfs entries land through the shared stage above; these tests verify
+    # PT_INTERP loading, relocations, dlopen, and the ldd/ldconfig modes.
+    add_subdirectory(tests/dlsoctest)
+    add_subdirectory(tests/dynlibctest)
+    add_subdirectory(tests/lddtest)
+    microkernel_add_user_dynamic_executable(ldconfig
+        ${CMAKE_SOURCE_DIR}/bin/utils/ldconfig.c)
 
     # Static bootfs helpers for the process tests: proctest system()/popen
     # probes /bin/sh and pipes through /bin/cat, and proctest plus forkpipetest

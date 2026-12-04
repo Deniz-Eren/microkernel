@@ -177,6 +177,21 @@ EXPECTATIONS = (
     r"fmemopen, open_memstream, freopen, and fgetpos/fsetpos verified",
     r"\[OK\] Wide stdio fwide, fgetwc/fputwc/ungetwc, fwprintf/swprintf, "
     r"fwscanf/swscanf, and open_wmemstream verified",
+    # Dynamic loader stage: PT_INTERP /boot/ld.so, SysV auxv, AAELF64
+    # relocations, and the shared libc.so dynamic executable.
+    r"\[OK\] dlsoctest PT_INTERP ld\.so, auxv, relocations, DT_INIT_ARRAY, "
+    r"and LD_LIBRARY_PATH search verified",
+    r"\[OK\] dynlibc stdio printf on shared libc\.so",
+    r"\[OK\] dynlibc malloc, realloc, calloc, and free",
+    r"\[OK\] dynlibc dlopen, dlsym, dlclose, and dlerror",
+    r"\[OK\] dynlibc pthread join, mutex, and TLS errno isolation",
+    r"\[OK\] dynlibc SIGUSR1 handler with errno preserved",
+    r"\[OK\] dynlibc fork, execve re-exec, and waitpid",
+    r"\[OK\] dynlibctest shared libc\.so stdio, malloc, pthreads, TLS "
+    r"errno, signals, fork/execve, and dlopen verified",
+    r"\[OK\] dynlibctest driver verified dynamic libc\.so handoff",
+    r"\[OK\] lddtest ldd trace, LD_TRACE_LOADED_OBJECTS, pipe/file/PTY "
+    r"stdout, and ldconfig symlinks verified",
 )
 
 _FATAL = re.compile(r"!!! kernel exception|!!! system halted|\bPANIC:")

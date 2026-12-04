@@ -423,8 +423,9 @@ ECDSA, Ed25519, X.509 certificates, and TLS 1.3 ({need}`SYS_LIBC_0001`).
 
 The freestanding `/boot/ld.so` must relocate itself and load `DT_NEEDED`
 libraries through `/dev/vfs`. It must examine `LD_LIBRARY_PATH` before the
-`/boot`, `/lib`, and `/usr/lib` defaults. It must do `R_X86_64_*` relocations,
-obey W^X for each `PT_LOAD`, do `DT_INIT` and `DT_INIT_ARRAY`, and go to
+`/boot`, `/lib`, and `/usr/lib` defaults. It must do the machine relocations
+from `sys/arch/reloc.h` (`R_X86_64_*` and `R_AARCH64_*`). It must obey W^X for
+each `PT_LOAD`. It must do `DT_INIT` and `DT_INIT_ARRAY`. It must go to
 `AT_ENTRY` with the initial stack ({need}`SYS_PROC_0001`).
 ```
 
@@ -547,6 +548,14 @@ callee-saved state with `d8` to `d15`), `fenv.c` (`FPCR`/`FPSR`), and
 layouts). It must link the freestanding compiler-rt `fp128` builtins archive
 into static user executables. It must pack the static `heaptest`, `mathtest`,
 and `simdtest` images into the `arm64` `boot.tar` ({need}`SYS_LIBC_0001`).
+
+The `arm64` build must also build the dynamic loader stage. It must link
+`ldso_start.S` (`_start` and `ldso_jump`), a `libc.so` with the builtins
+archive, and the `ldd` and `ldconfig` `boot.tar` entries.
+`arch_icache_sync_range()` must do `CTR_EL0` line-size `dc cvau` and `ic ivau`
+maintenance with `dsb ish` and `isb` barriers. The `arm64` `boot.tar` must carry
+the `dlsoctest`, `dynlibctest`, and `lddtest` images ({need}`SYS_LIBC_0001`,
+{need}`SYS_PROC_0001`).
 ```
 
 [xbd-13]:

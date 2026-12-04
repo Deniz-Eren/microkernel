@@ -441,11 +441,11 @@ memory BIO pairs ({need}`SWR_LIBC_0031`).
 :tags: integration
 :verifies: SWR_LIBC_0032
 
-The QEMU test harness starts `dlsoctest`. This test makes a copy of
-`libmtest_alt.so` (value 2) to `/tmp/libs/libmtest.so` and starts
-`dlsoctest_dyn` with and without `LD_LIBRARY_PATH=/tmp/libs`. The dynamic
-executable does a check of `LD_LIBRARY_PATH` priority before `/boot`,
-`R_X86_64_64`, `GLOB_DAT`, and `JUMP_SLOT` relocations, data symbols, and
+The QEMU test harness starts `dlsoctest` on `x86-64` and `arm64`. This test
+makes a copy of `libmtest_alt.so` (value 2) to `/tmp/libs/libmtest.so` and
+starts `dlsoctest_dyn` with and without `LD_LIBRARY_PATH=/tmp/libs`. The dynamic
+executable does a check of `LD_LIBRARY_PATH` priority before `/boot`, the
+machine `ABS64`, `GLOB_DAT`, and `JUMP_SLOT` relocations, data symbols, and
 `DT_INIT_ARRAY` constructors ({need}`SWR_LIBC_0032`).
 ```
 
@@ -499,12 +499,14 @@ memory BIO pairs ({need}`SWR_LIBC_0035`).
 :tags: integration
 :verifies: SWR_LIBC_0036
 
-The QEMU test harness starts `lddtest` (`tests/lddtest/test_ldd.c`). This test
-does a check of the `/usr/bin/ldd` symlink and captures `/boot/ldd` output over
-pipes, VFS files, and a PTY for `/boot/zlibtest`, `/boot/openssltest`, and
-`/boot/sshd`. It also starts `/boot/zlibtest` with `LD_TRACE_LOADED_OBJECTS=1`
-and makes sure that the loader writes `DT_NEEDED` libraries to `fd 1` and exits
-0 without starting `main` ({need}`SWR_LIBC_0036`).
+The QEMU test harness starts `lddtest` (`tests/lddtest/test_ldd.c` on `x86-64`,
+`tests/lddtest/test_ldd_arm64.c` on `arm64`). This test does a check of the
+`/usr/bin/ldd` symlink and captures `/boot/ldd` output over pipes, VFS files,
+and a PTY. The `x86-64` driver traces `/boot/zlibtest`, `/boot/openssltest`, and
+`/boot/sshd`. The `arm64` driver traces `/boot/dlsoctest_dyn`. Both drivers
+start the traced image with `LD_TRACE_LOADED_OBJECTS=1` and make sure that the
+loader writes `DT_NEEDED` libraries to `fd 1`. The loader must exit 0 without
+starting `main` ({need}`SWR_LIBC_0036`).
 ```
 
 ```{ver} Test of native /usr/sbin/ldconfig in QEMU
@@ -513,11 +515,11 @@ and makes sure that the loader writes `DT_NEEDED` libraries to `fd 1` and exits
 :tags: integration
 :verifies: SWR_LIBC_0037
 
-The QEMU test harness starts `lddtest` (`tests/lddtest/test_ldd.c`). This test
-does a check of `/usr/sbin/ldconfig` and starts `/boot/ldconfig` on
-`/etc/ld.so.conf` defaults and a temporary directory. It makes sure that
-`ldconfig` reads `DT_SONAME`, makes the missing symbolic link, and exits 0
-({need}`SWR_LIBC_0037`).
+The QEMU test harness starts `lddtest` (`tests/lddtest/test_ldd.c` on `x86-64`,
+`tests/lddtest/test_ldd_arm64.c` on `arm64`). This test does a check of
+`/usr/sbin/ldconfig` and starts `/boot/ldconfig` on `/etc/ld.so.conf` defaults
+and a temporary directory. It makes sure that `ldconfig` reads `DT_SONAME`,
+makes the missing symbolic link, and exits 0 ({need}`SWR_LIBC_0037`).
 ```
 
 ```{ver} Test of /usr/bin/getent, /etc/nsswitch.conf, and C.UTF-8 locale in QEMU

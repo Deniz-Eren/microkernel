@@ -19,7 +19,19 @@ microkernel_add_user_shared_library(libmtest_alt BOOT_NAME libmtest_alt.so
                                     test_libmtest_alt.c)
 
 # Dynamic executable under test: freestanding ET_DYN PIE with
-# PT_INTERP=/boot/ld.so and DT_NEEDED=libmtest.so.
+# PT_INTERP=/boot/ld.so and DT_NEEDED=libmtest.so. The entry stub is
+# architecture-specific assembly.
+if(MICROKERNEL_ARCH STREQUAL "arm64")
+    set(dlso_dyn_start_src arch/arm64/dyn_start.S)
+else()
+    set(dlso_dyn_start_src dyn_start.S)
+endif()
+set(dlso_dyn_link_flags
+    -pie -e _start --dynamic-linker=/boot/ld.so --no-undefined --build-id=none)
+if(MICROKERNEL_USER_MAX_PAGE_SIZE)
+    list(APPEND dlso_dyn_link_flags
+        -zmax-page-size=${MICROKERNEL_USER_MAX_PAGE_SIZE})
+endif()
 set(dlso_dyn_obj_target dlsoctest_dyn_obj)
 add_library(${dlso_dyn_obj_target} OBJECT test_dlsoctest_dyn.c)
 set(dlso_pic_cflags ${USER_CFLAGS})
@@ -37,20 +49,17 @@ add_custom_command(
     OUTPUT ${dlso_dyn_start_o}
     COMMAND ${CMAKE_C_COMPILER} ${USER_CFLAGS}
             -target ${MICROKERNEL_TARGET_TRIPLE}
-            -c ${CMAKE_CURRENT_SOURCE_DIR}/dyn_start.S
+            -c ${CMAKE_CURRENT_SOURCE_DIR}/${dlso_dyn_start_src}
             -o ${dlso_dyn_start_o}
-    DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/dyn_start.S install_headers
-    COMMENT "Stage 3: compiling dlsoctest_dyn entry (dyn_start.S)"
+    DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/${dlso_dyn_start_src} install_headers
+    COMMENT "Stage 3: compiling dlsoctest_dyn entry (${dlso_dyn_start_src})"
     VERBATIM
 )
 
 set(dlso_dyn_out ${CMAKE_CURRENT_BINARY_DIR}/dlsoctest_dyn)
 add_custom_command(
     OUTPUT ${dlso_dyn_out}
-    COMMAND ${CMAKE_LINKER} -pie -e _start
-            --dynamic-linker=/boot/ld.so
-            --no-undefined
-            --build-id=none
+    COMMAND ${CMAKE_LINKER} ${dlso_dyn_link_flags}
             ${dlso_dyn_start_o}
             $<TARGET_OBJECTS:${dlso_dyn_obj_target}>
             ${CMAKE_CURRENT_BINARY_DIR}/libmtest.so

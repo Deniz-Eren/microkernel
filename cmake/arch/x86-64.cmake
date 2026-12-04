@@ -52,6 +52,10 @@ set(MICROKERNEL_USER_DYN_LINKER_SCRIPT
     ${CMAKE_SOURCE_DIR}/libc/arch/x86-64/user-dyn.ld
 )
 
+# x86-64 shared-object links need no extra -z flags, so
+# MICROKERNEL_USER_SO_LINK_FLAGS stays undefined here and expands to nothing in
+# the shared libc.so, ld.so, and shared library link commands.
+
 set(MICROKERNEL_KERNEL_LINKER_SCRIPT
     ${CMAKE_SOURCE_DIR}/kernel/arch/x86-64/linker.ld
 )

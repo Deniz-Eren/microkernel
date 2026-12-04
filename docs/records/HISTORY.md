@@ -21,6 +21,24 @@ initial IDs or links.
 :columns: id; title; status; traces as "Traces to"; traces_back as "Traced by"
 ```
 
+### TSK_0253 — Add arm64 dynamic linker (ld.so), libc.so, and dlfcn
+
+```{task} Add arm64 dynamic linker (ld.so), libc.so, and dlfcn
+:id: TSK_0253
+:status: done
+:traces: ADR_0024, WDR_0011, SYS_LIBC_0001, SYS_PROC_0001
+
+Add `libc/arch/arm64/ldso_start.S` using the existing AArch64 relocation
+constants in `libc/arch/arm64/include/sys/arch/reloc.h`. Replace the
+`arch_icache_sync_range()` stub with `CTR_EL0` cache-line `dc cvau` and `ic
+ivau` maintenance so `libc/ldso/ldso.c` and `libc/src/dlfcn.c` stay portable.
+Build `build/arm64/ld.so`, `build/arm64/libc.so` (linked with
+`libclang_rt.builtins-aarch64.a`), `ldd`, and `ldconfig`. Verify relocations and
+cache barriers against `AAELF64`, `AAPCS64`, and `ARM_ARM`. Add QEMU `-M
+raspi4b` tests with `dlsoctest`, `dynlibctest`, and `lddtest` ({need}`ADR_0024`,
+{need}`WDR_0011`, {need}`SYS_LIBC_0001`, {need}`SYS_PROC_0001`).
+```
+
 ### TSK_0252 — Add arm64 fork, execve, COW, signals, SHM, and pthreads
 
 ```{task} Add arm64 fork, execve, COW, signals, SHM, and pthreads

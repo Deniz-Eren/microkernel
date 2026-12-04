@@ -11,9 +11,12 @@ set(MICROKERNEL_TARGET_TRIPLE "aarch64-unknown-none-elf")
 set(MICROKERNEL_USERLAND_SUPPORTED OFF)
 
 # The arm64 build compiles the static libc.a, crt0.o, and the static Ring 3 QEMU
-# test executables while the full userland (libc.so, ld.so, servers, and dynamic
-# executables) stays x86-64 until the Ring 3 port tasks land (ADR_0024).
+# test executables plus the dynamic loader stage (libc.so, ld.so, ldd, ldconfig,
+# and the dynamic linker tests) while the full userland (bin/ utilities, Group A
+# ports, and the remaining servers) stays gated until its port tasks land
+# (ADR_0024).
 set(MICROKERNEL_STATIC_LIBC_SUPPORTED ON)
+set(MICROKERNEL_DYNLOADER_SUPPORTED ON)
 set(MICROKERNEL_USER_LINK_BUILTINS ON)
 set(MICROKERNEL_USER_MAX_PAGE_SIZE 4096)
 
@@ -35,7 +38,7 @@ set(MICROKERNEL_CRT0_SRC
 )
 
 set(MICROKERNEL_LDSO_START_SRC
-    ""
+    ${CMAKE_SOURCE_DIR}/libc/arch/arm64/ldso_start.S
 )
 
 set(MICROKERNEL_LIBC_ASM_SRCS
@@ -48,6 +51,12 @@ set(MICROKERNEL_USER_LINKER_SCRIPT
 
 set(MICROKERNEL_USER_DYN_LINKER_SCRIPT
     ${CMAKE_SOURCE_DIR}/libc/arch/arm64/user-dyn.ld
+)
+
+# ld.lld defaults to a 64 KiB AArch64 max-page-size; the kernel maps user
+# segments with 4 KiB pages, so every shared-object link pins 4096.
+set(MICROKERNEL_USER_SO_LINK_FLAGS
+    -zmax-page-size=4096
 )
 
 set(MICROKERNEL_KERNEL_LINKER_SCRIPT
