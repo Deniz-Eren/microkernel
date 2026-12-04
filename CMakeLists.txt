@@ -543,7 +543,7 @@ add_custom_command(
     COMMENT "Stage 3: packing boot.tar (ustar bootfs)"
     VERBATIM
 )
-add_custom_target(boot_tar DEPENDS ${CMAKE_BINARY_DIR}/boot.tar)
+add_custom_target(boot_tar ALL DEPENDS ${CMAKE_BINARY_DIR}/boot.tar)
 endif() # MICROKERNEL_BUILD_USERLAND (servers, bin, ports, tests, boot.tar)
 endif() # MICROKERNEL_BUILD_USERLAND OR MICROKERNEL_DYNLOADER_SUPPORTED
 

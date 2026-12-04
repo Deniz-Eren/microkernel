@@ -1208,6 +1208,8 @@ static ls_obj_t *ldso_load_lib(const char *name, int depth, int runtime,
         }
         if (segs[i].flags & PF_X) {
             prot |= VM_PROT_EXEC;
+            arch_icache_sync_range(
+                (const void *)(uintptr_t)(bias + segs[i].start), segs[i].len);
         }
         if (VMProtect((uintptr_t)(bias + segs[i].start), segs[i].len, prot) !=
             0) {

@@ -28,6 +28,9 @@
  * the instruction cache by virtual address, and barriers again so the next
  * instruction fetch observes the written bytes. */
 static inline void arch_icache_sync_range(const void *addr, size_t len) {
+    if (len == 0u) {
+        return;
+    }
     uintptr_t start = (uintptr_t)addr;
     uintptr_t end = start + len;
     uint64_t ctr;

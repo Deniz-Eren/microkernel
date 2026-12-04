@@ -38,6 +38,12 @@
  * enablement serves the switch.S NEON/FP save/restore and the EL0 port. */
 #define CPACR_EL1_FPEN (3ULL << 20)
 
+/* SCTLR_EL1 user cache maintenance enables (ARM_ARM D19.2.116): UCT (bit 15)
+ * permits EL0 reads of CTR_EL0 and UCI (bit 26) permits EL0 dc cvau and ic ivau
+ * so Ring 3 ld.so can synchronize I-cache before W^X promotion. */
+#define SCTLR_EL1_UCT (1ULL << 15)
+#define SCTLR_EL1_UCI (1ULL << 26)
+
 /* The trapframe layout is shared with the vectors.S save stubs. */
 _Static_assert(sizeof(trapframe_t) == 288, "vectors.S trapframe size drift");
 _Static_assert(sizeof(trapframe_t) % 16 == 0,
@@ -58,6 +64,14 @@ void arch_cpu_init(void) {
     __asm__ volatile("mrs %0, cpacr_el1" : "=r"(cpacr));
     cpacr |= CPACR_EL1_FPEN;
     __asm__ volatile("msr cpacr_el1, %0" : : "r"(cpacr) : "memory");
+    __asm__ volatile("isb" ::: "memory");
+
+    /* Permit EL0 reads of CTR_EL0 and dc cvau / ic ivau cache maintenance so
+     * the Ring 3 dynamic linker can synchronize executable segments. */
+    uint64_t sctlr;
+    __asm__ volatile("mrs %0, sctlr_el1" : "=r"(sctlr));
+    sctlr |= SCTLR_EL1_UCT | SCTLR_EL1_UCI;
+    __asm__ volatile("msr sctlr_el1, %0" : : "r"(sctlr) : "memory");
     __asm__ volatile("isb" ::: "memory");
 
     /* Install the EL1 exception vector table and enforce the W^X kernel image

@@ -151,6 +151,89 @@ if [ "$HAS_ASSISTED_ANY" -eq 1 ]; then
             )
         fi
     done < <(printf '%s\n' "$CLEAN_MSG" | grep -E '^Assisted-by: ')
+
+    # When the runtime environment advertises an active model (either directly
+    # via a model env var or via a *_SESSION_FILE JSONL transcript), verify
+    # that at least one Assisted-by trailer matches it so agents cannot emit a
+    # stale or hallucinated model name. Override with ALLOW_MODEL_MISMATCH=1.
+    if [ "${ALLOW_MODEL_MISMATCH:-0}" != "1" ]; then
+        SESSION_MODEL_ERR=$(
+            CLEAN_MSG="$CLEAN_MSG" python3 - <<'PY'
+import json
+import os
+import re
+from pathlib import Path
+
+def norm(s: str) -> str:
+    return re.sub(r"[^a-z0-9]+", "", s.lower())
+
+model = ""
+for key in (
+    "AGENT_MODEL",
+    "AI_MODEL",
+    "ANTHROPIC_MODEL",
+    "OPENAI_MODEL",
+    "GEMINI_MODEL",
+    "LLM_MODEL",
+):
+    val = os.environ.get(key, "").strip()
+    if val:
+        model = val
+        break
+
+if not model:
+    for key, val in sorted(os.environ.items()):
+        if not key.endswith("_SESSION_FILE") or not val:
+            continue
+        p = Path(val)
+        if not p.is_file():
+            continue
+        try:
+            with p.open("r", encoding="utf-8", errors="ignore") as fh:
+                for raw in fh:
+                    raw = raw.strip()
+                    if not raw or not raw.startswith("{"):
+                        continue
+                    try:
+                        obj = json.loads(raw)
+                    except json.JSONDecodeError:
+                        continue
+                    if not isinstance(obj, dict):
+                        continue
+                    if obj.get("type") == "model_change" and obj.get("modelId"):
+                        model = str(obj["modelId"]).strip()
+                    elif obj.get("modelId") and not model:
+                        model = str(obj["modelId"]).strip()
+                    elif obj.get("model") and not model:
+                        model = str(obj["model"]).strip()
+        except OSError:
+            continue
+        if model:
+            break
+
+if not model:
+    raise SystemExit(0)
+
+want = norm(model)
+if not want:
+    raise SystemExit(0)
+
+trailers = [
+    ln
+    for ln in os.environ.get("CLEAN_MSG", "").splitlines()
+    if ln.startswith("Assisted-by: ")
+]
+if trailers and not any(want in norm(ln) for ln in trailers):
+    print(
+        f"Assisted-by footer does not match active session model '{model}' "
+        "(set ALLOW_MODEL_MISMATCH=1 to override)"
+    )
+PY
+        )
+        if [ -n "$SESSION_MODEL_ERR" ]; then
+            errors+=("$SESSION_MODEL_ERR")
+        fi
+    fi
 elif [ "${ALLOW_NO_ASSISTED_BY:-0}" != "1" ]; then
     errors+=(
         "missing 'Assisted-by: <AgentName>:<Model>' footer"

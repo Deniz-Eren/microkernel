@@ -5,10 +5,11 @@ Ring 3 command shell (`sh`).
 
 ## Boot in QEMU
 
-Start an interactive `x86-64` session on the serial console:
+Start an interactive `x86-64` or `arm64` session on the serial console:
 
 ```bash
 ./scripts/env.sh run
+./scripts/env.sh --arch arm64 run
 ```
 
 The bootloader loads `kernel.elf` and `boot.tar`. The kernel starts `sysproc`

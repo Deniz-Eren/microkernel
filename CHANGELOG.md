@@ -210,6 +210,15 @@ a Changelog](https://keepachangelog.com).
 
 ### Changed
 
+- Hardened `scripts/hooks/commit-msg` to verify `Assisted-by:` trailers against
+  active session model environment variables or `*_SESSION_FILE` JSONL
+  transcripts when present (agent-agnostic, overridable via
+  `ALLOW_MODEL_MISMATCH=1`). Added AArch64 I-cache call-site, `SCTLR_EL1`
+  `UCT`/`UCI`, and `-z max-page-size=4096` guidance to
+  `docs/skills/arm64-bcm2711-hw/`, added a `git add` staging reminder in
+  `AGENTS.md`, updated `TSK_0255` for the already-linked `kernel/core/smp.c`,
+  and documented `./scripts/env.sh --arch arm64 run` in
+  `docs/manual/getting-started/first-boot.md`.
 - Improved agent scaffolding in `scripts/env.sh`, `AGENTS.md`,
   `docs/skills/arm64-bcm2711-hw/SKILL.md`, and
   `docs/skills/state-management/SKILL.md`: added `TEXT: PASS`/`TEXT: FAIL` and
@@ -348,6 +357,14 @@ a Changelog](https://keepachangelog.com).
 
 ### Fixed
 
+- Wired `arch_icache_sync_range()` into `libc/ldso/ldso.c` before `W^X`
+  `VMProtect` on executable `PT_LOAD` segments, enabled `SCTLR_EL1.UCT` (bit
+  15) and `SCTLR_EL1.UCI` (bit 26) in `kernel/arch/arm64/arch.c` so EL0
+  `CTR_EL0` reads and `dc cvau`/`ic ivau` do not trap, guarded `len == 0` in
+  `libc/arch/arm64/include/sys/arch/reloc.h`, skipped `ATTR_DEVICE` L3
+  descriptors in `kernel/arch/arm64/vmm.c` `free_subtree_locked()` so device
+  MMIO mappings never return frames to the PMM, and marked `boot_tar` `ALL` in
+  `CMakeLists.txt` so clean `arm64` `cmake --build` runs always pack `boot.tar`.
 - Fixed subnormal underflow `errno = ERANGE` reporting in
   `libc/src/stdlib_float.c` for 64-bit and 113-bit `long double` significands by
   removing the leftover `prec < 64` guard now that significands use `unsigned

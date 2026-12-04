@@ -179,3 +179,9 @@ python3 docs/skills/arm64-bcm2711-hw/scripts/validate_skill.py --audit-repo
 - QEMU `-M raspi4b` does not exit on `-machine dumpdtb=...` (unlike `-M virt`).
   It boots and spins forever. Read BCM2711 addresses and GIC SPIs from
   `references/arm64-bcm2711-manifest.tsv` instead of dumping a DTB from QEMU.
+- Confirm that each `arm64` cache or barrier helper has active call sites with
+  `grep -rn`. QEMU TCG hides missing I-cache maintenance, but real BCM2711
+  hardware traps. Enable `SCTLR_EL1.UCT` (bit 15) and `SCTLR_EL1.UCI` (bit 26)
+  for EL0 `CTR_EL0` reads and `dc cvau`/`ic ivau`.
+- Pass `-z max-page-size=4096` to `ld.lld` on AArch64 shared-object and PIE
+  links because `ld.lld` defaults to 64 KiB alignment on AArch64.

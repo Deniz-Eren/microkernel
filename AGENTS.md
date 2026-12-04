@@ -107,7 +107,8 @@ skill](docs/skills/git/SKILL.md) gives each mode and its workflow.
    3 placement obeys `CNV_0007` (keep filesystems, paths, drivers, and named
    objects in Ring 3). Find possible errors before you start.
 2. **Do:** Do the planned steps. Add new files to the git index (`git add -N`)
-   before you start checks so that `tag_scan.py` includes them.
+   before you start checks so that `tag_scan.py` includes them, and stage all
+   changes with `git add` before `git commit`.
 3. **Check (mandatory check):** Start `./scripts/build-agent.sh` and make sure
    that it writes `BUILD: PASS` with exit code `0`. This one command does all
    mandatory checks across the full repository (do not examine a subset of

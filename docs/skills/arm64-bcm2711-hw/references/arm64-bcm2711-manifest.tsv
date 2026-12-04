@@ -89,7 +89,7 @@ ARM_ARM	D19.2.126	TCR_EL1_TG1	bitfield	CORE_MMU	bits[31:30],4KiB=0b10	https://de
 ARM_ARM	D19.2.126	TCR_EL1_IPS_40BIT	bitfield	CORE_MMU	bits[34:32]=0b010_1TB_PA	https://developer.arm.com/documentation/ddi0487/latest/
 ARM_ARM	D19.2.134	TTBR0_EL1	sysreg	CORE_MMU	Low_VA_Base_ASID=bits[63:48]	https://developer.arm.com/documentation/ddi0487/latest/
 ARM_ARM	D19.2.135	TTBR1_EL1	sysreg	CORE_MMU	High_VA_Base_ASID=bits[63:48]	https://developer.arm.com/documentation/ddi0487/latest/
-ARM_ARM	D19.2.116	SCTLR_EL1	sysreg	CORE_MMU	M=bit0,C=bit2,SA=bit3,I=bit12,WXN=bit19	https://developer.arm.com/documentation/ddi0487/latest/
+ARM_ARM	D19.2.116	SCTLR_EL1	sysreg	CORE_MMU	M=bit0,C=bit2,SA=bit3,I=bit12,UCT=bit15,WXN=bit19,UCI=bit26	https://developer.arm.com/documentation/ddi0487/latest/
 ARM_ARM	D5.3.1	VMSAv8_DESC_VALID	mmu_desc	CORE_MMU	bit0=1	https://developer.arm.com/documentation/ddi0487/latest/
 ARM_ARM	D5.3.1	VMSAv8_DESC_TABLE_OR_PAGE	mmu_desc	CORE_MMU	bit1=1_table_L0_L2_or_page_L3	https://developer.arm.com/documentation/ddi0487/latest/
 ARM_ARM	D5.3.3	VMSAv8_DESC_ATTRINDX	mmu_desc	CORE_MMU	bits[4:2]	https://developer.arm.com/documentation/ddi0487/latest/

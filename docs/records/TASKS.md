@@ -101,9 +101,9 @@ two consecutive CLI `tools/hil` runs back to back and returns the Pi 400 to
 
 Release secondary Cortex-A72 cores in `kernel/arch/arm64/` and initialize
 per-core EL1 MMU, `VBAR_EL1`, `GICC`, and Generic Timer state. Add GIC-400 SGI
-IPIs (`GICD_SGIR`) for reschedule and TLB shootdowns, and compile
-`kernel/core/smp.c`. Remove the temporary single-CPU `smp` stubs in
-`kernel/arch/arm64/`. Verify `MPIDR_EL1` and `GICD_SGIR` against `ARM_ARM`,
+IPIs (`GICD_SGIR`) for reschedule and TLB shootdowns over the already-linked
+`kernel/core/smp.c`. Replace the temporary single-CPU `arch_smp_*` stubs in
+`kernel/arch/arm64/smp.c`. Verify `MPIDR_EL1` and `GICD_SGIR` against `ARM_ARM`,
 `GICV2_ARCH`, `GIC400_TRM`, and `BCM2711_PERIPH`. Add 4-core QEMU `-M raspi4b`
 tests (`smptest` and `proc.smp_cores` CTest) ({need}`ADR_0024`,
 {need}`WDR_0011`, {need}`SYS_PROC_0001`, {need}`SYS_MEM_0001`).
