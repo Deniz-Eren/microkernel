@@ -202,12 +202,34 @@ case "${1:-shell}" in
     run)
         shift
         ensure_image
-        if [ "$ARCH" != "x86-64" ]; then
-            echo "[env.sh] error: interactive shell 'run' requires" \
-                "x86-64 userland (ADR_0024)." >&2
-            exit 2
-        fi
         ensure_configured "$ARCH"
+        if [ "$ARCH" = "arm64" ]; then
+            echo "[env.sh] booting interactive arm64 Microkernel shell" \
+                "(Ctrl-A X to exit)"
+            crun_tty bash -c '
+                set -euo pipefail
+                BDIR="$1"
+                shift
+                if [ ! -f "${BDIR}/kernel.elf" ] || \
+                   [ ! -f "${BDIR}/boot.tar" ]; then
+                    cmake --build "${BDIR}" --target kernel.elf \
+                        --target boot_tar
+                fi
+                python3 tests/boot/test_arm64_boot.py \
+                    --write-dtb "${BDIR}/run.dtb" --bootargs "init=sh"
+                llvm-objcopy -O binary "${BDIR}/kernel.elf" \
+                    "${BDIR}/kernel8.img"
+                # The container qemu-system-aarch64 build ships no HMP monitor,
+                # so the mux chardev carries the Ctrl-A X escape instead of the
+                # mon:stdio backend.
+                exec qemu-system-aarch64 -M raspi4b \
+                    -kernel "${BDIR}/kernel8.img" -dtb "${BDIR}/run.dtb" \
+                    -initrd "${BDIR}/boot.tar" \
+                    -chardev stdio,id=ser0,mux=on -serial chardev:ser0 \
+                    -display none -no-reboot "$@"
+            ' -- "$BUILD_DIR" "$@"
+            exit 0
+        fi
         NET_PORTS="${MICROKERNEL_NET_PORTS:-2222:22,8080:8080}"
         PODMAN_PORT_ARGS=()
         HOSTFWD_SPEC=""

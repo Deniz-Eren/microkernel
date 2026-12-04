@@ -35,15 +35,18 @@ static Ring 3 tests ``ipccli``, ``drvtest``, ``vfstest``, ``socktest``, and
 ``timetest``, ``pthreadtest``, ``forkpipetest``, ``aiotest``, ``canceltest``,
 ``libctest``, ``shmtest``, ``ttytest``, and ``stdiotest`` then exercise the
 portable signal, fork/execve/COW, timer, pthreads, AIO, cancellation, SHM, and
-stdio core modules; the static ``sh``, ``true``, ``false``, and ``exechelper``
-bootfs helpers back the ``proctest`` and ``forkpipetest``/``stdiotest`` exec and
-``system()`` probes. It terminates QEMU immediately once every expectation
-matches or a fatal fault appears, and fails on QEMU errors, timeouts, or missing
-lines.
+stdio core modules; the dynamically linked ``sh``, ``true``, ``false``, and
+``exechelper`` bootfs helpers back the ``proctest`` and
+``forkpipetest``/``stdiotest`` exec and ``system()`` probes. The dynamic loader
+stage maps ``/boot/ld.so`` and the shared ``libc.so`` for the dynamically linked
+``sh`` and ``bin/`` utilities, and the ``shtest``, ``utilstest``, ``jobtest``,
+and ``stresstest`` verdicts close the run. It terminates QEMU immediately once
+every expectation matches or a fatal fault appears, and fails on QEMU errors,
+timeouts, or missing lines.
 """
 
 # need:: VER_BOOT_0005 VER_BOOT_0006 VER_BOOT_0008 VER_BOOT_0009 VER_BOOT_0010
-# need:: VER_BOOT_0011 VER_IPC_0017 VER_MEM_0005 VER_PROC_0012
+# need:: VER_BOOT_0011 VER_BOOT_0012 VER_IPC_0017 VER_MEM_0005 VER_PROC_0012
 
 from __future__ import annotations
 
@@ -192,17 +195,39 @@ EXPECTATIONS = (
     r"\[OK\] dynlibctest driver verified dynamic libc\.so handoff",
     r"\[OK\] lddtest ldd trace, LD_TRACE_LOADED_OBJECTS, pipe/file/PTY "
     r"stdout, and ldconfig symlinks verified",
+    # Dynamically linked sh and bin/ utilities: the XCU shell test, the Base
+    # headers and utilities test, TTY job control, and the cross-subsystem
+    # stress test run the bootfs utilities against the shared libc.so.
+    r"\[OK\] sh pipelines, redirections, and core utilities \(echo, cat, "
+    r"ls, test\) verified",
+    r"\[OK\] sh Issue 8 ANSI-C quoting, set -o pipefail, and built-ins",
+    r"\[OK\] sh compound grammar, functions, expansions, heredocs, glob, "
+    r"and trap verified",
+    r"\[OK\] uname, endian\.h, sched_yield, and times verified",
+    r"\[OK\] <dlfcn\.h> ET_DYN W\^X loader, relocations, dladdr, and "
+    r"ctor/dtor verified",
+    r"\[OK\] getent, nsswitch\.conf, and C/C\.UTF-8 locale verified",
+    r"\[OK\] setpgid, getpgid, setsid, waitpid\(-pgid\), and kill\(-pgid\)",
+    r"\[OK\] TTY ISIG Ctrl-C SIGINT and tcgetpgrp/tcsetpgrp verified",
+    r"\[OK\] Ring 3 core utilities \(mkdir, rm, cp, mv, uname, env, wc, "
+    r"head\) verified",
+    r"\[OK\] <sys/select\.h> select, pselect, multi-server FDs, and",
+    r"\[OK\] cross-subsystem stress \(sh, VFS, pipes, TTY, sockets, SHM, "
+    r"pthreads\) passed",
+    r"\[OK\] zero PMM frame, FD, SHM, pipe, VFS, and socket handle leaks "
+    r"verified",
 )
 
 _FATAL = re.compile(r"!!! kernel exception|!!! system halted|\bPANIC:")
 _FAIL_LINE = re.compile(r"\[FAIL\]")
 
 
-def build_test_dtb(out: Path) -> None:
+def build_test_dtb(out: Path, bootargs: str = "") -> None:
     """Build a minimal flat device tree blob for the raspi4b boot test.
 
     The blob carries a 2 GiB ``/memory@0`` node (QEMU patches it to the machine
-    RAM), one ``/memreserve/`` entry, and one ``/reserved-memory`` child. The
+    RAM), one ``/memreserve/`` entry, and one ``/reserved-memory`` child, plus
+    an optional ``/chosen`` ``bootargs`` string for interactive runs. The
     ``/memreserve/`` list ends with the ``{0, 0}`` terminator entry of the DT
     specification.
     """
@@ -244,6 +269,10 @@ def build_test_dtb(out: Path) -> None:
     prop(b"#address-cells", struct.pack(">I", 2))
     prop(b"#size-cells", struct.pack(">I", 1))
     prop(b"compatible", b"raspberrypi,4-model-b\0brcm,bcm2711\0")
+    if bootargs:
+        begin_node("chosen")
+        prop(b"bootargs", bootargs.encode() + b"\0")
+        end_node()
     begin_node("memory@0")
     prop(b"device_type", b"memory\0")
     prop(b"reg", struct.pack(">III", 0, 0, 0x80000000))
@@ -414,7 +443,24 @@ def main() -> int:
         metavar="SEC",
         help="Run for SEC seconds (or until fault) and print raw serial log.",
     )
+    ap.add_argument(
+        "--write-dtb",
+        type=Path,
+        default=None,
+        metavar="PATH",
+        help="Write the test DTB to PATH and exit without booting QEMU.",
+    )
+    ap.add_argument(
+        "--bootargs",
+        default="",
+        help="Kernel bootargs string for the /chosen bootargs property.",
+    )
     args, _ = ap.parse_known_args()
+
+    if args.write_dtb:
+        build_test_dtb(args.write_dtb, bootargs=args.bootargs)
+        print(f"[OK] boot.arm64 wrote DTB {args.write_dtb}")
+        return 0
 
     kernel = Path(args.kernel)
     if not kernel.is_file():

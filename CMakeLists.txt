@@ -43,9 +43,17 @@ option(MICROKERNEL_COVERAGE "Enable LLVM source-based code coverage" OFF)
 option(MICROKERNEL_BUILD_DOCS
     "Build Sphinx docs inside this arch tree (default OFF: use build/docs/)"
     OFF)
+# Host-side CTests build x86_64-pc-linux-gnu binaries (the arm64 freestanding
+# syntax check runs from the x86-64 tree), so they stay x86-64-gated; the arm64
+# build tree registers only target QEMU and posix CTests.
+if(MICROKERNEL_ARCH STREQUAL "x86-64")
+set(MICROKERNEL_HOST_TESTS_DEFAULT ${MICROKERNEL_BUILD_USERLAND})
+else()
+set(MICROKERNEL_HOST_TESTS_DEFAULT OFF)
+endif()
 option(MICROKERNEL_BUILD_HOST_TESTS
     "Build and register host-side CTests (usb.host, hil.runner, arch, coverage)"
-    ${MICROKERNEL_BUILD_USERLAND})
+    ${MICROKERNEL_HOST_TESTS_DEFAULT})
 
 # Every architecture and build variant keeps its own sysroot inside its build
 # tree (build/<arch>/sysroot) so x86-64, arm64, and coverage never collide
@@ -230,10 +238,14 @@ set_property(GLOBAL APPEND PROPERTY MICROKERNEL_BOOT_MODULES
 set_property(GLOBAL APPEND PROPERTY MICROKERNEL_BOOT_DEPS libcso)
 
 if(MICROKERNEL_BUILD_USERLAND)
+# Group A out-of-tree ports (WDR_0012) stay x86-64-gated until their arm64 port
+# tasks land; the arm64 sysroot ships libc.so and the dynamic loader only.
+if(MICROKERNEL_ARCH STREQUAL "x86-64")
 include(cmake/zlib.cmake)
 include(cmake/openssl.cmake)
 include(cmake/tzcode.cmake)
 include(cmake/tar.cmake)
+endif()
 
 #------------------------------------------------------------------------------
 # Stage 3: Ring 3 servers and test applications
@@ -426,6 +438,42 @@ set_property(GLOBAL APPEND PROPERTY MICROKERNEL_BOOT_MODULES
     "ldd=${LDSO_OUT}")
 set_property(GLOBAL APPEND PROPERTY MICROKERNEL_BOOT_DEPS ldso)
 
+#------------------------------------------------------------------------------
+# arm64 EL0 bring-up: the freestanding svc #0 test binary joins the shared
+# boot.tar bootfs packing in the userland stage below
+#------------------------------------------------------------------------------
+if(MICROKERNEL_ARCH STREQUAL "arm64" AND NOT MICROKERNEL_COVERAGE)
+    add_executable(el0test EXCLUDE_FROM_ALL
+        ${CMAKE_SOURCE_DIR}/tests/boot/arch/arm64/test_el0.c
+    )
+    target_compile_options(el0test PRIVATE
+        -ffreestanding
+        -nostdlib
+        -fno-builtin
+        -fno-stack-protector
+        -fno-pic
+        -fno-pie
+        -fno-asynchronous-unwind-tables
+        ${MICROKERNEL_USER_ARCH_CFLAGS}
+        -Wall
+        -Wextra
+        -Werror
+    )
+    target_link_options(el0test PRIVATE
+        -nostdlib
+        -static
+        --no-pie
+        --build-id=none
+        -e _start
+        --image-base=0x400000
+        -zmax-page-size=4096
+        -zseparate-loadable-segments
+    )
+    set_property(GLOBAL APPEND PROPERTY MICROKERNEL_BOOT_MODULES
+        "el0test=$<TARGET_FILE:el0test>")
+    set_property(GLOBAL APPEND PROPERTY MICROKERNEL_BOOT_DEPS el0test)
+endif()
+
 if(MICROKERNEL_BUILD_USERLAND)
 add_subdirectory(servers/sysproc)
 add_subdirectory(servers/pipeserv)
@@ -434,11 +482,15 @@ add_subdirectory(servers/ttyserv)
 add_subdirectory(servers/sockserv)
 add_subdirectory(servers/ipcserv)
 add_subdirectory(servers/rtcdrv)
-add_subdirectory(servers/blkdrv)
-add_subdirectory(servers/netserv)
 add_subdirectory(servers/usbserv)
 add_subdirectory(bin)
+# The virtio blkdrv and netserv servers and the openssh port stay x86-64-gated
+# until their arm64 port tasks land (ADR_0024).
+if(MICROKERNEL_ARCH STREQUAL "x86-64")
+add_subdirectory(servers/blkdrv)
+add_subdirectory(servers/netserv)
 include(cmake/openssh.cmake)
+endif()
 add_subdirectory(tests/ipccli)
 add_subdirectory(tests/sigtest)
 add_subdirectory(tests/proctest)
@@ -460,6 +512,14 @@ add_subdirectory(tests/utilstest)
 add_subdirectory(tests/jobtest)
 add_subdirectory(tests/simdtest)
 add_subdirectory(tests/mathtest)
+add_subdirectory(tests/usbtest)
+add_subdirectory(tests/dlsoctest)
+add_subdirectory(tests/dynlibctest)
+add_subdirectory(tests/lddtest)
+add_subdirectory(tests/stresstest)
+# The virtio block/network/ext2 tests, the Group A port tests, and smptest stay
+# x86-64-gated with their servers and ports (ADR_0024).
+if(MICROKERNEL_ARCH STREQUAL "x86-64")
 add_subdirectory(tests/blktest)
 add_subdirectory(tests/nettest)
 add_subdirectory(tests/ext2test)
@@ -467,12 +527,8 @@ add_subdirectory(tests/zlibtest)
 add_subdirectory(tests/openssltest)
 add_subdirectory(tests/tztest)
 add_subdirectory(tests/tartest)
-add_subdirectory(tests/usbtest)
-add_subdirectory(tests/dlsoctest)
-add_subdirectory(tests/dynlibctest)
-add_subdirectory(tests/lddtest)
 add_subdirectory(tests/smptest)
-add_subdirectory(tests/stresstest)
+endif()
 
 #------------------------------------------------------------------------------
 # boot.tar (ustar archive of Ring 3 servers/apps)
@@ -569,116 +625,6 @@ set_target_properties(kernel.elf PROPERTIES
     LINK_DEPENDS ${MICROKERNEL_KERNEL_LINKER_SCRIPT}
 )
 add_dependencies(kernel.elf install_headers)
-
-#------------------------------------------------------------------------------
-# arm64 EL0 bring-up: static libc test executables, the freestanding svc #0 test
-# binary, and the boot.tar bootfs
-#------------------------------------------------------------------------------
-if(MICROKERNEL_ARCH STREQUAL "arm64" AND NOT MICROKERNEL_COVERAGE)
-    # Static Ring 3 libc tests link libc.a and crt0.o through user.ld.
-    add_subdirectory(tests/heaptest)
-    add_subdirectory(tests/mathtest)
-    add_subdirectory(tests/simdtest)
-
-    # Static Ring 3 server stack (CNV_0007): the servers compile per-arch
-    # sources from servers/<name>/arch/<arch>/ and link libc.a statically.
-    add_subdirectory(servers/sysproc)
-    add_subdirectory(servers/ttyserv)
-    add_subdirectory(servers/pipeserv)
-    add_subdirectory(servers/sockserv)
-    add_subdirectory(servers/vfsserv)
-    add_subdirectory(servers/ipcserv)
-    add_subdirectory(servers/rtcdrv)
-    add_subdirectory(servers/usbserv)
-
-    # Static Ring 3 verification tests for the arm64 QEMU boot test.
-    add_subdirectory(tests/ipccli)
-    add_subdirectory(tests/drvtest)
-    add_subdirectory(tests/vfstest)
-    add_subdirectory(tests/socktest)
-    add_subdirectory(tests/usbtest)
-
-    # Static Ring 3 process, signal, SHM, and pthreads tests over the portable
-    # fork/execve/COW, signal, SHM, timer, and futex core modules.
-    add_subdirectory(tests/sigtest)
-    add_subdirectory(tests/proctest)
-    add_subdirectory(tests/timetest)
-    add_subdirectory(tests/pthreadtest)
-    add_subdirectory(tests/forkpipetest)
-    add_subdirectory(tests/aiotest)
-    add_subdirectory(tests/canceltest)
-    add_subdirectory(tests/libctest)
-    add_subdirectory(tests/shmtest)
-    add_subdirectory(tests/ttytest)
-    add_subdirectory(tests/stdiotest)
-
-    # Dynamic loader stage: the shared libc.so, /boot/ld.so, ldd, and ldconfig
-    # bootfs entries land through the shared stage above; these tests verify
-    # PT_INTERP loading, relocations, dlopen, and the ldd/ldconfig modes.
-    add_subdirectory(tests/dlsoctest)
-    add_subdirectory(tests/dynlibctest)
-    add_subdirectory(tests/lddtest)
-    microkernel_add_user_dynamic_executable(ldconfig
-        ${CMAKE_SOURCE_DIR}/bin/utils/ldconfig.c)
-
-    # Static bootfs helpers for the process tests: proctest system()/popen
-    # probes /bin/sh and pipes through /bin/cat, and proctest plus forkpipetest
-    # exec /bin/true, /bin/false, and exechelper through the vfsserv /bin
-    # symlink.
-    microkernel_add_user_executable(true
-        ${CMAKE_SOURCE_DIR}/bin/utils/true.c)
-    microkernel_add_user_executable(false
-        ${CMAKE_SOURCE_DIR}/bin/utils/false.c)
-    microkernel_add_user_executable(cat ${CMAKE_SOURCE_DIR}/bin/utils/cat.c)
-    microkernel_add_user_executable(sh
-        ${CMAKE_SOURCE_DIR}/bin/sh/main.c
-        ${CMAKE_SOURCE_DIR}/bin/sh/lexer.c
-        ${CMAKE_SOURCE_DIR}/bin/sh/parser.c
-        ${CMAKE_SOURCE_DIR}/bin/sh/expand.c
-        ${CMAKE_SOURCE_DIR}/bin/sh/exec.c
-        ${CMAKE_SOURCE_DIR}/bin/sh/builtins.c)
-
-    add_executable(el0test EXCLUDE_FROM_ALL
-        ${CMAKE_SOURCE_DIR}/tests/boot/arch/arm64/test_el0.c
-    )
-    target_compile_options(el0test PRIVATE
-        -ffreestanding
-        -nostdlib
-        -fno-builtin
-        -fno-stack-protector
-        -fno-pic
-        -fno-pie
-        -fno-asynchronous-unwind-tables
-        ${MICROKERNEL_USER_ARCH_CFLAGS}
-        -Wall
-        -Wextra
-        -Werror
-    )
-    target_link_options(el0test PRIVATE
-        -nostdlib
-        -static
-        --no-pie
-        --build-id=none
-        -e _start
-        --image-base=0x400000
-        -zmax-page-size=4096
-        -zseparate-loadable-segments
-    )
-    get_property(ARM64_BOOT_MODULES GLOBAL PROPERTY MICROKERNEL_BOOT_MODULES)
-    get_property(ARM64_BOOT_DEPS GLOBAL PROPERTY MICROKERNEL_BOOT_DEPS)
-    add_custom_command(
-        OUTPUT ${CMAKE_BINARY_DIR}/boot.tar
-        COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/scripts/mk_boot_tar.py
-                --output ${CMAKE_BINARY_DIR}/boot.tar
-                el0test=$<TARGET_FILE:el0test>
-                ${ARM64_BOOT_MODULES}
-        DEPENDS el0test ${ARM64_BOOT_DEPS} c crt0
-                ${CMAKE_SOURCE_DIR}/scripts/mk_boot_tar.py
-        COMMENT "Packing arm64 boot.tar (EL0 and static libc test bootfs)"
-        VERBATIM
-    )
-    add_custom_target(boot_tar ALL DEPENDS ${CMAKE_BINARY_DIR}/boot.tar)
-endif()
 
 #------------------------------------------------------------------------------
 # Stage 4: bootable ISO via grub-mkrescue

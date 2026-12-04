@@ -15,6 +15,7 @@
 #include <stdint.h>
 
 #define ARCH_UTSNAME_MACHINE "x86_64"
+#define ARCH_ELF_MACHINE_NAME "x86-64"
 
 static inline void *arch_tls_self_ptr(void) {
     void *self;

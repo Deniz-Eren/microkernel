@@ -22,6 +22,16 @@ a Changelog](https://keepachangelog.com).
 
 ### Added
 
+- Added the arm64 dynamically linked Ring 3 userland (`TSK_0258`). The arm64
+  build now links `sh` and every `bin/` utility as `ET_DYN` `PIE` executables
+  with `PT_INTERP` `/boot/ld.so` and `DT_NEEDED` `libc.so`, and packs them with
+  the loader, `libc.so`, the core servers, and the `shtest`, `utilstest`,
+  `jobtest`, and `stresstest` images into `build/arm64/boot.tar`. The unported
+  `blkdrv`, `netserv`, `smptest`, and Group A ports stay gated in CMake.
+  `./scripts/env.sh --arch arm64 run` now boots an interactive `arm64` `sh`
+  console through a `raspi4b` DTB with `init=sh` in `/chosen/bootargs`, and
+  CTest `boot.arm64` verifies the four new tests with the new `VER_BOOT_0012`
+  item.
 - Added the arm64 dynamic loader stage (`TSK_0253`). The arm64 build now links
   `build/arm64/ld.so`, `build/arm64/libc.so` (with the freestanding
   `libclang_rt.builtins-aarch64.a` archive), `ldd`, and `ldconfig`, and packs

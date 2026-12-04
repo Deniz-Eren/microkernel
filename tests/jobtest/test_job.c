@@ -14,6 +14,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/arch/cpu.h>
 #include <sys/ipc.h>
 #include <sys/stat.h>
 #include <sys/tty.h>
@@ -290,9 +291,13 @@ static int test_core_utilities(void) {
         return -1;
     }
 
-    /* 2. uname -sm. */
+    /* 2. uname -sm. The machine field comes from the per-architecture cpu
+     * header through the libc uname implementation. */
+    char uts_expect[32];
+    (void)snprintf(uts_expect, sizeof(uts_expect), "Microkernel %s\n",
+                   ARCH_UTSNAME_MACHINE);
     rc = run_sh_capture("/boot/uname -sm", out, sizeof(out));
-    if (rc != 0 || strcmp(out, "Microkernel x86_64\n") != 0) {
+    if (rc != 0 || strcmp(out, uts_expect) != 0) {
         printf("[FAIL] uname -sm rc=%d out='%s'\n", rc, out);
         return -1;
     }

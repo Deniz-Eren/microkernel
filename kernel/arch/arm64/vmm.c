@@ -471,6 +471,17 @@ static void free_subtree_locked(uint64_t table_phys, int depth) {
             }
             free_subtree_locked(desc & DESC_ADDR, depth + 1);
         }
+    } else {
+        /* L3 page descriptors: every valid entry owns one data frame. The PMM
+         * reference count keeps COW-shared frames alive until the last mapping
+         * drops. */
+        for (int i = 0; i < 512; i++) {
+            uint64_t desc = table[i];
+            if ((desc & ARM64_DESC_VALID) == 0) {
+                continue;
+            }
+            pmm_free_frame(desc & DESC_ADDR);
+        }
     }
     pmm_free_frame(table_phys);
 }

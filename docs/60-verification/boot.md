@@ -146,8 +146,25 @@ tests are `sigtest`, `proctest`, `timetest`, `pthreadtest`, `forkpipetest`,
 `aiotest`, `canceltest`, `libctest`, `shmtest`, `ttytest`, and `stdiotest`. The
 test matches the signal delivery, `sigreturn`, fork, `execve`, COW isolation,
 and POSIX timer markers. It matches the pthreads, `ppoll` sigmask, AIO,
-cancellation, `wcsto*`, `SHM`, `PTY`, and buffered stdio markers. The static
+cancellation, `wcsto*`, `SHM`, `PTY`, and buffered stdio markers. The dynamic
 `sh`, `true`, `false`, `cat`, and `exechelper` bootfs helpers back the
 `system()`, `popen`, and `exec*` probes. The test fails on a nonzero exit or a
 fault ({need}`SYS_PROC_0001`, {need}`SYS_SIG_0001`, {need}`SYS_MEM_0001`).
+```
+
+```{ver} Test of the dynamically linked arm64 sh and bin/ utilities in QEMU
+:id: VER_BOOT_0012
+:status: active
+:tags: integration
+:verifies: SWR_LIBC_0042, SYS_LIBC_0001, SYS_PROC_0001
+
+CTest `boot.arm64` (`tests/boot/test_arm64_boot.py`) spawns the dynamically
+linked `shtest`, `utilstest`, `jobtest`, and `stresstest` images from the
+`arm64` `boot.tar` after the dynamic loader stage tests. Each image starts as an
+`ET_DYN` PIE executable with `PT_INTERP` `/boot/ld.so` and `DT_NEEDED`
+`libc.so`. The test matches the shell pipeline, quoting, and compound grammar
+markers, the XCU utility markers, and the `dlfcn` loader marker. It also matches
+the TTY job control markers and the stress and leak-freedom markers. The test
+fails on a nonzero exit or a fault ({need}`SWR_LIBC_0042`,
+{need}`SYS_LIBC_0001`, {need}`SYS_PROC_0001`).
 ```

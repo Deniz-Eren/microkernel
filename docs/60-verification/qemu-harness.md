@@ -49,8 +49,12 @@ The project has three QEMU boot modes:
   `build/x86-64/microkernel.iso` with an empty command line. `proc_spawn_init()`
   starts all Ring 3 servers and test executables.
 - **Interactive shell (`./scripts/env.sh run`):** This mode boots
-  `build/x86-64/microkernel-shell.iso` with `init=sh`. The kernel starts core
-  servers and `/boot/sh` on `-serial mon:stdio`.
+  `build/x86-64/microkernel-shell.iso` with `init=sh` on `-serial mon:stdio`.
+  The kernel starts core servers and `/boot/sh`. For `arm64`, the mode boots
+  `build/arm64/kernel8.img` with a `raspi4b` DTB that carries `init=sh` in
+  `/chosen/bootargs` and `-initrd build/arm64/boot.tar`. The container
+  `qemu-system-aarch64` build ships no HMP monitor, so a mux `stdio` chardev
+  carries the `Ctrl-A X` escape.
 - **Coverage mode (`./scripts/env.sh coverage`):** This mode boots
   `build/x86-64-cov/microkernel.iso` with `--cov-out` and `--wait-cov`. The
   harness parses base64 `.profraw` frames until `@@COV_COMPLETE@@`.

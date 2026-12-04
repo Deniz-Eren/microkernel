@@ -12,6 +12,8 @@
 #include <fcntl.h>
 #include <stdio.h>
 #include <string.h>
+#include <sys/arch/cpu.h>
+#include <sys/ipc.h>
 #include <sys/stat.h>
 #include <sys/wait.h>
 #include <time.h>
@@ -914,9 +916,13 @@ static int test_split_format_inspect_utils(void) {
         "/boot/pr -t -m -s, /tmp/pr1.txt /tmp/pr2.txt && "
         "/boot/rm /tmp/f_sh.txt /tmp/f_txt.txt /tmp/pr1.txt /tmp/pr2.txt",
         NULL, 0, out, sizeof(out), &len);
-    if (rc != 0 ||
-        strstr(out, "/boot/echo: ELF 64-bit LSB shared object, x86-64\n") ==
-            NULL ||
+    /* The dynamic bin/ utilities report the target machine from the ELF header
+     * in the file output. */
+    char file_expect[64];
+    (void)snprintf(file_expect, sizeof(file_expect),
+                   "/boot/echo: ELF 64-bit LSB shared object, %s\n",
+                   ARCH_ELF_MACHINE_NAME);
+    if (rc != 0 || strstr(out, file_expect) == NULL ||
         strstr(out, "/tmp: directory\n") == NULL ||
         strstr(out, "/tmp/f_sh.txt: POSIX shell script text\n") == NULL ||
         strstr(out, "/tmp/f_txt.txt: ASCII text\n") == NULL ||
@@ -1101,6 +1107,21 @@ static int test_sched_spool_mail_utils(void) {
 static int test_net_cli_utils(void) {
     char out[512];
     ssize_t len = 0;
+
+    /* The Ring 3 network server (/dev/net) is gated per architecture: skip the
+     * nc and ping loopback probes when the name service has no /dev/net channel
+     * instead of failing the whole shell test. */
+    long ns = OpenConnection(1u, 1u);
+    if (ns >= 0) {
+        name_msg_t req = {.type = NAME_MSG_QUERY};
+        name_reply_t rep = {0};
+        (void)snprintf(req.path, sizeof(req.path), "/dev/net");
+        long r = SendMsg((int)ns, &req, sizeof(req), &rep, sizeof(rep));
+        (void)CloseConnection((int)ns);
+        if (r < 0 || rep.err != 0) {
+            return 0;
+        }
+    }
 
     int rc = run_sh_capture(
         "/boot/ping -c 1 127.0.0.1 | /boot/grep -q '1 packets received' && "

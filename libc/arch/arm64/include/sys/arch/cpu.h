@@ -15,6 +15,7 @@
 #include <stdint.h>
 
 #define ARCH_UTSNAME_MACHINE "aarch64"
+#define ARCH_ELF_MACHINE_NAME "aarch64"
 
 static inline void *arch_tls_self_ptr(void) {
     /* TPIDR_EL0 addresses the TLS block: the self pointer lives at offset 0

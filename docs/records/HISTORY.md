@@ -21,6 +21,25 @@ initial IDs or links.
 :columns: id; title; status; traces as "Traces to"; traces_back as "Traced by"
 ```
 
+### TSK_0258 — Enable arm64 Ring 3 sh and dynamically linked bin/ utilities
+
+```{task} Enable arm64 Ring 3 sh and dynamically linked bin/ utilities
+:id: TSK_0258
+:status: done
+:traces: ADR_0024, WDR_0011, SYS_LIBC_0001, SYS_PROC_0001
+
+Set `MICROKERNEL_USERLAND_SUPPORTED ON` in `cmake/arch/arm64.cmake` and build
+`sh` and all `bin/` utilities dynamically against `libc.so`. Gate unported
+`blkdrv`, `netserv`, `smptest`, and Group A ports (`zlib`, `openssl`, `tzcode`,
+`tar`, `openssh`) in CMake until their later tasks land. Pack
+`build/arm64/boot.tar` with `ld.so`, `libc.so`, core servers, `sh`, and
+utilities. Remove the `x86-64` exit in `scripts/env.sh` so `./scripts/env.sh
+--arch arm64 run` starts an interactive `arm64` `sh` console. Verify ELF headers
+and dynamic ABI against `AAPCS64` and `AAELF64`. Add QEMU `-M raspi4b` tests for
+`shtest`, `utilstest`, `jobtest`, and `stresstest` ({need}`ADR_0024`,
+{need}`WDR_0011`, {need}`SYS_LIBC_0001`, {need}`SYS_PROC_0001`).
+```
+
 ### TSK_0253 — Add arm64 dynamic linker (ld.so), libc.so, and dlfcn
 
 ```{task} Add arm64 dynamic linker (ld.so), libc.so, and dlfcn

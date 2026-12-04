@@ -21,6 +21,7 @@
 #include <kernel/printk.h>
 #include <kernel/sched.h>
 #include <kernel/smp.h>
+#include <kernel/string.h>
 #include <kernel/time.h>
 #include <kernel/trapframe.h>
 #include <kernel/uaccess.h>
@@ -815,6 +816,14 @@ static void ipc_monitor_thread(uint64_t arg) {
     }
     drv->caps |= CAP_SYS_INTR;
 
+    /* Interactive boot mode (init=sh): spawn the command shell on the serial
+     * console instead of the Ring 3 verification test sequence. */
+    if (kstrstr(arch_boot_cmdline(), "init=sh") != NULL) {
+        printk("[OK] interactive boot mode (init=sh): spawning /boot/sh\n");
+        spawn_server("sh");
+        test_thread_exit();
+    }
+
     arm64_spawn_and_wait("ipccli");
     arm64_spawn_and_wait("drvtest");
     arm64_spawn_and_wait("vfstest");
@@ -847,6 +856,15 @@ static void ipc_monitor_thread(uint64_t arg) {
     arm64_spawn_and_wait("dlsoctest");
     arm64_spawn_and_wait("dynlibctest");
     arm64_spawn_and_wait("lddtest");
+
+    /* Command shell (sh) and core utilities test (POSIX.1-2024 XCU target) plus
+     * the additional Base headers, TTY job control, and cross-subsystem stress
+     * tests. The dynamic bin/ utilities join the bootfs through the shared
+     * libc.so loader stage. */
+    arm64_spawn_and_wait("shtest");
+    arm64_spawn_and_wait("utilstest");
+    arm64_spawn_and_wait("jobtest");
+    arm64_spawn_and_wait("stresstest");
     test_thread_exit();
 }
 

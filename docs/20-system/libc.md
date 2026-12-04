@@ -558,6 +558,22 @@ the `dlsoctest`, `dynlibctest`, and `lddtest` images ({need}`SYS_LIBC_0001`,
 {need}`SYS_PROC_0001`).
 ```
 
+```{swr} Link the arm64 sh and bin/ utilities dynamically against libc.so
+:id: SWR_LIBC_0042
+:status: active
+:derives: SYS_LIBC_0001
+:traces: ADR_0024, WDR_0011
+
+The `arm64` build must link `sh` and every `bin/` utility as an `ET_DYN` `PIE`
+executable with `PT_INTERP` `/boot/ld.so` and `DT_NEEDED` `libc.so`. Each image
+must use the `AAELF64` layout with `EM_AARCH64`, 4 KiB load alignment, and no
+`DT_TEXTREL`. The `arm64` `boot.tar` must carry the dynamic loader, `libc.so`,
+the core servers, `sh`, the utilities, and the `shtest`, `utilstest`, `jobtest`,
+and `stresstest` images. The arm64 build must gate the unported `blkdrv`,
+`netserv`, `smptest`, and Group A ports in CMake ({need}`SYS_LIBC_0001`,
+{need}`SYS_PROC_0001`).
+```
+
 [xbd-13]:
   https://pubs.opengroup.org/onlinepubs/9799919799/basedefs/V1_chap13.html
 [xbd-14]:
