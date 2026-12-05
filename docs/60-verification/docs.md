@@ -103,8 +103,10 @@ architecture `#ifdef` block ({need}`SWR_BOOT_0011`).
 :verifies: SWR_DOCS_0007
 
 CTest `traceability.unit` (`tests/traceability/test_manual_docs.py`) verifies
-that `docs/manual/` contains no `TSK_` or `RDM_` planning IDs. It also checks
-that every utility and built-in page includes the 9 required headings in order
-and appears in its section `index.md`. CTest `docs.manual` builds the standalone
-HTML manual with Sphinx `-W` ({need}`SWR_DOCS_0007`).
+that `docs/manual/` contains no `TSK_` or `RDM_` planning IDs. It checks that
+every utility and built-in page includes the 9 required headings in order and
+appears in its section `index.md`. It also checks that documented utility
+options and environment variables match each utility C source file. CTest
+`docs.manual` builds the standalone HTML manual with Sphinx `-W`
+({need}`SWR_DOCS_0007`).
 ```

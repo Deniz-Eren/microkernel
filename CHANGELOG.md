@@ -22,6 +22,10 @@ a Changelog](https://keepachangelog.com).
 
 ### Added
 
+- Added mechanical source-vs-manual option and environment-variable cross-checks
+  in `tests/traceability/test_manual_docs.py` (`VER_DOCS_0009`), added the
+  read-only adversarial review agent prompt in `docs/agents/review.md`, and
+  added the spec-clause falsifiable-test audit gate to `AGENTS.md`.
 - Completed the POSIX.1-2024 XCU `cat` interface (`TSK_0093`). `cat` now parses
   the standard synopsis `cat [-u] [file...]` with the `-u` option, the `--`
   option terminator, repeated `-` `stdin` operands, and the `V1_chap08`

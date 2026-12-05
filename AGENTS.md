@@ -109,7 +109,13 @@ skill](docs/skills/git/SKILL.md) gives each mode and its workflow.
 2. **Do:** Do the planned steps. Add new files to the git index (`git add -N`)
    before you start checks so that `tag_scan.py` includes them, and stage all
    changes with `git add` before `git commit`.
-3. **Check (mandatory check):** Start `./scripts/build-agent.sh` and make sure
+3. **Audit (before closing any `TSK_`):** Map every required specification
+   clause to exact code and a falsifiable test that fails if that code is
+   removed. Split any deferred clause into a new open `TSK_` and omit it from
+   `docs/manual/`. Run a read-only review using
+   [docs/agents/review.md](docs/agents/review.md) (through a review subagent or
+   a fresh self-audit pass) before committing.
+4. **Check (mandatory check):** Start `./scripts/build-agent.sh` and make sure
    that it writes `BUILD: PASS` with exit code `0`. This one command does all
    mandatory checks across the full repository (do not examine a subset of
    files):
@@ -219,6 +225,8 @@ do not use `--no-verify` to bypass `.git/hooks/pre-commit` or
 - [ ] Git hooks (`pre-commit` and `commit-msg`) are installed
   (`./scripts/install-git-hooks.sh --check`) and succeed
 
+- [ ] Read-only spec and test audit completed per
+  [docs/agents/review.md](docs/agents/review.md) (`REVIEW: PASS`)
 - [ ] `./scripts/build-agent.sh` operated on the last source tree and gave exit
   code 0 (`FORMAT: PASS`, full-repo `check_text.py --root .`, optional
   `tools/check_ste.py --root .`, four-step build with Sphinx `-W`, QEMU tests,
