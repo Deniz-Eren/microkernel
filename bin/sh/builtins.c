@@ -845,7 +845,7 @@ static int builtin_wait(int argc, char **argv) {
 static char *dot_find_file(const char *name) {
     struct stat st;
     if (strchr(name, '/') != NULL) {
-        if (stat(name, &st) == 0 && S_ISREG(st.st_mode) &&
+        if (stat(name, &st) == 0 && !S_ISDIR(st.st_mode) &&
             access(name, R_OK) == 0) {
             return strdup(name);
         }
@@ -855,8 +855,11 @@ static char *dot_find_file(const char *name) {
     if (!path) {
         path = "/boot:/bin";
     }
+    if (path[0] == '\0') {
+        return NULL;
+    }
     const char *p = path;
-    while (*p != '\0') {
+    for (;;) {
         const char *colon = strchr(p, ':');
         size_t len = colon ? (size_t)(colon - p) : strlen(p);
         char cand[PATH_MAX];
@@ -869,7 +872,7 @@ static char *dot_find_file(const char *name) {
         } else {
             cand[0] = '\0';
         }
-        if (cand[0] != '\0' && stat(cand, &st) == 0 && S_ISREG(st.st_mode) &&
+        if (cand[0] != '\0' && stat(cand, &st) == 0 && !S_ISDIR(st.st_mode) &&
             access(cand, R_OK) == 0) {
             return strdup(cand);
         }
@@ -940,13 +943,18 @@ static int builtin_dot(int argc, char **argv) {
         sh_node_free(root);
         return sh_dot_error(2);
     }
-    if (!root) {
+    if (!root || (root->kind == N_LIST && root->u.list.nitems == 0u)) {
         /* An empty file runs no commands and reports success. */
+        sh_node_free(root);
+        g_sh.last_status = 0;
         return 0;
     }
+    int saved_via_cmd = g_sh.via_command;
+    g_sh.via_command = 0;
     g_sh.dot_depth++;
     int rc = sh_exec_node(root);
     g_sh.dot_depth--;
+    g_sh.via_command = saved_via_cmd;
     if (g_sh.returning) {
         rc = g_sh.return_code;
         g_sh.returning = 0;
@@ -1137,9 +1145,10 @@ static int builtin_command(int argc, char **argv) {
         return 127;
     }
     /* A special built-in error under command must not abort the shell. */
+    int saved_via_cmd = g_sh.via_command;
     g_sh.via_command = 1;
     int rc = sh_exec_simple_argv(argc - idx, &argv[idx], 1, def_path);
-    g_sh.via_command = 0;
+    g_sh.via_command = saved_via_cmd;
     return rc;
 }
 

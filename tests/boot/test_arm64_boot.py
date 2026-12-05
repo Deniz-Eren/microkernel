@@ -204,6 +204,10 @@ EXPECTATIONS = (
     r"\[OK\] sh Issue 8 ANSI-C quoting, set -o pipefail, and built-ins",
     r"\[OK\] sh compound grammar, functions, expansions, heredocs, glob, "
     r"and trap verified",
+    r"\[OK\] sh dot special builtin synopsis, operands, environment, "
+    r"signals, and statuses verified",
+    r"\[OK\] sh colon null builtin synopsis, expansion, streams, signals, "
+    r"and status verified",
     r"\[OK\] uname, endian\.h, sched_yield, and times verified",
     r"\[OK\] <dlfcn\.h> ET_DYN W\^X loader, relocations, dladdr, and "
     r"ctor/dtor verified",

@@ -82,9 +82,13 @@ Obey these rules on each task before you examine files or start commands:
   (remove before commit; production output must always use `fd 1` and `fd 2`),
   and (4) after two failed hypotheses, stop and read your new helper functions
   line by line.
-- **Test utility stdout generically:** Capture child `stdout` and `stderr` in
-  Ring 3 tests through pipes, files, or PTYs. Do not match raw utility output
-  lines directly in `scripts/qemu-expects.txt`.
+- **Test utility stdout generically and one file per utility:** Capture child
+  `stdout` and `stderr` in Ring 3 tests through pipes, files, or PTYs. Do not
+  match raw utility output lines directly in `scripts/qemu-expects.txt`. Put
+  each new utility test in its own `tests/utilstest/test_<util>.c` (with
+  `tests/utilstest/test_utils.h`) and each new shell built-in test in
+  `tests/shtest/test_<builtin>.c` (with `tests/shtest/test_sh.h`) linked into
+  the existing test executable.
 - **STE and traceability defaults:** Keep descriptive sentences under 25 words,
   procedural sentences under 20 words, and paragraphs under 6 sentences. Use
   `must` (not `shall`), active voice, no semicolons, and no contractions. Add

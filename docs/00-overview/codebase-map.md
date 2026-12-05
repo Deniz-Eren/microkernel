@@ -144,12 +144,16 @@ When you add a native Ring 3 utility in `bin/` or a new QEMU test in `tests/`:
    `tests/posix/issue8-manifest.tsv`. If the utility is not in the POSIX.1-2024
    base set, add it to `NON_POSIX_EXTENSION_UTILITIES` in
    `tests/posix/test_symbol_diff.py`.
-3. Add a new test directory in root `CMakeLists.txt` and start it from
-   `proc_spawn_init()` in `kernel/core/proc.c`. Capture child `stdout` through
-   pipes, files, or PTYs inside the Ring 3 test. Add its `[OK]` verdict regex to
-   `scripts/qemu-expects.txt` and its `VER_` ID to `tests/test_runner.py`. Use
-   `./scripts/env.sh test-fast` for non-interactive QEMU debugging (it anchors
-   patterns to `[OK]` lines). `./scripts/env.sh run` needs an interactive TTY.
+3. Put each new utility test in `tests/utilstest/test_<util>.c` with
+   `tests/utilstest/test_utils.h`. Put each new shell built-in test in
+   `tests/shtest/test_<builtin>.c` with `tests/shtest/test_sh.h` and link it in
+   its `CMakeLists.txt`. Only add a new test directory in root `CMakeLists.txt`
+   and `proc_spawn_init()` in `kernel/core/proc.c` for a distinct boot binary.
+   Capture child `stdout` through pipes, files, or PTYs inside the Ring 3 test.
+   Add each `[OK]` verdict regex to `scripts/qemu-expects.txt`, mirror it in
+   `tests/boot/test_arm64_boot.py`, and add its `VER_` ID to
+   `tests/test_runner.py`. Use `./scripts/env.sh test-fast` for non-interactive
+   QEMU debugging (`./scripts/env.sh run` needs an interactive TTY).
 4. For third-party CMake ports, compile through `FetchContent` and `build-code`
    as an alternative to manual shell compiles. Run upstream script substitutions
    (such as `tzselect.ksh`) during the build.

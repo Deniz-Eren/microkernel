@@ -1,0 +1,33 @@
+/**
+ * @file     test_utils.h
+ * @brief    Shared helpers and per-utility test declarations for utilstest
+ *
+ * @copyright
+ * Copyright (c) 2026 Deniz Eren <deniz.eren@outlook.com>
+ * SPDX-License-Identifier: MIT
+ *
+ */
+
+#ifndef TEST_UTILS_H
+#define TEST_UTILS_H
+
+#include <stddef.h>
+
+/* need:: VER_LIBC_0008 VER_LIBC_0041 */
+
+struct util_run {
+    int status;
+    size_t out_len;
+    char out[512];
+    char err[256];
+};
+
+void util_nap_ms(long ms);
+int util_run_capture(const char *exe, char *const argv[], const char *input,
+                     struct util_run *res);
+int util_write_text_file(const char *path, const char *text);
+int util_run_cmd_capture(const char *cmd, char *buf, size_t sz);
+
+int test_cat_utility(void);
+
+#endif /* TEST_UTILS_H */

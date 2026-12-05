@@ -283,26 +283,6 @@ ASCII, box-drawing, and wide CJK glyphs. Return 0 for control and zero-width
 characters. Add a CTest case that measures a box-drawing line and a CJK string.
 ```
 
-### TSK_0081 — Add `admin` and do tests (POSIX.1-2024)
-
-```{task} Add admin and do tests (POSIX.1-2024)
-:id: TSK_0081
-:status: open
-:traces: BDR_0003, SYS_LIBC_0001, RDM_0012
-
-Add the `admin` utility for full POSIX.1-2024 (Issue 8) compatibility. Add a
-test suite for the full interface in the specification at
-`https://pubs.opengroup.org/onlinepubs/9799919799/utilities/admin.html`. Include
-each command-line option, operand, and synopsis. Make sure that `stdin`,
-`stdout`, `stderr`, input files, output files, and `V1_chap08` environment
-parameters operate correctly. Do a check of asynchronous signal operation and
-the exit status for each condition. Because this utility is in the XSI option
-group, put it behind the feature macro.
-
-Update `docs/manual/utilities/admin.md` and `docs/manual/utilities/index.md`
-using the standard manual template.
-```
-
 ### TSK_0082 — Add `alias` and do tests (POSIX.1-2024)
 
 ```{task} Add alias and do tests (POSIX.1-2024)
@@ -339,26 +319,6 @@ the exit status for each condition. Because this utility is in the SD option
 group, put it behind the feature macro.
 
 Update `docs/manual/utilities/ar.md` and `docs/manual/utilities/index.md` using
-the standard manual template.
-```
-
-### TSK_0084 — Add `asa` and do tests (POSIX.1-2024)
-
-```{task} Add asa and do tests (POSIX.1-2024)
-:id: TSK_0084
-:status: open
-:traces: BDR_0003, SYS_LIBC_0001, RDM_0012
-
-Add the `asa` utility for full POSIX.1-2024 (Issue 8) compatibility. Add a test
-suite for the full interface in the specification at
-`https://pubs.opengroup.org/onlinepubs/9799919799/utilities/asa.html`. Include
-each command-line option, operand, and synopsis. Make sure that `stdin`,
-`stdout`, `stderr`, input files, output files, and `V1_chap08` environment
-parameters operate correctly. Do a check of asynchronous signal operation and
-the exit status for each condition. Because this utility is in the FR option
-group, put it behind the feature macro.
-
-Update `docs/manual/utilities/asa.md` and `docs/manual/utilities/index.md` using
 the standard manual template.
 ```
 
@@ -805,26 +765,6 @@ Update `docs/manual/utilities/cut.md` and `docs/manual/utilities/index.md` using
 the standard manual template.
 ```
 
-### TSK_0109 — Add `cxref` and do tests (POSIX.1-2024)
-
-```{task} Add cxref and do tests (POSIX.1-2024)
-:id: TSK_0109
-:status: open
-:traces: BDR_0003, SYS_LIBC_0001, RDM_0012
-
-Add the `cxref` utility for full POSIX.1-2024 (Issue 8) compatibility. Add a
-test suite for the full interface in the specification at
-`https://pubs.opengroup.org/onlinepubs/9799919799/utilities/cxref.html`. Include
-each command-line option, operand, and synopsis. Make sure that `stdin`,
-`stdout`, `stderr`, input files, output files, and `V1_chap08` environment
-parameters operate correctly. Do a check of asynchronous signal operation and
-the exit status for each condition. Because this utility is in the XSI option
-group, put it behind the feature macro.
-
-Update `docs/manual/utilities/cxref.md` and `docs/manual/utilities/index.md`
-using the standard manual template.
-```
-
 ### TSK_0110 — Add `date` and do tests (POSIX.1-2024)
 
 ```{task} Add date and do tests (POSIX.1-2024)
@@ -862,26 +802,6 @@ the exit status for each condition.
 
 Update `docs/manual/utilities/dd.md` and `docs/manual/utilities/index.md` using
 the standard manual template.
-```
-
-### TSK_0112 — Add `delta` and do tests (POSIX.1-2024)
-
-```{task} Add delta and do tests (POSIX.1-2024)
-:id: TSK_0112
-:status: open
-:traces: BDR_0003, SYS_LIBC_0001, RDM_0012
-
-Add the `delta` utility for full POSIX.1-2024 (Issue 8) compatibility. Add a
-test suite for the full interface in the specification at
-`https://pubs.opengroup.org/onlinepubs/9799919799/utilities/delta.html`. Include
-each command-line option, operand, and synopsis. Make sure that `stdin`,
-`stdout`, `stderr`, input files, output files, and `V1_chap08` environment
-parameters operate correctly. Do a check of asynchronous signal operation and
-the exit status for each condition. Because this utility is in the XSI option
-group, put it behind the feature macro.
-
-Update `docs/manual/utilities/delta.md` and `docs/manual/utilities/index.md`
-using the standard manual template.
 ```
 
 ### TSK_0113 — Add `df` and do tests (POSIX.1-2024)
@@ -1228,26 +1148,6 @@ the exit status for each condition.
 
 Update `docs/manual/utilities/gencat.md` and `docs/manual/utilities/index.md`
 using the standard manual template.
-```
-
-### TSK_0131 — Add `get` and do tests (POSIX.1-2024)
-
-```{task} Add get and do tests (POSIX.1-2024)
-:id: TSK_0131
-:status: open
-:traces: BDR_0003, SYS_LIBC_0001, RDM_0012
-
-Add the `get` utility for full POSIX.1-2024 (Issue 8) compatibility. Add a test
-suite for the full interface in the specification at
-`https://pubs.opengroup.org/onlinepubs/9799919799/utilities/get.html`. Include
-each command-line option, operand, and synopsis. Make sure that `stdin`,
-`stdout`, `stderr`, input files, output files, and `V1_chap08` environment
-parameters operate correctly. Do a check of asynchronous signal operation and
-the exit status for each condition. Because this utility is in the XSI option
-group, put it behind the feature macro.
-
-Update `docs/manual/utilities/get.md` and `docs/manual/utilities/index.md` using
-the standard manual template.
 ```
 
 ### TSK_0132 — Add `getconf` and do tests (POSIX.1-2024)
@@ -2117,26 +2017,6 @@ Update `docs/manual/utilities/printf.md` and `docs/manual/utilities/index.md`
 using the standard manual template.
 ```
 
-### TSK_0177 — Add `prs` and do tests (POSIX.1-2024)
-
-```{task} Add prs and do tests (POSIX.1-2024)
-:id: TSK_0177
-:status: open
-:traces: BDR_0003, SYS_LIBC_0001, RDM_0012
-
-Add the `prs` utility for full POSIX.1-2024 (Issue 8) compatibility. Add a test
-suite for the full interface in the specification at
-`https://pubs.opengroup.org/onlinepubs/9799919799/utilities/prs.html`. Include
-each command-line option, operand, and synopsis. Make sure that `stdin`,
-`stdout`, `stderr`, input files, output files, and `V1_chap08` environment
-parameters operate correctly. Do a check of asynchronous signal operation and
-the exit status for each condition. Because this utility is in the XSI option
-group, put it behind the feature macro.
-
-Update `docs/manual/utilities/prs.md` and `docs/manual/utilities/index.md` using
-the standard manual template.
-```
-
 ### TSK_0178 — Add `ps` and do tests (POSIX.1-2024)
 
 ```{task} Add ps and do tests (POSIX.1-2024)
@@ -2270,26 +2150,6 @@ Update `docs/manual/utilities/rm.md` and `docs/manual/utilities/index.md` using
 the standard manual template.
 ```
 
-### TSK_0185 — Add `rmdel` and do tests (POSIX.1-2024)
-
-```{task} Add rmdel and do tests (POSIX.1-2024)
-:id: TSK_0185
-:status: open
-:traces: BDR_0003, SYS_LIBC_0001, RDM_0012
-
-Add the `rmdel` utility for full POSIX.1-2024 (Issue 8) compatibility. Add a
-test suite for the full interface in the specification at
-`https://pubs.opengroup.org/onlinepubs/9799919799/utilities/rmdel.html`. Include
-each command-line option, operand, and synopsis. Make sure that `stdin`,
-`stdout`, `stderr`, input files, output files, and `V1_chap08` environment
-parameters operate correctly. Do a check of asynchronous signal operation and
-the exit status for each condition. Because this utility is in the XSI option
-group, put it behind the feature macro.
-
-Update `docs/manual/utilities/rmdel.md` and `docs/manual/utilities/index.md`
-using the standard manual template.
-```
-
 ### TSK_0186 — Add `rmdir` and do tests (POSIX.1-2024)
 
 ```{task} Add rmdir and do tests (POSIX.1-2024)
@@ -2306,46 +2166,6 @@ parameters operate correctly. Do a check of asynchronous signal operation and
 the exit status for each condition.
 
 Update `docs/manual/utilities/rmdir.md` and `docs/manual/utilities/index.md`
-using the standard manual template.
-```
-
-### TSK_0187 — Add `sact` and do tests (POSIX.1-2024)
-
-```{task} Add sact and do tests (POSIX.1-2024)
-:id: TSK_0187
-:status: open
-:traces: BDR_0003, SYS_LIBC_0001, RDM_0012
-
-Add the `sact` utility for full POSIX.1-2024 (Issue 8) compatibility. Add a test
-suite for the full interface in the specification at
-`https://pubs.opengroup.org/onlinepubs/9799919799/utilities/sact.html`. Include
-each command-line option, operand, and synopsis. Make sure that `stdin`,
-`stdout`, `stderr`, input files, output files, and `V1_chap08` environment
-parameters operate correctly. Do a check of asynchronous signal operation and
-the exit status for each condition. Because this utility is in the XSI option
-group, put it behind the feature macro.
-
-Update `docs/manual/utilities/sact.md` and `docs/manual/utilities/index.md`
-using the standard manual template.
-```
-
-### TSK_0188 — Add `sccs` and do tests (POSIX.1-2024)
-
-```{task} Add sccs and do tests (POSIX.1-2024)
-:id: TSK_0188
-:status: open
-:traces: BDR_0003, SYS_LIBC_0001, RDM_0012
-
-Add the `sccs` utility for full POSIX.1-2024 (Issue 8) compatibility. Add a test
-suite for the full interface in the specification at
-`https://pubs.opengroup.org/onlinepubs/9799919799/utilities/sccs.html`. Include
-each command-line option, operand, and synopsis. Make sure that `stdin`,
-`stdout`, `stderr`, input files, output files, and `V1_chap08` environment
-parameters operate correctly. Do a check of asynchronous signal operation and
-the exit status for each condition. Because this utility is in the XSI option
-group, put it behind the feature macro.
-
-Update `docs/manual/utilities/sccs.md` and `docs/manual/utilities/index.md`
 using the standard manual template.
 ```
 
@@ -2537,26 +2357,6 @@ parameters operate correctly. Do a check of asynchronous signal operation and
 the exit status for each condition.
 
 Update `docs/manual/utilities/tail.md` and `docs/manual/utilities/index.md`
-using the standard manual template.
-```
-
-### TSK_0199 — Add `talk` and do tests (POSIX.1-2024)
-
-```{task} Add talk and do tests (POSIX.1-2024)
-:id: TSK_0199
-:status: open
-:traces: BDR_0003, SYS_LIBC_0001, RDM_0012
-
-Add the `talk` utility for full POSIX.1-2024 (Issue 8) compatibility. Add a test
-suite for the full interface in the specification at
-`https://pubs.opengroup.org/onlinepubs/9799919799/utilities/talk.html`. Include
-each command-line option, operand, and synopsis. Make sure that `stdin`,
-`stdout`, `stderr`, input files, output files, and `V1_chap08` environment
-parameters operate correctly. Do a check of asynchronous signal operation and
-the exit status for each condition. Because this utility is in the UP option
-group, put it behind the feature macro.
-
-Update `docs/manual/utilities/talk.md` and `docs/manual/utilities/index.md`
 using the standard manual template.
 ```
 
@@ -2885,26 +2685,6 @@ Update `docs/manual/utilities/unexpand.md` and `docs/manual/utilities/index.md`
 using the standard manual template.
 ```
 
-### TSK_0217 — Add `unget` and do tests (POSIX.1-2024)
-
-```{task} Add unget and do tests (POSIX.1-2024)
-:id: TSK_0217
-:status: open
-:traces: BDR_0003, SYS_LIBC_0001, RDM_0012
-
-Add the `unget` utility for full POSIX.1-2024 (Issue 8) compatibility. Add a
-test suite for the full interface in the specification at
-`https://pubs.opengroup.org/onlinepubs/9799919799/utilities/unget.html`. Include
-each command-line option, operand, and synopsis. Make sure that `stdin`,
-`stdout`, `stderr`, input files, output files, and `V1_chap08` environment
-parameters operate correctly. Do a check of asynchronous signal operation and
-the exit status for each condition. Because this utility is in the XSI option
-group, put it behind the feature macro.
-
-Update `docs/manual/utilities/unget.md` and `docs/manual/utilities/index.md`
-using the standard manual template.
-```
-
 ### TSK_0218 — Add `uniq` and do tests (POSIX.1-2024)
 
 ```{task} Add uniq and do tests (POSIX.1-2024)
@@ -2944,26 +2724,6 @@ Update `docs/manual/utilities/unlink.md` and `docs/manual/utilities/index.md`
 using the standard manual template.
 ```
 
-### TSK_0220 — Add `uucp` and do tests (POSIX.1-2024)
-
-```{task} Add uucp and do tests (POSIX.1-2024)
-:id: TSK_0220
-:status: open
-:traces: BDR_0003, SYS_LIBC_0001, RDM_0012
-
-Add the `uucp` utility for full POSIX.1-2024 (Issue 8) compatibility. Add a test
-suite for the full interface in the specification at
-`https://pubs.opengroup.org/onlinepubs/9799919799/utilities/uucp.html`. Include
-each command-line option, operand, and synopsis. Make sure that `stdin`,
-`stdout`, `stderr`, input files, output files, and `V1_chap08` environment
-parameters operate correctly. Do a check of asynchronous signal operation and
-the exit status for each condition. Because this utility is in the UU option
-group, put it behind the feature macro.
-
-Update `docs/manual/utilities/uucp.md` and `docs/manual/utilities/index.md`
-using the standard manual template.
-```
-
 ### TSK_0221 — Add `uudecode` and do tests (POSIX.1-2024)
 
 ```{task} Add uudecode and do tests (POSIX.1-2024)
@@ -3000,66 +2760,6 @@ the exit status for each condition.
 
 Update `docs/manual/utilities/uuencode.md` and `docs/manual/utilities/index.md`
 using the standard manual template.
-```
-
-### TSK_0223 — Add `uustat` and do tests (POSIX.1-2024)
-
-```{task} Add uustat and do tests (POSIX.1-2024)
-:id: TSK_0223
-:status: open
-:traces: BDR_0003, SYS_LIBC_0001, RDM_0012
-
-Add the `uustat` utility for full POSIX.1-2024 (Issue 8) compatibility. Add a
-test suite for the full interface in the specification at
-`https://pubs.opengroup.org/onlinepubs/9799919799/utilities/uustat.html`.
-Include each command-line option, operand, and synopsis. Make sure that `stdin`,
-`stdout`, `stderr`, input files, output files, and `V1_chap08` environment
-parameters operate correctly. Do a check of asynchronous signal operation and
-the exit status for each condition. Because this utility is in the UU option
-group, put it behind the feature macro.
-
-Update `docs/manual/utilities/uustat.md` and `docs/manual/utilities/index.md`
-using the standard manual template.
-```
-
-### TSK_0224 — Add `uux` and do tests (POSIX.1-2024)
-
-```{task} Add uux and do tests (POSIX.1-2024)
-:id: TSK_0224
-:status: open
-:traces: BDR_0003, SYS_LIBC_0001, RDM_0012
-
-Add the `uux` utility for full POSIX.1-2024 (Issue 8) compatibility. Add a test
-suite for the full interface in the specification at
-`https://pubs.opengroup.org/onlinepubs/9799919799/utilities/uux.html`. Include
-each command-line option, operand, and synopsis. Make sure that `stdin`,
-`stdout`, `stderr`, input files, output files, and `V1_chap08` environment
-parameters operate correctly. Do a check of asynchronous signal operation and
-the exit status for each condition. Because this utility is in the UU option
-group, put it behind the feature macro.
-
-Update `docs/manual/utilities/uux.md` and `docs/manual/utilities/index.md` using
-the standard manual template.
-```
-
-### TSK_0225 — Add `val` and do tests (POSIX.1-2024)
-
-```{task} Add val and do tests (POSIX.1-2024)
-:id: TSK_0225
-:status: open
-:traces: BDR_0003, SYS_LIBC_0001, RDM_0012
-
-Add the `val` utility for full POSIX.1-2024 (Issue 8) compatibility. Add a test
-suite for the full interface in the specification at
-`https://pubs.opengroup.org/onlinepubs/9799919799/utilities/val.html`. Include
-each command-line option, operand, and synopsis. Make sure that `stdin`,
-`stdout`, `stderr`, input files, output files, and `V1_chap08` environment
-parameters operate correctly. Do a check of asynchronous signal operation and
-the exit status for each condition. Because this utility is in the XSI option
-group, put it behind the feature macro.
-
-Update `docs/manual/utilities/val.md` and `docs/manual/utilities/index.md` using
-the standard manual template.
 ```
 
 ### TSK_0226 — Add `vi` and do tests (POSIX.1-2024)
@@ -3118,26 +2818,6 @@ the exit status for each condition.
 
 Update `docs/manual/utilities/wc.md` and `docs/manual/utilities/index.md` using
 the standard manual template.
-```
-
-### TSK_0229 — Add `what` and do tests (POSIX.1-2024)
-
-```{task} Add what and do tests (POSIX.1-2024)
-:id: TSK_0229
-:status: open
-:traces: BDR_0003, SYS_LIBC_0001, RDM_0012
-
-Add the `what` utility for full POSIX.1-2024 (Issue 8) compatibility. Add a test
-suite for the full interface in the specification at
-`https://pubs.opengroup.org/onlinepubs/9799919799/utilities/what.html`. Include
-each command-line option, operand, and synopsis. Make sure that `stdin`,
-`stdout`, `stderr`, input files, output files, and `V1_chap08` environment
-parameters operate correctly. Do a check of asynchronous signal operation and
-the exit status for each condition. Because this utility is in the XSI option
-group, put it behind the feature macro.
-
-Update `docs/manual/utilities/what.md` and `docs/manual/utilities/index.md`
-using the standard manual template.
 ```
 
 ### TSK_0230 — Add `who` and do tests (POSIX.1-2024)

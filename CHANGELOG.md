@@ -20,8 +20,33 @@ a Changelog](https://keepachangelog.com).
 
 ## [Unreleased]
 
+### Changed
+
+- Recorded `BDR_0005` excluding 16 obsolete optional POSIX.1-2024 utilities
+  (SCCS `admin`/`delta`/`get`/`prs`/`rmdel`/`sact`/`sccs`/`unget`/`val`/`what`,
+  Fortran `asa`, UUCP `uucp`/`uustat`/`uux`, `cxref`, and `talk`) while keeping
+  `cflow` in scope, and cancelled their 16 tasks (`TSK_0081`, `TSK_0084`,
+  `TSK_0109`, `TSK_0112`, `TSK_0131`, `TSK_0177`, `TSK_0185`, `TSK_0187`,
+  `TSK_0188`, `TSK_0199`, `TSK_0217`, `TSK_0220`, `TSK_0223`, `TSK_0224`,
+  `TSK_0225`, `TSK_0229`).
+- Split per-utility Ring 3 tests out of `tests/utilstest/test_utils.c` and
+  `tests/shtest/test_sh.c` into dedicated files (`tests/utilstest/test_cat.c`
+  with `test_utils.h`, `tests/shtest/test_dot.c` and `tests/shtest/test_colon.c`
+  with `test_sh.h`) and documented the one-file-per-utility test rule in
+  `AGENTS.md` and `docs/00-overview/codebase-map.md`.
+- Hardened `docs/agents/review.md` with cross-cutting POSIX.1-2024 XCU checks
+  and symlinked `.agents/agents` to `docs/agents` for subagent discovery.
+
 ### Fixed
 
+- Fixed a use-after-free on special built-in redirection errors in
+  `bin/sh/exec.c` (`sh_vec_free(&words)` freed `argv[0]` before
+  `sh_is_special_builtin(argv[0])`), fixed empty-file and empty-string `N_LIST`
+  exit status (`0`) in `bin/sh/builtins.c` and `bin/sh/exec.c`, hardened `.`
+  edge cases (scoped `g_sh.via_command`, trailing `:` `PATH` lookup, readable
+  non-directory files), strengthened falsifiable checks in
+  `tests/shtest/test_dot.c` and `tests/utilstest/test_cat.c`, and mirrored the
+  `dot` and `colon` `[OK]` expectations in `tests/boot/test_arm64_boot.py`.
 - Closed the remaining POSIX.1-2024 gaps in the `.` and `:` special built-ins.
   The `.` utility now discards a first `--` argument, finds a readable source
   through `PATH` without an executable bit, skips unreadable results, and does

@@ -366,7 +366,6 @@ static int exec_simple(const sh_node_t *n) {
         struct saved_fds sf = {.count = 0};
         if (n->nredirs > 0u &&
             apply_saved_redirs(n->redirs, n->nredirs, &sf) != 0) {
-            sh_vec_free(&words);
             if (is_bi && sh_is_special_builtin(argv[0]) && !g_sh.interactive &&
                 !g_sh.via_command) {
                 /* XCU 2.8.1: a redirection error exits a non-interactive shell
@@ -374,6 +373,7 @@ static int exec_simple(const sh_node_t *n) {
                 g_sh.should_exit = 1;
                 g_sh.exit_code = 1;
             }
+            sh_vec_free(&words);
             return 1;
         }
         /* Save/apply per-command variable prefixes for non-special built-ins.
@@ -936,8 +936,10 @@ int sh_eval_string(const char *src) {
         g_sh.last_status = 2;
         return 2;
     }
-    if (!root) {
+    if (!root || (root->kind == N_LIST && root->u.list.nitems == 0u)) {
         /* Empty input runs no commands and reports success. */
+        sh_node_free(root);
+        g_sh.last_status = 0;
         return 0;
     }
     int rc = sh_exec_node(root);

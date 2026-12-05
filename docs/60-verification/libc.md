@@ -571,7 +571,7 @@ bytes. It captures `/usr/bin/ldd /usr/bin/tar` output for `libc.so` and
 :tags: integration
 :verifies: SWR_LIBC_0043
 
-The QEMU test harness starts `utilstest` (`tests/utilstest/test_utils.c`). This
+The QEMU test harness starts `utilstest` (`tests/utilstest/test_cat.c`). This
 test does a check of `/bin/cat` `stdin`, `file` operands, and repeated `-`
 operands. It covers the `-u` option with unbuffered FIFO writes, `--`, exit
 statuses, and `stderr` diagnostics. It sets the `V1_chap08` environment
@@ -585,9 +585,9 @@ variables. It also does a check of the default `SIGINT` action and an inherited
 :tags: integration
 :verifies: SWR_LIBC_0044
 
-The QEMU test harness starts `shtest` (`tests/shtest/test_sh.c`). This test does
-a check of the `.` operand, `PATH` lookup, `stdin` passthrough, output files,
-`stderr` diagnostics, and the `set -a` export environment. It covers
+The QEMU test harness starts `shtest` (`tests/shtest/test_dot.c`). This test
+does a check of the `.` operand, `PATH` lookup, `stdin` passthrough, output
+files, `stderr` diagnostics, and the `set -a` export environment. It covers
 asynchronous `SIGINT` delivery with a trap action and the default disposition.
 It checks the exit status of success, `return`, an empty file, extra operands, a
 missing operand, and a missing file ({need}`SWR_LIBC_0044`).
@@ -599,8 +599,8 @@ missing operand, and a missing file ({need}`SWR_LIBC_0044`).
 :tags: integration
 :verifies: SWR_LIBC_0045
 
-The QEMU test harness starts `shtest` (`tests/shtest/test_sh.c`). This test does
-a check of the `:` status, argument expansion with assignment side effects,
+The QEMU test harness starts `shtest` (`tests/shtest/test_colon.c`). This test
+does a check of the `:` status, argument expansion with assignment side effects,
 silent output, and `stdin` passthrough. It covers the `set -e` continuation, the
 `EXIT` trap interaction, and asynchronous `SIGINT` delivery under the default
 disposition ({need}`SWR_LIBC_0045`).
