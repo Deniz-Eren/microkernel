@@ -13,8 +13,9 @@ Usage:
     python3 tools/hil/hil.py --board boards/rpi400.yaml [--work-dir DIR]
                              [--kernel-elf build/arm64/kernel.elf]
 
-The command cycles the target supply, loads the boot package with the board
-backends, evaluates the four feedback milestones, and exits 0 on PASS.
+The command runs the configured reboot backend (`watchdog` RPIBOOT re-entry wait
+or `uhubctl` 5 V VBUS cycling), loads the boot package with the board deployer,
+evaluates the four feedback milestones, and exits 0 on PASS.
 """
 
 import argparse
@@ -37,6 +38,7 @@ from tools.hil.backends import (  # noqa: E402
     RpibootDeploy,
     UhubctlPower,
     UsbmonCollector,
+    WatchdogPower,
 )
 from tools.hil.config import ConfigError, load_board_config  # noqa: E402
 from tools.hil.runner import HilRunner  # noqa: E402
@@ -54,15 +56,24 @@ def _default_popen(cmd):
 def build_backends(config, kernel_elf=None):
     """Build the backend objects for one board configuration."""
     power_cfg = config["power"]
-    if power_cfg["backend"] == "uhubctl":
+    mode = power_cfg["reboot_mode"]
+    if mode == "watchdog":
+        power = WatchdogPower(
+            device_id=power_cfg.get("rpiboot_device", "0a5c:2711"),
+            wait_seconds=power_cfg.get("reentry_wait_seconds", 60.0),
+            poll_interval=power_cfg.get("reentry_poll_interval", 1.0),
+        )
+    elif mode == "uhubctl":
         power = UhubctlPower(
             hub_location=power_cfg["hub_location"],
             port=power_cfg["port"],
+            usb3_hub_location=power_cfg.get("usb3_hub_location"),
+            usb3_port=power_cfg.get("usb3_port"),
             off_seconds=power_cfg.get("off_seconds", 3.0),
             settle_seconds=power_cfg.get("settle_seconds", 2.0),
         )
     else:
-        raise BackendError(f"unsupported power backend {power_cfg['backend']}")
+        raise BackendError(f"unsupported reboot mode {mode}")
 
     deploy_cfg = config["deploy"]
     if deploy_cfg["backend"] == "rpiboot":

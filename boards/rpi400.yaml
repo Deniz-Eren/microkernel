@@ -3,10 +3,12 @@
 # @brief    Board configuration for the Raspberry Pi 400 HIL runner
 #
 # @details  This file gives the board parameters for the board-neutral runner
-# in `tools/hil/` per WDR_0011. The supply backend switches one powered hub
-# port with `uhubctl`. The deployer loads the boot package into RAM with
-# `rpiboot`. The telemetry collectors read `dmesg`, `usbmon`, `lsusb -v`, and
-# the CDC-ACM console device.
+# in `tools/hil/` per WDR_0011. The active reboot backend is the target
+# hardware watchdog self-reset (`reboot_mode: watchdog`): the target `_start`
+# arms the BCM2711 PM watchdog and the runner waits for `RPIBOOT`
+# re-enumeration over the single direct USB-C cable. The deployer loads the
+# boot package into RAM with `rpiboot`. The telemetry collectors read
+# `dmesg`, `usbmon`, `lsusb -v`, and the CDC-ACM console device.
 #
 # @copyright
 # Copyright (c) 2026 Deniz Eren <deniz.eren@outlook.com>
@@ -17,11 +19,22 @@ board: rpi400
 soc: bcm2711
 
 power:
-  backend: uhubctl
-  hub_location: "1-1.2"
-  port: 2
-  off_seconds: 3.0
-  settle_seconds: 2.0
+  # Active reboot backend: target hardware watchdog self-reset. The runner
+  # polls `lsusb` until the Boot ROM RPIBOOT device re-appears.
+  reboot_mode: watchdog
+  rpiboot_device: "0a5c:2711"
+  reentry_wait_seconds: 60.0
+  reentry_poll_interval: 1.0
+  # Optional alternative backend: host USB VBUS power cycling through a
+  # verified hardware PPPS hub. Set `reboot_mode: uhubctl` and uncomment the
+  # keys below to use it. On dual-tier USB 3.x hubs also set
+  # `usb3_hub_location` and `usb3_port` so VBUS actually drops.
+  #hub_location: "1-1.2"
+  #port: 2
+  #usb3_hub_location: "2-1.2"
+  #usb3_port: 2
+  #off_seconds: 3.0
+  #settle_seconds: 2.0
 
 deploy:
   backend: rpiboot

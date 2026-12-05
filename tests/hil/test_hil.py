@@ -28,6 +28,7 @@ from tools.hil.backends import (  # noqa: E402
     RpibootDeploy,
     UhubctlPower,
     UsbmonCollector,
+    WatchdogPower,
 )
 from tools.hil.config import ConfigError, load_board_config  # noqa: E402
 from tools.hil.runner import HilRunner  # noqa: E402
@@ -64,7 +65,8 @@ class TestConfig(unittest.TestCase):
         config = load_board_config(BOARD_CONFIG)
         self.assertEqual(config["board"], "rpi400")
         self.assertEqual(config["soc"], "bcm2711")
-        self.assertEqual(config["power"]["backend"], "uhubctl")
+        self.assertEqual(config["power"]["reboot_mode"], "watchdog")
+        self.assertEqual(config["power"]["rpiboot_device"], "0a5c:2711")
         self.assertEqual(config["deploy"]["backend"], "rpiboot")
         self.assertEqual(config["telemetry"]["console_device"],
                          "/dev/ttyACM0")
@@ -84,11 +86,60 @@ class TestConfig(unittest.TestCase):
         finally:
             os.unlink(path)
 
-    def test_unknown_power_backend(self):
+    def test_unknown_reboot_mode(self):
         with tempfile.NamedTemporaryFile("w", suffix=".yaml",
                                          delete=False) as handle:
             handle.write(
-                "board: x\npower: {backend: relay, hub_location: l, port: 1}\n"
+                "board: x\npower: {reboot_mode: relay}\n"
+                "deploy: {backend: rpiboot, firmware_dir: d, "
+                "kernel_image: k.img}\n"
+                "telemetry: {console_device: /dev/ttyACM0}\n"
+            )
+            path = handle.name
+        try:
+            with self.assertRaises(ConfigError):
+                load_board_config(path)
+        finally:
+            os.unlink(path)
+
+    def test_watchdog_config_is_minimal(self):
+        with tempfile.NamedTemporaryFile("w", suffix=".yaml",
+                                         delete=False) as handle:
+            handle.write(
+                "board: x\npower: {reboot_mode: watchdog}\n"
+                "deploy: {backend: rpiboot, firmware_dir: d, "
+                "kernel_image: k.img}\n"
+                "telemetry: {console_device: /dev/ttyACM0}\n"
+            )
+            path = handle.name
+        try:
+            config = load_board_config(path)
+        finally:
+            os.unlink(path)
+        self.assertEqual(config["power"]["reboot_mode"], "watchdog")
+
+    def test_uhubctl_requires_hub_keys(self):
+        with tempfile.NamedTemporaryFile("w", suffix=".yaml",
+                                         delete=False) as handle:
+            handle.write(
+                "board: x\npower: {reboot_mode: uhubctl}\n"
+                "deploy: {backend: rpiboot, firmware_dir: d, "
+                "kernel_image: k.img}\n"
+                "telemetry: {console_device: /dev/ttyACM0}\n"
+            )
+            path = handle.name
+        try:
+            with self.assertRaises(ConfigError):
+                load_board_config(path)
+        finally:
+            os.unlink(path)
+
+    def test_uhubctl_port_must_be_int(self):
+        with tempfile.NamedTemporaryFile("w", suffix=".yaml",
+                                         delete=False) as handle:
+            handle.write(
+                "board: x\n"
+                "power: {reboot_mode: uhubctl, hub_location: l, port: '2'}\n"
                 "deploy: {backend: rpiboot, firmware_dir: d, "
                 "kernel_image: k.img}\n"
                 "telemetry: {console_device: /dev/ttyACM0}\n"
@@ -103,7 +154,7 @@ class TestConfig(unittest.TestCase):
 
 def patch_which(case):
     """Make shutil.which report the backend binaries as installed."""
-    for name in ("uhubctl", "rpiboot"):
+    for name in ("uhubctl", "rpiboot", "lsusb"):
         patcher = mock.patch("tools.hil.backends.shutil.which",
                              return_value=f"/usr/bin/{name}")
         patcher.start()
@@ -146,6 +197,102 @@ class TestPower(unittest.TestCase):
         with mock.patch("tools.hil.backends.shutil.which", return_value=None):
             with self.assertRaises(BackendError):
                 UhubctlPower("h", 1, run_fn=FakeRun())
+
+    def test_dual_tier_switches_both_hubs(self):
+        fake = FakeRun()
+        power = UhubctlPower(
+            "1-1.2",
+            2,
+            usb3_hub_location="2-1.2",
+            usb3_port=2,
+            off_seconds=0,
+            settle_seconds=0,
+            run_fn=fake,
+        )
+        power.cycle()
+        self.assertEqual(
+            fake.commands,
+            [
+                ["uhubctl", "-l", "1-1.2", "-p", "2", "-a", "off"],
+                ["uhubctl", "-l", "2-1.2", "-p", "2", "-a", "off"],
+                ["uhubctl", "-l", "1-1.2", "-p", "2", "-a", "on"],
+                ["uhubctl", "-l", "2-1.2", "-p", "2", "-a", "on"],
+            ],
+        )
+
+    def test_dual_tier_failure_names_location(self):
+        fake = FakeRun(fail_commands={"uhubctl"})
+        power = UhubctlPower(
+            "1-1.2",
+            2,
+            usb3_hub_location="2-1.2",
+            usb3_port=2,
+            off_seconds=0,
+            settle_seconds=0,
+            run_fn=fake,
+        )
+        with self.assertRaises(BackendError) as ctx:
+            power.off()
+        self.assertIn("1-1.2", str(ctx.exception))
+
+    def test_companion_params_must_be_set_together(self):
+        with self.assertRaises(BackendError):
+            UhubctlPower("h", 1, usb3_hub_location="2-1.2", off_seconds=0,
+                         settle_seconds=0, run_fn=FakeRun())
+        with self.assertRaises(BackendError):
+            UhubctlPower("h", 1, usb3_port=2, off_seconds=0,
+                         settle_seconds=0, run_fn=FakeRun())
+
+
+RPIBOOT_LSUSB = (
+    "Bus 001 Device 002: ID 0a5c:2711 Broadcom Corp BCM2710 Boot\n"
+    "Bus 001 Device 001: ID 1d6b:0002 Linux Foundation 2.0 root hub\n"
+)
+
+
+class TestWatchdogPower(unittest.TestCase):
+    """Watchdog reboot backend checks with fake `lsusb` output."""
+
+    def setUp(self):
+        patch_which(self)
+
+    def test_wait_returns_when_enumerated(self):
+        fake = FakeRun(outputs={"lsusb": RPIBOOT_LSUSB})
+        power = WatchdogPower(run_fn=fake, poll_interval=0.0)
+        self.assertTrue(power.wait_for_rpiboot(wait_seconds=1.0))
+        self.assertEqual(fake.commands, [["lsusb"]])
+
+    def test_match_is_case_insensitive(self):
+        fake = FakeRun(outputs={"lsusb": "ID 0A5C:2711 Broadcom\n"})
+        power = WatchdogPower(run_fn=fake, poll_interval=0.0)
+        self.assertTrue(power.wait_for_rpiboot(wait_seconds=1.0))
+
+    def test_wait_times_out(self):
+        other = "Bus 001 Device 002: ID 1234:5678 X\n"
+        fake = FakeRun(outputs={"lsusb": other})
+        power = WatchdogPower(run_fn=fake, poll_interval=0.0)
+        with self.assertRaises(BackendError) as ctx:
+            power.wait_for_rpiboot(wait_seconds=0)
+        self.assertIn("0a5c:2711", str(ctx.exception))
+
+    def test_lsusb_failure_raises(self):
+        fake = FakeRun(fail_commands={"lsusb"})
+        power = WatchdogPower(run_fn=fake, poll_interval=0.0)
+        with self.assertRaises(BackendError):
+            power.wait_for_rpiboot(wait_seconds=1.0)
+
+    def test_off_and_on_are_no_ops(self):
+        fake = FakeRun(outputs={"lsusb": RPIBOOT_LSUSB})
+        power = WatchdogPower(run_fn=fake, poll_interval=0.0)
+        power.off()
+        power.on()
+        power.cycle()
+        self.assertEqual(fake.commands, [["lsusb"]])
+
+    def test_missing_lsusb_binary(self):
+        with mock.patch("tools.hil.backends.shutil.which", return_value=None):
+            with self.assertRaises(BackendError):
+                WatchdogPower(run_fn=FakeRun())
 
 
 class TestDeploy(unittest.TestCase):
@@ -336,9 +483,9 @@ def make_runner(tmp, dmesg_text=DMESG_TEXT, usbmon_text=USBMON_TEXT,
         with open(os.path.join(firmware_dir, name), "wb") as handle:
             handle.write(name.encode())
     with mock.patch("tools.hil.backends.shutil.which",
-                    return_value="/usr/bin/uhubctl"):
-        power = UhubctlPower("h", 2, off_seconds=0, settle_seconds=0,
-                             run_fn=FakeRun())
+                    return_value="/usr/bin/lsusb"):
+        power = WatchdogPower(run_fn=FakeRun(outputs={"lsusb": RPIBOOT_LSUSB}),
+                              poll_interval=0.0)
     with mock.patch("tools.hil.backends.shutil.which",
                     return_value="/usr/bin/rpiboot"):
         deploy = RpibootDeploy(firmware_dir, "kernel8.img", run_fn=FakeRun(
@@ -373,6 +520,28 @@ class TestRunner(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             runner = make_runner(tmp)
             self.assertTrue(runner.run_boot_loop())
+
+    def test_full_loop_with_uhubctl_power(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            runner = make_runner(tmp)
+            fake = FakeRun()
+            with mock.patch("tools.hil.backends.shutil.which",
+                            return_value="/usr/bin/uhubctl"):
+                runner.power = UhubctlPower(
+                    "h",
+                    2,
+                    usb3_hub_location="h3",
+                    usb3_port=2,
+                    off_seconds=0,
+                    settle_seconds=0,
+                    run_fn=fake,
+                )
+            self.assertTrue(runner.run_boot_loop())
+            actions = [(c[2], c[-1]) for c in fake.commands]
+            self.assertEqual(
+                actions,
+                [("h", "off"), ("h3", "off"), ("h", "on"), ("h3", "on")],
+            )
 
     def test_failing_milestone(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -428,6 +597,43 @@ class TestCli(unittest.TestCase):
         self.assertEqual(
             hil.main(["--board", "/nonexistent/board.yaml"]), 2
         )
+
+    def test_build_backends_watchdog_mode(self):
+        from tools.hil import hil
+
+        config = load_board_config(BOARD_CONFIG)
+        with mock.patch("tools.hil.backends.shutil.which",
+                        return_value="/usr/bin/tool"):
+            power, _, _ = hil.build_backends(config)
+        self.assertIsInstance(power, WatchdogPower)
+        self.assertEqual(power.device_id, "0a5c:2711")
+        self.assertEqual(power.wait_seconds, 60.0)
+        self.assertEqual(power.poll_interval, 1.0)
+
+    def test_build_backends_uhubctl_mode(self):
+        from tools.hil import hil
+
+        with tempfile.NamedTemporaryFile("w", suffix=".yaml",
+                                         delete=False) as handle:
+            handle.write(
+                "board: x\n"
+                "power: {reboot_mode: uhubctl, hub_location: '1-1.2', "
+                "port: 2, usb3_hub_location: '2-1.2', usb3_port: 2}\n"
+                "deploy: {backend: rpiboot, firmware_dir: d, "
+                "kernel_image: k.img}\n"
+                "telemetry: {console_device: /dev/ttyACM0}\n"
+            )
+            path = handle.name
+        try:
+            config = load_board_config(path)
+        finally:
+            os.unlink(path)
+        with mock.patch("tools.hil.backends.shutil.which",
+                        return_value="/usr/bin/tool"):
+            power, _, _ = hil.build_backends(config)
+        self.assertIsInstance(power, UhubctlPower)
+        self.assertEqual(power.usb3_hub_location, "2-1.2")
+        self.assertEqual(power.usb3_port, 2)
 
     def test_cli_direct_invocation_imports_cleanly(self):
         import subprocess

@@ -9,10 +9,11 @@
 
 """Modular backends for the board-neutral HIL runner.
 
-The module gives the supply backend (`uhubctl`), the image deployer backend
-(`rpiboot`), and the telemetry collectors (`dmesg`, `usbmon`, `lsusb`, and the
-console device). Every backend runs an injectable command function so tests
-substitute fake hardware. See WDR_0011 for the workflow decision.
+The module gives the reboot backends (`watchdog` and `uhubctl`), the image
+deployer backend (`rpiboot`), and the telemetry collectors (`dmesg`, `usbmon`,
+`lsusb`, and the console device). Every backend runs an injectable command
+function so tests substitute fake hardware. See WDR_0011 for the workflow
+decision.
 """
 
 import os
@@ -71,40 +72,122 @@ class PowerBackend:
         raise NotImplementedError
 
 
+class WatchdogPower(PowerBackend):
+    """Reboot backend for target hardware watchdog self-reset.
+
+    The target `_start` code arms its hardware watchdog, so the host never cuts
+    5 V `VBUS`. When a test completes, hangs, or faults, the watchdog resets the
+    SoC and the target re-enters Boot ROM `RPIBOOT` RAM-load mode while supply
+    stays connected. The backend polls `lsusb` until the `RPIBOOT` device
+    re-appears. See WDR_0011 option A.
+    """
+
+    def __init__(
+        self,
+        device_id="0a5c:2711",
+        wait_seconds=60.0,
+        poll_interval=1.0,
+        run_fn=None,
+    ):
+        self.device_id = str(device_id)
+        self.wait_seconds = float(wait_seconds)
+        self.poll_interval = float(poll_interval)
+        self.run_fn = run_fn or default_run
+        if shutil.which("lsusb") is None:
+            raise BackendError("lsusb is not installed on the host")
+
+    def off(self):
+        """Do nothing: watchdog resets keep 5 V `VBUS` connected."""
+
+    def on(self):
+        """Do nothing: watchdog resets keep 5 V `VBUS` connected."""
+
+    def is_enumerated(self):
+        """Return True when the RPIBOOT device is visible on the host bus."""
+        code, out, err = self.run_fn(["lsusb"], timeout=5.0)
+        if code != 0:
+            raise BackendError(f"lsusb failed: {err.strip() or out.strip()}")
+        return self.device_id.lower() in out.lower()
+
+    def wait_for_rpiboot(self, wait_seconds=None):
+        """Poll until the target re-enters `RPIBOOT` or the wait expires."""
+        limit = self.wait_seconds if wait_seconds is None else float(
+            wait_seconds
+        )
+        deadline = time.monotonic() + max(0.0, limit)
+        while True:
+            if self.is_enumerated():
+                return True
+            if time.monotonic() >= deadline:
+                raise BackendError(
+                    f"target {self.device_id} did not re-enter RPIBOOT "
+                    f"within {limit} s"
+                )
+            if self.poll_interval > 0:
+                time.sleep(self.poll_interval)
+
+    def cycle(self):
+        """Wait for the target watchdog self-reset into `RPIBOOT` mode."""
+        self.wait_for_rpiboot()
+
+
 class UhubctlPower(PowerBackend):
-    """Supply backend that switches a hub port with `uhubctl`."""
+    """Supply backend that switches a hub port with `uhubctl`.
+
+    On dual-tier USB 3.x hubs the port exists once in the USB 2.0 hub and once
+    in the USB 3.0 companion hub. Set `usb3_hub_location` and `usb3_port` to
+    switch both tiers so `VBUS` actually drops.
+    """
 
     def __init__(
         self,
         hub_location,
         port,
+        usb3_hub_location=None,
+        usb3_port=None,
         off_seconds=3.0,
         settle_seconds=2.0,
         run_fn=None,
     ):
         self.hub_location = str(hub_location)
         self.port = int(port)
+        self.usb3_hub_location = (
+            None if usb3_hub_location is None else str(usb3_hub_location)
+        )
+        self.usb3_port = None if usb3_port is None else int(usb3_port)
         self.off_seconds = float(off_seconds)
         self.settle_seconds = float(settle_seconds)
         self.run_fn = run_fn or default_run
+        if (self.usb3_hub_location is None) != (self.usb3_port is None):
+            raise BackendError(
+                "usb3_hub_location and usb3_port must be set together"
+            )
         if shutil.which("uhubctl") is None:
             raise BackendError("uhubctl is not installed on the host")
 
+    def _targets(self):
+        targets = [(self.hub_location, self.port)]
+        if self.usb3_hub_location is not None:
+            targets.append((self.usb3_hub_location, self.usb3_port))
+        return targets
+
     def _switch(self, action):
-        command = [
-            "uhubctl",
-            "-l",
-            self.hub_location,
-            "-p",
-            str(self.port),
-            "-a",
-            action,
-        ]
-        code, out, err = self.run_fn(command)
-        if code != 0:
-            raise BackendError(
-                f"uhubctl {action} failed: {err.strip() or out.strip()}"
-            )
+        for location, port in self._targets():
+            command = [
+                "uhubctl",
+                "-l",
+                location,
+                "-p",
+                str(port),
+                "-a",
+                action,
+            ]
+            code, out, err = self.run_fn(command)
+            if code != 0:
+                raise BackendError(
+                    f"uhubctl {action} failed on {location} port {port}: "
+                    f"{err.strip() or out.strip()}"
+                )
 
     def off(self):
         self._switch("off")

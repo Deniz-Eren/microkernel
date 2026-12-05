@@ -10,7 +10,10 @@
 """Board configuration loader for the board-neutral HIL runner.
 
 The loader reads one YAML file per board and validates the sections that the
-pluggable backends need. See WDR_0011 and ADR_0061 for the workflow decision.
+pluggable backends need. The power section selects the reboot backend with
+`reboot_mode`: `watchdog` (target hardware watchdog self-reset with `RPIBOOT`
+re-entry polling) or `uhubctl` (host USB `VBUS` power cycling). See WDR_0011 and
+ADR_0061 for the workflow decision.
 """
 
 import yaml
@@ -20,11 +23,12 @@ class ConfigError(Exception):
     """Raised when a board configuration file is missing or invalid."""
 
 
-POWER_BACKENDS = frozenset({"uhubctl"})
+REBOOT_MODES = frozenset({"watchdog", "uhubctl"})
 DEPLOY_BACKENDS = frozenset({"rpiboot"})
 
 _REQUIRED_SECTIONS = ("board", "power", "deploy", "telemetry")
-_REQUIRED_POWER_KEYS = ("backend", "hub_location", "port")
+_REQUIRED_POWER_KEYS = ("reboot_mode",)
+_REQUIRED_UHUBCTL_KEYS = ("hub_location", "port")
 _REQUIRED_DEPLOY_KEYS = ("backend", "firmware_dir", "kernel_image")
 _REQUIRED_TELEMETRY_KEYS = ("console_device",)
 
@@ -63,15 +67,21 @@ def load_board_config(path):
         if key not in config["telemetry"]:
             raise ConfigError(f"telemetry section lacks key '{key}'")
 
-    if config["power"]["backend"] not in POWER_BACKENDS:
+    if config["power"]["reboot_mode"] not in REBOOT_MODES:
         raise ConfigError(
-            f"unknown power backend '{config['power']['backend']}'"
+            f"unknown reboot mode '{config['power']['reboot_mode']}'"
         )
     if config["deploy"]["backend"] not in DEPLOY_BACKENDS:
         raise ConfigError(
             f"unknown deploy backend '{config['deploy']['backend']}'"
         )
-    if not isinstance(config["power"]["port"], int):
-        raise ConfigError("power.port must be an integer")
+    if config["power"]["reboot_mode"] == "uhubctl":
+        for key in _REQUIRED_UHUBCTL_KEYS:
+            if key not in config["power"]:
+                raise ConfigError(
+                    f"uhubctl reboot mode lacks power key '{key}'"
+                )
+        if not isinstance(config["power"]["port"], int):
+            raise ConfigError("power.port must be an integer")
 
     return config

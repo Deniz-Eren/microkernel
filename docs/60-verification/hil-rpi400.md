@@ -42,7 +42,8 @@ The active Pi 400 workflow uses **Option A (`reboot_mode: watchdog`)** from the
 - **Optional PPPS hub setup (`reboot_mode: uhubctl`):** Developers who prefer
   host `VBUS` power cycling connect a verified hardware `PPPS` hub between the
   host and the Pi 400. Enable `reboot_mode: uhubctl` and set the hub location
-  and port in `boards/rpi400.yaml`.
+  and port in `boards/rpi400.yaml`. On a dual-tier USB 3.x hub, also set
+  `usb3_hub_location` and `usb3_port` so `VBUS` actually drops.
 
 ## BCM2711 hardware watchdog reset
 

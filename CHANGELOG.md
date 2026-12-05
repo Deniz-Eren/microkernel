@@ -22,6 +22,14 @@ a Changelog](https://keepachangelog.com).
 
 ### Added
 
+- Added the pluggable HIL reboot backends to `tools/hil/` (`TSK_0246`). The new
+  `watchdog` backend waits for target hardware watchdog self-reset into
+  `RPIBOOT` with `lsusb` re-entry polling, the `uhubctl` backend now toggles
+  both USB 2.0 and USB 3.0 companion hubs on dual-tier hubs, the board power
+  section selects the backend with `reboot_mode`, and `boards/rpi400.yaml` uses
+  `reboot_mode: watchdog` as the active configuration with `uhubctl` documented
+  as an optional alternative. CTest `hil.runner` covers both reboot modes with
+  fake backends (`VER_BOOT_0007`).
 - Added mechanical source-vs-manual option and environment-variable cross-checks
   in `tests/traceability/test_manual_docs.py` (`VER_DOCS_0009`), added the
   read-only adversarial review agent prompt in `docs/agents/review.md`, and

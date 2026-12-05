@@ -201,7 +201,12 @@ board parameters, and pluggable backends do the hardware operations:
 
 - **Reboot backends:** The runner provides both `watchdog` (target hardware
   watchdog self-reset and `RPIBOOT` re-entry polling) and `uhubctl` (host 5 V
-  `VBUS` cycling across USB 2.0 and USB 3.0 companion hubs).
+  `VBUS` cycling across USB 2.0 and USB 3.0 companion hubs). The `power` section
+  selects the backend with `reboot_mode`. The `watchdog` backend polls `lsusb`
+  until the target `RPIBOOT` device re-appears. The board config sets the device
+  ID with `rpiboot_device` and the wait with `reentry_wait_seconds`. The
+  `uhubctl` backend switches both hub tiers when the config sets
+  `usb3_hub_location` and `usb3_port`.
 - **Deployer backend:** This backend loads the boot package into target RAM with
   `rpiboot` for Broadcom boards.
 - **Telemetry collectors:** These collectors record host messages, USB bus

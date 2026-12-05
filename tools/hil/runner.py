@@ -18,6 +18,7 @@ automatic `PASS` or error signal to keep the loop automatic.
 
 from tools.hil.backends import BackendError
 from tools.hil.backends import LsusbCollector
+from tools.hil.backends import WatchdogPower
 
 
 class HilRunner:
@@ -100,7 +101,10 @@ class HilRunner:
                 pass
 
         usbmon = self.collectors.get("usbmon")
-        self.log("cycling target supply")
+        if isinstance(self.power, WatchdogPower):
+            self.log("waiting for target watchdog self-reset into RPIBOOT")
+        else:
+            self.log("cycling target supply")
         self.power.cycle()
         if usbmon is not None and hasattr(usbmon, "start"):
             usbmon.start()
