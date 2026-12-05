@@ -12,6 +12,8 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <limits.h>
+#include <locale.h>
+#include <nl_types.h>
 #include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -1424,7 +1426,10 @@ int sh_run_builtin(int argc, char **argv) {
         int rc = 0;
         for (; idx < argc; idx++) {
             char *eq = strchr(argv[idx], '=');
-            if (eq) {
+            if (eq == argv[idx]) {
+                fprintf(stderr, "alias: invalid alias name\n");
+                rc = 1;
+            } else if (eq) {
                 *eq = '\0';
                 sh_alias_set(argv[idx], eq + 1);
                 *eq = '=';
@@ -1433,7 +1438,15 @@ int sh_run_builtin(int argc, char **argv) {
                 if (v) {
                     sh_alias_print(argv[idx], v);
                 } else {
-                    fprintf(stderr, "alias: %s: not found\n", argv[idx]);
+                    (void)setlocale(LC_ALL, "");
+                    nl_catd cat = catopen("alias", NL_CAT_LOCALE);
+                    const char *fmt =
+                        catgets(cat, 1, 1, "alias: %s: not found");
+                    fprintf(stderr, fmt, argv[idx]);
+                    (void)fputc('\n', stderr);
+                    if (cat != (nl_catd)-1) {
+                        (void)catclose(cat);
+                    }
                     rc = 1;
                 }
             }

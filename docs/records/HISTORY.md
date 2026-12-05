@@ -21,6 +21,66 @@ initial IDs or links.
 :columns: id; title; status; traces as "Traces to"; traces_back as "Traced by"
 ```
 
+### TSK_0095 — Add `cflow` and do tests (POSIX.1-2024)
+
+```{task} Add cflow and do tests (POSIX.1-2024)
+:id: TSK_0095
+:status: cancelled
+:traces: BDR_0003, BDR_0006, SYS_LIBC_0001, RDM_0012
+
+Add the `cflow` utility for full POSIX.1-2024 (Issue 8) compatibility. Add a
+test suite for the full interface in the specification at
+`https://pubs.opengroup.org/onlinepubs/9799919799/utilities/cflow.html`. Include
+each command-line option, operand, and synopsis. Make sure that `stdin`,
+`stdout`, `stderr`, input files, output files, and `V1_chap08` environment
+parameters operate correctly. Do a check of asynchronous signal operation and
+the exit status for each condition. Because this utility is in the XSI option
+group, put it behind the feature macro.
+
+Update `docs/manual/utilities/cflow.md` and `docs/manual/utilities/index.md`
+using the standard manual template.
+```
+
+### TSK_0234 — Add `yacc` and do tests (POSIX.1-2024)
+
+```{task} Add yacc and do tests (POSIX.1-2024)
+:id: TSK_0234
+:status: cancelled
+:traces: BDR_0003, BDR_0006, SYS_LIBC_0001, RDM_0012
+
+Add the `yacc` utility for full POSIX.1-2024 (Issue 8) compatibility. Add a test
+suite for the full interface in the specification at
+`https://pubs.opengroup.org/onlinepubs/9799919799/utilities/yacc.html`. Include
+each command-line option, operand, and synopsis. Make sure that `stdin`,
+`stdout`, `stderr`, input files, output files, and `V1_chap08` environment
+parameters operate correctly. Do a check of asynchronous signal operation and
+the exit status for each condition. Because this utility is in the CD option
+group, put it behind the feature macro.
+
+Update `docs/manual/utilities/yacc.md` and `docs/manual/utilities/index.md`
+using the standard manual template.
+```
+
+### TSK_0145 — Add `lex` and do tests (POSIX.1-2024)
+
+```{task} Add lex and do tests (POSIX.1-2024)
+:id: TSK_0145
+:status: cancelled
+:traces: BDR_0003, BDR_0006, SYS_LIBC_0001, RDM_0012
+
+Add the `lex` utility for full POSIX.1-2024 (Issue 8) compatibility. Add a test
+suite for the full interface in the specification at
+`https://pubs.opengroup.org/onlinepubs/9799919799/utilities/lex.html`. Include
+each command-line option, operand, and synopsis. Make sure that `stdin`,
+`stdout`, `stderr`, input files, output files, and `V1_chap08` environment
+parameters operate correctly. Do a check of asynchronous signal operation and
+the exit status for each condition. Because this utility is in the CD option
+group, put it behind the feature macro.
+
+Update `docs/manual/utilities/lex.md` and `docs/manual/utilities/index.md` using
+the standard manual template.
+```
+
 ### TSK_0229 — Add `what` and do tests (POSIX.1-2024)
 
 ```{task} Add what and do tests (POSIX.1-2024)

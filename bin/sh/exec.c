@@ -304,89 +304,135 @@ int sh_exec_simple_argv(int argc, char **argv, int bypass_funcs,
     return 1;
 }
 
-/* Re-parse one alias replacement (XCU 2.3.1) built from the alias value and the
- * remaining raw operand words of the calling simple command. */
-static int exec_alias_expansion(const sh_node_t *n, const char *aval) {
-    sh_buf_t b = {0};
-    if (sh_buf_puts(&b, aval) != 0) {
-        sh_buf_free(&b);
-        return 1;
-    }
-    for (size_t i = 1u; i < n->u.simple.words.len; i++) {
-        if ((b.len > 0u && sh_buf_push(&b, ' ') != 0) ||
-            sh_buf_puts(&b, n->u.simple.words.items[i]) != 0) {
-            sh_buf_free(&b);
-            return 1;
+/* Return the leading N_SIMPLE inside an alias expansion so outer prefix
+ * assignments can attach when the expansion is a pipeline or list. */
+static sh_node_t *find_leading_simple(sh_node_t *node) {
+    while (node) {
+        if (node->kind == N_SIMPLE) {
+            return node;
+        }
+        if (node->kind == N_LIST && node->u.list.nitems > 0u) {
+            node = node->u.list.items[0];
+        } else if (node->kind == N_PIPELINE && node->u.pipe.nstages > 0u) {
+            node = node->u.pipe.stages[0];
+        } else if (node->kind == N_AND_OR) {
+            node = node->u.and_or.left;
+        } else {
+            return NULL;
         }
     }
+    return NULL;
+}
 
+static void prepend_assigns(sh_node_t *dst, const sh_vec_t *src) {
+    if (!dst || src->len == 0u) {
+        return;
+    }
+    sh_vec_t merged = {0};
+    for (size_t i = 0u; i < src->len; i++) {
+        char *dup = strdup(src->items[i]);
+        if (!dup || sh_vec_push(&merged, dup) != 0) {
+            free(dup);
+            break;
+        }
+    }
+    for (size_t i = 0u; i < dst->u.simple.assigns.len; i++) {
+        if (sh_vec_push(&merged, dst->u.simple.assigns.items[i]) != 0) {
+            free(dst->u.simple.assigns.items[i]);
+        }
+    }
+    free(dst->u.simple.assigns.items);
+    dst->u.simple.assigns = merged;
+}
+
+/* Re-parse one alias replacement (XCU 2.3.1) built from the alias value and the
+ * remaining raw operand words of the calling simple command. */
+static int exec_alias_expansion(const sh_node_t *n, const char *name,
+                                const char *aval) {
     sh_tokvec_t tv = {0};
-    if (sh_lex(b.data ? b.data : "", &tv) != 0) {
+    const char *const *rest =
+        (n->u.simple.words.len > 1u)
+            ? (const char *const *)(n->u.simple.words.items + 1u)
+            : NULL;
+    size_t nrest =
+        (n->u.simple.words.len > 1u) ? (n->u.simple.words.len - 1u) : 0u;
+    if (sh_lex_alias_cmd(name, aval, rest, nrest, g_sh.alias_depth, &tv) != 0) {
         sh_tokvec_free(&tv);
-        sh_buf_free(&b);
         g_sh.last_status = 2;
         return 2;
     }
     int perr = 0;
     sh_node_t *rn = sh_parse(&tv, &perr);
     sh_tokvec_free(&tv);
-    sh_buf_free(&b);
     if (perr) {
         sh_node_free(rn);
         g_sh.last_status = 2;
         return 2;
     }
-    if (!rn) {
-        /* An empty expansion runs no command and reports success. */
-        g_sh.last_status = 0;
-        return 0;
+    if (!rn || (rn->kind == N_LIST && rn->u.list.nitems == 0u)) {
+        sh_node_free(rn);
+        if (n->u.simple.assigns.len == 0u && n->nredirs == 0u) {
+            /* An empty expansion runs no command and reports success. */
+            g_sh.last_status = 0;
+            return 0;
+        }
+        /* Preserve outer assignments and redirections on an empty alias. */
+        rn = (sh_node_t *)calloc(1u, sizeof(*rn));
+        if (!rn) {
+            g_sh.last_status = 1;
+            return 1;
+        }
+        rn->kind = N_SIMPLE;
+        rn->u.simple.from_alias = 1;
     }
 
-    int borrowed_redirs = 0;
-    int borrowed_assigns = 0;
+    /* sh_parse() wraps commands in N_LIST; unwrap a single N_SIMPLE so outer
+     * redirections and prefix assignments merge onto the expanded command. */
+    sh_node_t *target = NULL;
     if (rn->kind == N_SIMPLE) {
-        if (rn->nredirs == 0u && n->nredirs > 0u) {
-            rn->redirs = (sh_redir_t *)calloc(n->nredirs, sizeof(sh_redir_t));
-            if (rn->redirs) {
+        target = rn;
+    } else if (rn->kind == N_LIST && rn->u.list.nitems == 1u &&
+               rn->u.list.items[0] && rn->u.list.items[0]->kind == N_SIMPLE) {
+        target = rn->u.list.items[0];
+    }
+
+    int applied_outer_redirs = 0;
+    struct saved_fds outer_sf = {.count = 0};
+    if (target) {
+        if (n->nredirs > 0u) {
+            size_t total = target->nredirs + n->nredirs;
+            sh_redir_t *arr = (sh_redir_t *)reallocarray(target->redirs, total,
+                                                         sizeof(sh_redir_t));
+            if (arr) {
                 for (size_t i = 0u; i < n->nredirs; i++) {
-                    rn->redirs[i] = n->redirs[i];
-                    rn->redirs[i].target = n->redirs[i].target
-                                               ? strdup(n->redirs[i].target)
-                                               : NULL;
+                    arr[target->nredirs + i] = n->redirs[i];
+                    arr[target->nredirs + i].target =
+                        n->redirs[i].target ? strdup(n->redirs[i].target)
+                                            : NULL;
                 }
-                rn->nredirs = n->nredirs;
-                borrowed_redirs = 1;
+                target->redirs = arr;
+                target->nredirs = total;
             }
         }
-        if (rn->u.simple.assigns.len == 0u && n->u.simple.assigns.len > 0u) {
-            for (size_t i = 0u; i < n->u.simple.assigns.len; i++) {
-                char *dup = strdup(n->u.simple.assigns.items[i]);
-                if (!dup || sh_vec_push(&rn->u.simple.assigns, dup) != 0) {
-                    free(dup);
-                    break;
-                }
-                borrowed_assigns = 1;
+        prepend_assigns(target, &n->u.simple.assigns);
+    } else {
+        prepend_assigns(find_leading_simple(rn), &n->u.simple.assigns);
+        if (n->nredirs > 0u) {
+            if (apply_saved_redirs(n->redirs, n->nredirs, &outer_sf) != 0) {
+                sh_node_free(rn);
+                g_sh.last_status = 1;
+                return 1;
             }
+            applied_outer_redirs = 1;
         }
-        rn->u.simple.from_alias = 1;
     }
 
     g_sh.alias_depth++;
     int rc = sh_exec_node(rn);
     g_sh.alias_depth--;
 
-    if (rn->kind == N_SIMPLE) {
-        if (borrowed_redirs && rn->nredirs > 0u) {
-            for (size_t i = 0u; i < rn->nredirs; i++) {
-                free(rn->redirs[i].target);
-            }
-            free(rn->redirs);
-            rn->redirs = NULL;
-            rn->nredirs = 0u;
-        }
-        if (borrowed_assigns) {
-            sh_vec_free(&rn->u.simple.assigns);
-        }
+    if (applied_outer_redirs) {
+        restore_fds(&outer_sf);
     }
     sh_node_free(rn);
     g_sh.last_status = rc;
@@ -399,16 +445,10 @@ static int exec_simple(const sh_node_t *n) {
     if (!n->u.simple.from_alias && n->u.simple.words.len > 0u &&
         g_sh.alias_depth < 8) {
         const char *w0 = n->u.simple.words.items[0];
-        if (sh_is_name_start(w0[0]) && strpbrk(w0, "'\"\\$") == NULL) {
-            size_t k = 1u;
-            while (w0[k] != '\0' && sh_is_name_char(w0[k])) {
-                k++;
-            }
-            if (w0[k] == '\0') {
-                const char *aval = sh_alias_get(w0);
-                if (aval) {
-                    return exec_alias_expansion(n, aval);
-                }
+        if (w0[0] != '\0' && strpbrk(w0, "'\"\\$") == NULL) {
+            const char *aval = sh_alias_get(w0);
+            if (aval) {
+                return exec_alias_expansion(n, w0, aval);
             }
         }
     }

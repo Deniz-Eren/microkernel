@@ -288,7 +288,7 @@ characters. Add a CTest case that measures a box-drawing line and a CJK string.
 ```{task} Add ar and do tests (POSIX.1-2024)
 :id: TSK_0083
 :status: open
-:traces: BDR_0003, SYS_LIBC_0001, RDM_0012
+:traces: BDR_0003, WDR_0012, WDR_0016, SYS_LIBC_0001, RDM_0012
 
 Add the `ar` utility for full POSIX.1-2024 (Issue 8) compatibility. Add a test
 suite for the full interface in the specification at
@@ -298,6 +298,10 @@ each command-line option, operand, and synopsis. Make sure that `stdin`,
 parameters operate correctly. Do a check of asynchronous signal operation and
 the exit status for each condition. Because this utility is in the SD option
 group, put it behind the feature macro.
+
+Cross-compile GNU `binutils` as a Group A CMake port (`cmake/binutils.cmake`,
+{need}`WDR_0012`, {need}`WDR_0016`) to provide `ar` instead of writing a custom
+native implementation in `bin/`.
 
 Update `docs/manual/utilities/ar.md` and `docs/manual/utilities/index.md` using
 the standard manual template.
@@ -327,7 +331,7 @@ the standard manual template.
 ```{task} Add awk and do tests (POSIX.1-2024)
 :id: TSK_0086
 :status: open
-:traces: BDR_0003, SYS_LIBC_0001, RDM_0012
+:traces: BDR_0003, WDR_0012, WDR_0016, SYS_LIBC_0001, RDM_0012
 
 Add the `awk` utility for full POSIX.1-2024 (Issue 8) compatibility. Add a test
 suite for the full interface in the specification at
@@ -336,6 +340,10 @@ each command-line option, operand, and synopsis. Make sure that `stdin`,
 `stdout`, `stderr`, input files, output files, and `V1_chap08` environment
 parameters operate correctly. Do a check of asynchronous signal operation and
 the exit status for each condition.
+
+Cross-compile `mawk` as a Group A CMake port (`cmake/mawk.cmake`,
+{need}`WDR_0012`, {need}`WDR_0016`) and remove the custom native `bin/awk/`
+implementation.
 
 Update `docs/manual/utilities/awk.md` and `docs/manual/utilities/index.md` using
 the standard manual template.
@@ -475,26 +483,6 @@ the exit status for each condition.
 
 Update `docs/manual/utilities/builtins/cd.md` and
 `docs/manual/utilities/builtins/index.md` using the standard manual template.
-```
-
-### TSK_0095 — Add `cflow` and do tests (POSIX.1-2024)
-
-```{task} Add cflow and do tests (POSIX.1-2024)
-:id: TSK_0095
-:status: open
-:traces: BDR_0003, SYS_LIBC_0001, RDM_0012
-
-Add the `cflow` utility for full POSIX.1-2024 (Issue 8) compatibility. Add a
-test suite for the full interface in the specification at
-`https://pubs.opengroup.org/onlinepubs/9799919799/utilities/cflow.html`. Include
-each command-line option, operand, and synopsis. Make sure that `stdin`,
-`stdout`, `stderr`, input files, output files, and `V1_chap08` environment
-parameters operate correctly. Do a check of asynchronous signal operation and
-the exit status for each condition. Because this utility is in the XSI option
-group, put it behind the feature macro.
-
-Update `docs/manual/utilities/cflow.md` and `docs/manual/utilities/index.md`
-using the standard manual template.
 ```
 
 ### TSK_0096 — Add `chgrp` and do tests (POSIX.1-2024)
@@ -1382,26 +1370,6 @@ Update `docs/manual/utilities/kill.md` and `docs/manual/utilities/index.md`
 using the standard manual template.
 ```
 
-### TSK_0145 — Add `lex` and do tests (POSIX.1-2024)
-
-```{task} Add lex and do tests (POSIX.1-2024)
-:id: TSK_0145
-:status: open
-:traces: BDR_0003, SYS_LIBC_0001, RDM_0012
-
-Add the `lex` utility for full POSIX.1-2024 (Issue 8) compatibility. Add a test
-suite for the full interface in the specification at
-`https://pubs.opengroup.org/onlinepubs/9799919799/utilities/lex.html`. Include
-each command-line option, operand, and synopsis. Make sure that `stdin`,
-`stdout`, `stderr`, input files, output files, and `V1_chap08` environment
-parameters operate correctly. Do a check of asynchronous signal operation and
-the exit status for each condition. Because this utility is in the CD option
-group, put it behind the feature macro.
-
-Update `docs/manual/utilities/lex.md` and `docs/manual/utilities/index.md` using
-the standard manual template.
-```
-
 ### TSK_0146 — Add `link` and do tests (POSIX.1-2024)
 
 ```{task} Add link and do tests (POSIX.1-2024)
@@ -1598,7 +1566,7 @@ using the standard manual template.
 ```{task} Add make and do tests (POSIX.1-2024)
 :id: TSK_0156
 :status: open
-:traces: BDR_0003, SYS_LIBC_0001, RDM_0012
+:traces: BDR_0003, WDR_0012, WDR_0016, SYS_LIBC_0001, RDM_0012
 
 Add the `make` utility for full POSIX.1-2024 (Issue 8) compatibility. Add a test
 suite for the full interface in the specification at
@@ -1608,6 +1576,10 @@ each command-line option, operand, and synopsis. Make sure that `stdin`,
 parameters operate correctly. Do a check of asynchronous signal operation and
 the exit status for each condition. Because this utility is in the SD option
 group, put it behind the feature macro.
+
+Cross-compile GNU `make` as a Group A CMake port (`cmake/make.cmake`,
+{need}`WDR_0012`, {need}`WDR_0016`) instead of writing a custom native
+implementation in `bin/`.
 
 Update `docs/manual/utilities/make.md` and `docs/manual/utilities/index.md`
 using the standard manual template.
@@ -1830,7 +1802,7 @@ the standard manual template.
 ```{task} Add nm and do tests (POSIX.1-2024)
 :id: TSK_0168
 :status: open
-:traces: BDR_0003, SYS_LIBC_0001, RDM_0012
+:traces: BDR_0003, WDR_0012, WDR_0016, SYS_LIBC_0001, RDM_0012
 
 Add the `nm` utility for full POSIX.1-2024 (Issue 8) compatibility. Add a test
 suite for the full interface in the specification at
@@ -1840,6 +1812,10 @@ each command-line option, operand, and synopsis. Make sure that `stdin`,
 parameters operate correctly. Do a check of asynchronous signal operation and
 the exit status for each condition. Because this utility is in the XSI option
 group, put it behind the feature macro.
+
+Cross-compile GNU `binutils` as a Group A CMake port (`cmake/binutils.cmake`,
+{need}`WDR_0012`, {need}`WDR_0016`) to provide `nm` instead of writing a custom
+native implementation in `bin/`.
 
 Update `docs/manual/utilities/nm.md` and `docs/manual/utilities/index.md` using
 the standard manual template.
@@ -2269,7 +2245,7 @@ using the standard manual template.
 ```{task} Add strip and do tests (POSIX.1-2024)
 :id: TSK_0195
 :status: open
-:traces: BDR_0003, SYS_LIBC_0001, RDM_0012
+:traces: BDR_0003, WDR_0012, WDR_0016, SYS_LIBC_0001, RDM_0012
 
 Add the `strip` utility for full POSIX.1-2024 (Issue 8) compatibility. Add a
 test suite for the full interface in the specification at
@@ -2279,6 +2255,10 @@ each command-line option, operand, and synopsis. Make sure that `stdin`,
 parameters operate correctly. Do a check of asynchronous signal operation and
 the exit status for each condition. Because this utility is in the SD option
 group, put it behind the feature macro.
+
+Cross-compile GNU `binutils` as a Group A CMake port (`cmake/binutils.cmake`,
+{need}`WDR_0012`, {need}`WDR_0016`) to provide `strip` instead of writing a
+custom native implementation in `bin/`.
 
 Update `docs/manual/utilities/strip.md` and `docs/manual/utilities/index.md`
 using the standard manual template.
@@ -2876,26 +2856,6 @@ the exit status for each condition. Because this utility is in the CD option
 group, put it behind the feature macro.
 
 Update `docs/manual/utilities/xgettext.md` and `docs/manual/utilities/index.md`
-using the standard manual template.
-```
-
-### TSK_0234 — Add `yacc` and do tests (POSIX.1-2024)
-
-```{task} Add yacc and do tests (POSIX.1-2024)
-:id: TSK_0234
-:status: open
-:traces: BDR_0003, SYS_LIBC_0001, RDM_0012
-
-Add the `yacc` utility for full POSIX.1-2024 (Issue 8) compatibility. Add a test
-suite for the full interface in the specification at
-`https://pubs.opengroup.org/onlinepubs/9799919799/utilities/yacc.html`. Include
-each command-line option, operand, and synopsis. Make sure that `stdin`,
-`stdout`, `stderr`, input files, output files, and `V1_chap08` environment
-parameters operate correctly. Do a check of asynchronous signal operation and
-the exit status for each condition. Because this utility is in the CD option
-group, put it behind the feature macro.
-
-Update `docs/manual/utilities/yacc.md` and `docs/manual/utilities/index.md`
 using the standard manual template.
 ```
 

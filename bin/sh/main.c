@@ -8,6 +8,7 @@
  *
  */
 
+#include <locale.h>
 #include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -21,6 +22,7 @@
 sh_state_t g_sh;
 
 int main(int argc, char **argv) {
+    (void)setlocale(LC_ALL, "");
     if (!getenv("PATH")) {
         (void)setenv("PATH", "/boot:/bin", 1);
     }

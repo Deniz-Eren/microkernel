@@ -38,9 +38,11 @@ definitions.
 
 ## Environment
 
-The `LANG`, `LC_ALL`, `LC_CTYPE`, and `LC_MESSAGES` variables follow the
-internationalization rules of XBD Chapter 8. They affect the format and contents
-of diagnostic messages. `alias` uses no other environment variables.
+The `LANG`, `LC_ALL`, `LC_CTYPE`, `LC_MESSAGES`, and XSI `NLSPATH` variables
+follow the internationalization rules of XBD Chapter 8. `alias` calls
+`setlocale(LC_ALL, "")` and `catopen("alias", NL_CAT_LOCALE)` so those variables
+affect the format and contents of diagnostic messages. `alias` uses no other
+environment variables.
 
 ## Input and Output
 

@@ -478,12 +478,23 @@ static int scan_word(const char **pp, sh_buf_t *w) {
     return 0;
 }
 
+static int alias_is_blocked(const char *name, const char *const *blocked,
+                            size_t nblocked) {
+    for (size_t i = 0u; i < nblocked; i++) {
+        if (strcmp(name, blocked[i]) == 0) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
 static int sh_lex_internal(const char *src, sh_tokvec_t *out,
-                           const char *blocked_alias, int depth) {
+                           const char *const *blocked, size_t nblocked,
+                           int *cmd_pos_io) {
     const char *p = src;
     struct pending_hd hds[8];
     size_t nhds = 0u;
-    int cmd_pos = 1;
+    int cmd_pos = cmd_pos_io ? *cmd_pos_io : 1;
     int expecting_hd_delim = 0;
     size_t hd_tok_idx = 0u;
     int hd_strip = 0;
@@ -626,22 +637,36 @@ static int sh_lex_internal(const char *src, sh_tokvec_t *out,
             continue;
         }
 
-        /* Alias substitution in command position (with recursion guard). */
-        if (cmd_pos && depth < 8 &&
-            (!blocked_alias || strcmp(text, blocked_alias) != 0) &&
-            strpbrk(text, "'\"\\$") == NULL) {
+        /* Alias substitution in command position (XCU 2.3.1 recursion stack).
+         */
+        int tok_from_alias = 0;
+        if (cmd_pos && strpbrk(text, "'\"\\$") == NULL) {
             const char *aval = sh_alias_get(text);
             if (aval) {
-                size_t alen = strlen(aval);
-                int trail_sp = (alen > 0u && (aval[alen - 1u] == ' ' ||
-                                              aval[alen - 1u] == '\t'));
-                if (sh_lex_internal(aval, out, text, depth + 1) != 0) {
+                if (alias_is_blocked(text, blocked, nblocked)) {
+                    tok_from_alias = 1;
+                } else if (nblocked < 8u) {
+                    const char *next_blk[8];
+                    for (size_t bi = 0u; bi < nblocked; bi++) {
+                        next_blk[bi] = blocked[bi];
+                    }
+                    next_blk[nblocked] = text;
+                    size_t before = out->len;
+                    int inner_cmd_pos = 1;
+                    if (sh_lex_internal(aval, out, next_blk, nblocked + 1u,
+                                        &inner_cmd_pos) != 0) {
+                        free(text);
+                        return -1;
+                    }
+                    size_t alen = strlen(aval);
+                    int trail_sp = (alen > 0u && (aval[alen - 1u] == ' ' ||
+                                                  aval[alen - 1u] == '\t'));
                     free(text);
-                    return -1;
+                    cmd_pos = (out->len == before || trail_sp || inner_cmd_pos)
+                                  ? 1
+                                  : 0;
+                    continue;
                 }
-                free(text);
-                cmd_pos = trail_sp ? 1 : 0;
-                continue;
             }
         }
 
@@ -657,7 +682,10 @@ static int sh_lex_internal(const char *src, sh_tokvec_t *out,
             cmd_pos = 0;
         }
 
-        sh_tok_t wt = {.kind = T_WORD, .io_fd = -1, .text = text};
+        sh_tok_t wt = {.kind = T_WORD,
+                       .io_fd = -1,
+                       .text = text,
+                       .from_alias = tok_from_alias};
         if (tokvec_push(out, wt) != 0) {
             free(text);
             return -1;
@@ -667,14 +695,60 @@ static int sh_lex_internal(const char *src, sh_tokvec_t *out,
     if (nhds > 0u) {
         (void)read_pending_heredocs(&p, out, hds, &nhds);
     }
+    if (cmd_pos_io) {
+        *cmd_pos_io = cmd_pos;
+    }
     return 0;
 }
 
 int sh_lex(const char *src, sh_tokvec_t *out) {
     memset(out, 0, sizeof(*out));
-    if (sh_lex_internal(src, out, NULL, 0) != 0) {
+    int cmd_pos = 1;
+    if (sh_lex_internal(src, out, NULL, 0u, &cmd_pos) != 0) {
         sh_tokvec_free(out);
         return -1;
+    }
+    sh_tok_t eof = {.kind = T_EOF, .io_fd = -1};
+    if (tokvec_push(out, eof) != 0) {
+        sh_tokvec_free(out);
+        return -1;
+    }
+    return 0;
+}
+
+int sh_lex_alias_cmd(const char *name, const char *aval,
+                     const char *const *rest, size_t nrest, int depth,
+                     sh_tokvec_t *out) {
+    (void)depth;
+    memset(out, 0, sizeof(*out));
+    const char *blk[1] = {name};
+    int inner_cmd_pos = 1;
+    if (sh_lex_internal(aval, out, blk, 1u, &inner_cmd_pos) != 0) {
+        sh_tokvec_free(out);
+        return -1;
+    }
+    if (nrest > 0u) {
+        size_t alen = strlen(aval);
+        int trail_sp =
+            (alen > 0u && (aval[alen - 1u] == ' ' || aval[alen - 1u] == '\t'));
+        int rest_cmd_pos =
+            (out->len == 0u || trail_sp || inner_cmd_pos) ? 1 : 0;
+        sh_buf_t b = {0};
+        for (size_t i = 0u; i < nrest; i++) {
+            if ((i > 0u && sh_buf_push(&b, ' ') != 0) ||
+                sh_buf_puts(&b, rest[i]) != 0) {
+                sh_buf_free(&b);
+                sh_tokvec_free(out);
+                return -1;
+            }
+        }
+        int r =
+            sh_lex_internal(b.data ? b.data : "", out, NULL, 0u, &rest_cmd_pos);
+        sh_buf_free(&b);
+        if (r != 0) {
+            sh_tokvec_free(out);
+            return -1;
+        }
     }
     sh_tok_t eof = {.kind = T_EOF, .io_fd = -1};
     if (tokvec_push(out, eof) != 0) {

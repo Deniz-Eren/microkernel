@@ -63,6 +63,7 @@ typedef struct {
     char *text;
     char *heredoc; /* body for T_HEREDOC / T_HEREDOC_STRIP */
     int heredoc_quoted;
+    int from_alias; /* word matched an active blocked alias (XCU 2.3.1) */
 } sh_tok_t;
 
 typedef struct {
@@ -254,6 +255,9 @@ void sh_set_positional(int argc, char **argv);
 
 /* Lexer (lexer.c) */
 int sh_lex(const char *src, sh_tokvec_t *out);
+int sh_lex_alias_cmd(const char *name, const char *aval,
+                     const char *const *rest, size_t nrest, int depth,
+                     sh_tokvec_t *out);
 void sh_tokvec_free(sh_tokvec_t *tv);
 
 /* Parser (parser.c) */

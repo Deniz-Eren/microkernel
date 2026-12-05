@@ -463,6 +463,9 @@ static sh_node_t *parse_command(struct parser *p) {
             if (!seen_word && sh_is_assignment(cur->text)) {
                 (void)sh_vec_push(&n->u.simple.assigns, strdup(cur->text));
             } else {
+                if (!seen_word) {
+                    n->u.simple.from_alias = cur->from_alias;
+                }
                 seen_word = 1;
                 (void)sh_vec_push(&n->u.simple.words, strdup(cur->text));
             }

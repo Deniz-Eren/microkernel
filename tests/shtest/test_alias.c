@@ -33,11 +33,14 @@ int test_alias_posix_interface(void) {
         return -1;
     }
 
-    /* 2. No operands: write every definition in a format that is suitable
-     * for reinput to the shell, and source the captured list. */
+    /* 2. No operands: write every definition in a format suitable for reinput
+     * to the shell, clear all aliases, and restore them from the output. */
     rc = run_sh_capture("alias b='echo beta'; alias a='echo alpha'; "
                         "alias > /tmp/al_list; /boot/cat /tmp/al_list; "
-                        ". /tmp/al_list; b; a; /boot/rm /tmp/al_list",
+                        "unalias -a; "
+                        "while read -r def; do eval \"alias -- $def\"; "
+                        "done < /tmp/al_list; "
+                        "b; a; /boot/rm /tmp/al_list",
                         NULL, 0, out, sizeof(out), &len);
     if (rc != 0 || strstr(out, "a='echo alpha'\n") == NULL ||
         strstr(out, "b='echo beta'\n") == NULL ||
@@ -65,27 +68,65 @@ int test_alias_posix_interface(void) {
         return -1;
     }
 
-    /* 4. No options exist, so -- ends the options and option-like words are
-     * plain names (the Issue 8 xargs example). */
-    rc = run_sh_capture("alias -- -0='-0 '; alias -0; alias -0=ok; alias -0; "
-                        "echo rc=$?",
-                        NULL, 0, out, sizeof(out), &len);
-    if (rc != 0 || strcmp(out, "-0='-0 '\n-0='ok'\nrc=0\n") != 0) {
+    /* 4. No options exist, so -- ends options (with status 0 and empty stderr)
+     * and non-identifier names such as -0 work as operands and commands; empty
+     * alias names (=val) are rejected. */
+    rc = run_sh_capture(
+        "alias -- -0='echo dash0' 2>/tmp/al_dd.err; rc1=$?; "
+        "alias -0; -0; alias -0=ok; alias -0; "
+        "alias -- 2>>/tmp/al_dd.err >/tmp/al_dd.out; rc2=$?; "
+        "/boot/test ! -s /tmp/al_dd.err && echo dd_err_empty; "
+        "/boot/grep -q \"^-0='ok'\\$\" /tmp/al_dd.out && echo dd_listed; "
+        "alias =bad 2>/tmp/al_bad.err; rc3=$?; "
+        "/boot/test -s /tmp/al_bad.err && echo bad_diag; "
+        "/boot/rm /tmp/al_dd.err /tmp/al_dd.out /tmp/al_bad.err; "
+        "echo rcs=$rc1,$rc2,$rc3",
+        NULL, 0, out, sizeof(out), &len);
+    if (rc != 0 || strcmp(out, "-0='echo dash0'\ndash0\n-0='ok'\ndd_err_empty\n"
+                               "dd_listed\nbad_diag\nrcs=0,0,1\n") != 0) {
         printf("[FAIL] shtest alias end-of-options rc=%d out='%s'\n", rc, out);
         return -1;
     }
 
-    /* 5. Empty value, and single-quote output quoting that is suitable for
-     * reinput to the shell. */
-    rc = run_sh_capture("alias e=; alias e; e; echo erc=$?; "
-                        "alias odd='echo a'\\''b'; alias odd > /tmp/al_q; "
-                        ". /tmp/al_q; alias odd; "
-                        "/boot/rm /tmp/al_q; "
+    /* 5. Empty value after a failing command still exits 0; single-quote
+     * escaping survives unalias + eval reinput verbatim. */
+    rc = run_sh_capture("alias e=; alias e; /boot/false; e; echo erc=$?; "
+                        "alias odd='echo \"a'\\''b\"'; "
+                        "saved=$(alias odd); unalias odd; "
+                        "eval \"alias -- $saved\"; odd; alias odd; "
                         "alias dq='echo \"hi there\"'; dq; alias dq",
                         NULL, 0, out, sizeof(out), &len);
-    if (rc != 0 || strcmp(out, "e=''\nerc=0\nodd='echo a'\\''b'\nhi there\n"
-                               "dq='echo \"hi there\"'\n") != 0) {
+    if (rc != 0 || strcmp(out, "e=''\nerc=0\na'b\nodd='echo \"a'\\''b\"'\n"
+                               "hi there\ndq='echo \"hi there\"'\n") != 0) {
         printf("[FAIL] shtest alias quoting rc=%d out='%s'\n", rc, out);
+        return -1;
+    }
+
+    /* 5b. XCU 2.3.1: self-recursion stops after one expansion (both same-list
+     * and lex-time eval), mutual recursion stops, trailing-blank and empty
+     * aliases chain to the next word, and outer redirections + prefix
+     * assignments remain attached to expanded and empty aliases. */
+    rc = run_sh_capture(
+        "alias echo='echo hi'; echo world; eval 'echo eval_ok'; unalias echo; "
+        "alias ma='echo A; mb'; alias mb='echo B; ma'; ma 2>/dev/null; "
+        "echo mrc=$?; "
+        "unalias ma mb; "
+        "alias ch1='echo '; alias ch2='chained'; ch1 ch2; "
+        "alias chA='chB'; alias chB='echo '; alias chC='deep'; chA chC; "
+        "alias emp=; alias nxt='echo after_emp'; emp nxt; "
+        "E_VAR=set_on_emp emp; echo evar=$E_VAR; "
+        "emp > /tmp/al_emp; /boot/test -f /tmp/al_emp && echo emp_redir; "
+        "/boot/rm /tmp/al_emp; "
+        "alias wr='echo redir_ok'; wr > /tmp/al_red; "
+        "/boot/cat /tmp/al_red; /boot/rm /tmp/al_red; "
+        "alias penv='/boot/sh -c \"echo \\$AL_X\"'; "
+        "AL_X=42 penv",
+        NULL, 0, out, sizeof(out), &len);
+    if (rc != 0 ||
+        strcmp(out,
+               "hi world\nhi eval_ok\nA\nB\nmrc=127\nchained\ndeep\n"
+               "after_emp\nevar=set_on_emp\nemp_redir\nredir_ok\n42\n") != 0) {
+        printf("[FAIL] shtest alias xcu231 rc=%d out='%s'\n", rc, out);
         return -1;
     }
 
@@ -113,12 +154,25 @@ int test_alias_posix_interface(void) {
         return -1;
     }
 
-    /* 8. The V1_chap08 internationalization environment variables. */
-    rc = run_sh_capture("export LANG=C LC_ALL=C LC_CTYPE=C LC_MESSAGES=C; "
-                        "alias en='echo env'; en ok",
-                        NULL, 0, out, sizeof(out), &len);
-    if (rc != 0 || strcmp(out, "env ok\n") != 0) {
-        printf("[FAIL] shtest alias env rc=%d out='%s'\n", rc, out);
+    /* 8. V1_chap08 environment variables + live NLSPATH (%L/%N) catalog. */
+    FILE *mf = fopen("/tmp/al_loc.msg", "w");
+    if (!mf) {
+        printf("[FAIL] shtest alias NLSPATH msg open failed\n");
+        return -1;
+    }
+    fputs("$set 1\n1 ALIASLOC %s\n", mf);
+    (void)fclose(mf);
+    rc = run_sh_capture(
+        "/bin/gencat /tmp/al_C.UTF-8_alias.cat /tmp/al_loc.msg && "
+        "export LANG=C LC_ALL= LC_CTYPE=UTF-8 LC_MESSAGES=C.UTF-8 "
+        "NLSPATH=/tmp/al_%L_%N.cat; "
+        "alias en='echo env'; en ok; "
+        "alias no_such_loc 2>/tmp/al_loc.err; echo lrc=$?; "
+        "/boot/cat /tmp/al_loc.err; "
+        "/boot/rm /tmp/al_loc.msg /tmp/al_C.UTF-8_alias.cat /tmp/al_loc.err",
+        NULL, 0, out, sizeof(out), &len);
+    if (rc != 0 || strcmp(out, "env ok\nlrc=1\nALIASLOC no_such_loc\n") != 0) {
+        printf("[FAIL] shtest alias env/NLSPATH rc=%d out='%s'\n", rc, out);
         return -1;
     }
 

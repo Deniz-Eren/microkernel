@@ -22,6 +22,13 @@ a Changelog](https://keepachangelog.com).
 
 ### Changed
 
+- Recorded `BDR_0006` excluding on-target `lex` (`TSK_0145`), `yacc`
+  (`TSK_0234`), and `cflow` (`TSK_0095`) under the host cross-compilation
+  workflow and archived all three tasks as cancelled.
+- Recorded `WDR_0016` selecting Group A CMake cross-compilation ports
+  (`WDR_0012`) for `awk` (`mawk`), `ar`/`nm`/`strip` (GNU `binutils`), and
+  `make` (GNU `make`), and updated `TSK_0083`, `TSK_0086`, `TSK_0156`,
+  `TSK_0168`, and `TSK_0195`.
 - Recorded `BDR_0005` excluding 16 obsolete optional POSIX.1-2024 utilities
   (SCCS `admin`/`delta`/`get`/`prs`/`rmdel`/`sact`/`sccs`/`unget`/`val`/`what`,
   Fortran `asa`, UUCP `uucp`/`uustat`/`uux`, `cxref`, and `talk`) while keeping
@@ -39,6 +46,16 @@ a Changelog](https://keepachangelog.com).
 
 ### Fixed
 
+- Fixed execution-time and lex-time `alias` expansion bugs in `bin/sh/`: added
+  an active alias recursion stack and token-level `from_alias` propagation
+  (`sh.h`, `lexer.c`, `parser.c`, `exec.c`) so lex-time and exec-time passes do
+  not double-expand self-recursive or mutually recursive aliases, threaded
+  `cmd_pos` through `sh_lex_internal` for chained trailing-blank and empty
+  aliases, preserved outer redirections and prefix assignments on empty and
+  expanded aliases, rejected empty alias names (`=val`) in `builtins.c`, allowed
+  non-identifier alias command names such as `-0`, wired `setlocale()` and
+  `catopen("alias", NL_CAT_LOCALE)` for `V1_chap08` `NLSPATH` diagnostics, and
+  strengthened falsifiable checks in `tests/shtest/test_alias.c`.
 - Fixed a use-after-free on special built-in redirection errors in
   `bin/sh/exec.c` (`sh_vec_free(&words)` freed `argv[0]` before
   `sh_is_special_builtin(argv[0])`), fixed empty-file and empty-string `N_LIST`
