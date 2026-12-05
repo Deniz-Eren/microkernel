@@ -2071,6 +2071,7 @@ static int test_getent_nsswitch_locale(void) {
 
 struct cat_run {
     int status;
+    size_t out_len;
     char out[512];
     char err[256];
 };
@@ -2091,6 +2092,7 @@ static int run_cat(char *const argv[], const char *input, struct cat_run *res) {
         return -1;
     }
     res->status = -1;
+    res->out_len = 0u;
     res->out[0] = '\0';
     res->err[0] = '\0';
     pid_t pid = fork();
@@ -2134,6 +2136,7 @@ static int run_cat(char *const argv[], const char *input, struct cat_run *res) {
         }
         n += (size_t)got;
     }
+    res->out_len = n;
     res->out[n] = '\0';
     size_t e = 0;
     while (e < sizeof(res->err) - 1u) {
@@ -2203,6 +2206,29 @@ static int test_cat_utility(void) {
         printf("[FAIL] cat repeated dash st=%d out='%s'\n", r.status, r.out);
         return -1;
     }
+
+    /* 3b. Binary input including NUL bytes copies unchanged. */
+    static const char bin_data[4] = {'a', '\0', 'b', '\n'};
+    int bfd = open("/tmp/cat_bin.dat", O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC,
+                   0644u);
+    if (bfd < 0 || write(bfd, bin_data, sizeof(bin_data)) != 4) {
+        if (bfd >= 0) {
+            (void)close(bfd);
+        }
+        printf("[FAIL] cat binary fixture write failed\n");
+        return -1;
+    }
+    (void)close(bfd);
+    char *argv_bin[] = {"cat", "/tmp/cat_bin.dat", NULL};
+    if (run_cat(argv_bin, NULL, &r) != 0 || r.status != 0 ||
+        r.out_len != sizeof(bin_data) ||
+        memcmp(r.out, bin_data, sizeof(bin_data)) != 0) {
+        printf("[FAIL] cat binary NUL copy st=%d len=%zu\n", r.status,
+               r.out_len);
+        (void)unlink("/tmp/cat_bin.dat");
+        return -1;
+    }
+    (void)unlink("/tmp/cat_bin.dat");
 
     printf("[OK] cat utility operands, stdin, and exit status verified\n");
 
@@ -2315,22 +2341,39 @@ static int test_cat_utility(void) {
         return -1;
     }
 
-    /* 8. V1_chap08 environment variables leave byte output unchanged. */
+    /* 8. V1_chap08 environment variables: locale preserves byte output and
+     * NLSPATH resolves catopen() diagnostic message catalogs. */
+    if (write_text_file("/tmp/cat_loc.msg", "$set 1\n1 CATLOC %s: %s\n") != 0) {
+        printf("[FAIL] cat NLSPATH catalog source write failed\n");
+        return -1;
+    }
+    char gencat_out[128] = {0};
+    if (run_cmd_capture("/bin/gencat /tmp/cat_loc.cat /tmp/cat_loc.msg",
+                        gencat_out, sizeof(gencat_out)) != 0) {
+        printf("[FAIL] cat gencat catalog build failed\n");
+        (void)unlink("/tmp/cat_loc.msg");
+        return -1;
+    }
     (void)setenv("LANG", "C.UTF-8", 1);
     (void)setenv("LC_ALL", "C", 1);
     (void)setenv("LC_CTYPE", "UTF-8", 1);
     (void)setenv("LC_MESSAGES", "C", 1);
-    (void)setenv("NLSPATH", "/tmp/none", 1);
+    (void)setenv("NLSPATH", "/tmp/%N_loc.cat", 1);
     int env_ok = (run_cat(argv_files, NULL, &r) == 0 && r.status == 0 &&
                   strcmp(r.out, "alpha\nbeta\ngamma\n") == 0);
+    char *argv_nlsmiss[] = {"cat", "/tmp/cat_no_such", NULL};
+    int nls_ok = (run_cat(argv_nlsmiss, NULL, &r) == 0 && r.status > 0 &&
+                  strstr(r.err, "CATLOC /tmp/cat_no_such:") != NULL);
     (void)unsetenv("LANG");
     (void)unsetenv("LC_ALL");
     (void)unsetenv("LC_CTYPE");
     (void)unsetenv("LC_MESSAGES");
     (void)unsetenv("NLSPATH");
-    if (!env_ok) {
-        printf("[FAIL] cat with V1_chap08 environment st=%d out='%s'\n",
-               r.status, r.out);
+    (void)unlink("/tmp/cat_loc.msg");
+    (void)unlink("/tmp/cat_loc.cat");
+    if (!env_ok || !nls_ok) {
+        printf("[FAIL] cat with V1_chap08 environment env=%d nls=%d err='%s'\n",
+               env_ok, nls_ok, r.err);
         return -1;
     }
 

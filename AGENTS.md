@@ -44,12 +44,12 @@ Obey these rules on each task before you examine files or start commands:
   fast QEMU debug tests (`--fail-on-fail`, give a unique phrase from the new
   `[OK]` line), and `./scripts/env.sh [--arch arm64] libc-exports [regex]` to
   list exported `libc.so` symbols. Use `./scripts/formatter-agent.sh --fix` for
-  C format and `./scripts/env.sh check-text --fix <path...>` (or `--fix
-  --changed`) for prose and comment packing (do not write ad-hoc Python
-  text-wrapping scripts). Do not write `TSK_` or `RDM_` IDs in C, assembly, or
-  CMake comments (Sphinx rejects planning IDs in code). Start `./scripts/env.sh
-  next-ids` for traceability IDs. Start `./scripts/env.sh check-fast` and
-  `./scripts/env.sh docs` until clean before you start
+  C format and `./scripts/env.sh check-text --fix --changed` (or explicit
+  `<path...>`) for prose, comment packing, and trailing newlines (do not write
+  ad-hoc Python text-wrapping scripts). Do not write `TSK_` or `RDM_` IDs in C,
+  assembly, or CMake comments (Sphinx rejects planning IDs in code). Start
+  `./scripts/env.sh next-ids` for traceability IDs. Start `./scripts/env.sh
+  check-fast` and `./scripts/env.sh docs` until clean before you start
   `./scripts/build-agent.sh` (do not loop `build-agent.sh` to repair prose, STE,
   or docs errors). Use `./scripts/env.sh check-commit-msg --fix
   build/commit-msg.txt` before `git commit`.
@@ -160,8 +160,10 @@ not use `--no-verify`.
 | Push to a remote | No | Yes |
 
 **Build Agent First:** Give build, test, and format tasks to the subagents in
-[docs/agents/](docs/agents/). If the platform has no subagents, start the
-scripts directly. Write only the summary line and errors.
+[docs/agents/](docs/agents/). If the platform has no subagents or does not
+register `docs/agents/` names directly, start the scripts directly or pass
+`docs/agents/build.md` to a generic worker. Write only the summary line and
+errors.
 
 ---
 
@@ -185,6 +187,9 @@ inline for each commit and do not change git config:
 ```bash
 git -c user.name="<name>" -c user.email="<email>" commit -F <message-file>
 ```
+
+In `autonomous` commit mode, add `--no-gpg-sign` so commits do not block on a
+GPG prompt (refer to [docs/skills/git/SKILL.md](docs/skills/git/SKILL.md)).
 
 Each commit message obeys Conventional Commits with an empty line and an
 `Assisted-by:` footer that names the agent and model of the **active session**:
@@ -334,8 +339,9 @@ document.
   command-line utilities, you must update the matching pages and `index.md`
   entries in [docs/manual/](docs/manual/index.md) in the same commit. Follow the
   manual page conventions, STE rules (`CNV_0002`), and goal-oriented original
-  POSIX.1-2024 wording (`BDR_0003`). Keep internal `TSK_` and `RDM_` IDs out of
-  `docs/manual/` so CPack exports stay clean. Refer to
+  POSIX.1-2024 wording (`BDR_0003`). Document only options, signals, and
+  environment variables handled in code, and keep internal `TSK_` and `RDM_` IDs
+  out of `docs/manual/` so CPack exports stay clean. Refer to
   [WDR_0015](docs/00-overview/wdr/WDR_0015.md) and `CNV_0005`.
 - **Mermaid diagrams for concepts and architecture:** When you document a
   subsystem, architecture, protocol, or workflow, add a focused Mermaid diagram

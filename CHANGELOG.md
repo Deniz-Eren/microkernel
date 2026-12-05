@@ -223,6 +223,13 @@ a Changelog](https://keepachangelog.com).
 
 ### Changed
 
+- Enforced `.editorconfig` trailing newlines in `./scripts/env.sh check-text`
+  (both check and `--fix` modes), updated `AGENTS.md` to recommend `check-text
+  --fix --changed` first, clarified the `docs/agents/` subagent fallback, added
+  the `autonomous` `--no-gpg-sign` reminder under Git Protocol, and required
+  `docs/manual/` pages to document only environment variables and options
+  handled in code. Wrapped SSH steps in `tests/boot/test_sshd_e2e.py` to dump
+  guest serial output on `subprocess.TimeoutExpired`.
 - Hardened `scripts/hooks/commit-msg` to verify `Assisted-by:` trailers against
   active session model environment variables or `*_SESSION_FILE` JSONL
   transcripts when present (agent-agnostic, overridable via
@@ -370,6 +377,13 @@ a Changelog](https://keepachangelog.com).
 
 ### Fixed
 
+- Updated `bin/utils/cat.c` to call `setlocale(LC_ALL, "")` and `catopen("cat",
+  NL_CAT_LOCALE)`/`catgets()`/`catclose()` so `LANG`, `LC_ALL`, `LC_CTYPE`,
+  `LC_MESSAGES`, and `NLSPATH` are honored in code, guarded zero-byte `write()`
+  returns, and added binary `NUL`-byte and live `gencat` `NLSPATH` tests in
+  `tests/utilstest/test_utils.c` plus `boot.arm64` expectations in
+  `tests/boot/test_arm64_boot.py`. Updated `docs/manual/utilities/cat.md` to
+  match the implementation.
 - Wired `arch_icache_sync_range()` into `libc/ldso/ldso.c` before `W^X`
   `VMProtect` on executable `PT_LOAD` segments, enabled `SCTLR_EL1.UCT` (bit
   15) and `SCTLR_EL1.UCI` (bit 26) in `kernel/arch/arm64/arch.c` so EL0

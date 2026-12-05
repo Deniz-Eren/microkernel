@@ -31,9 +31,10 @@ at that point in the sequence. `cat` accepts multiple `-` operands and keeps
 
 ## Environment
 
-`cat` considers the `LANG`, `LC_ALL`, `LC_CTYPE`, and `LC_MESSAGES` variables.
-It also considers `NLSPATH` from the XSI option group. This build writes
-diagnostic messages in a fixed format.
+`cat` calls `setlocale(LC_ALL, "")` to honor `LANG`, `LC_ALL`, `LC_CTYPE`, and
+`LC_MESSAGES`. It also calls `catopen("cat", NL_CAT_LOCALE)` so `NLSPATH`
+resolves localized diagnostic message catalogs when present, and falls back to
+English diagnostics when no catalog is installed.
 
 ## Input and Output
 

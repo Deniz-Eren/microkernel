@@ -278,8 +278,30 @@ class SshdEndToEndTests(unittest.TestCase):
                     f"{serial_buf.decode(errors='replace')}",
                 )
 
+                def _run_ssh_step(
+                    label: str,
+                    cmd: list[str],
+                    input_text: str | None = None,
+                    timeout: float = 45.0,
+                ) -> subprocess.CompletedProcess[str]:
+                    try:
+                        return subprocess.run(
+                            cmd,
+                            input=input_text,
+                            capture_output=True,
+                            text=True,
+                            timeout=timeout,
+                        )
+                    except subprocess.TimeoutExpired as exc:
+                        self.fail(
+                            f"ssh {label} timed out after {timeout}s:\n"
+                            f"stdout={exc.stdout!r}\nstderr={exc.stderr!r}\n"
+                            f"serial:\n{serial_buf.decode(errors='replace')}"
+                        )
+
                 # 1. Ed25519 host + client key auth, exec, and install keys.
-                r_ed = subprocess.run(
+                r_ed = _run_ssh_step(
+                    "ed25519 exec",
                     base_ssh
                     + [
                         "-i",
@@ -298,10 +320,7 @@ class SshdEndToEndTests(unittest.TestCase):
                         "/boot/cat >> /mnt/root/.ssh/authorized_keys && "
                         "/boot/chmod 600 /mnt/root/.ssh/authorized_keys",
                     ],
-                    input=f"{ecdsa_pub}\n{rsa_pub}\n",
-                    capture_output=True,
-                    text=True,
-                    timeout=45.0,
+                    input_text=f"{ecdsa_pub}\n{rsa_pub}\n",
                 )
                 self.assertEqual(
                     r_ed.returncode,
@@ -318,7 +337,8 @@ class SshdEndToEndTests(unittest.TestCase):
                 self.assertIn("libc.so => /boot/libc.so (0x", r_ed.stdout)
 
                 # 2. RSA host + client key auth with OpenSSL AES-128-GCM cipher.
-                r_rsa = subprocess.run(
+                r_rsa = _run_ssh_step(
+                    "RSA exec",
                     base_ssh
                     + [
                         "-i",
@@ -336,9 +356,6 @@ class SshdEndToEndTests(unittest.TestCase):
                         "root@127.0.0.1",
                         "/boot/echo RSA_AUTH_OK",
                     ],
-                    capture_output=True,
-                    text=True,
-                    timeout=45.0,
                 )
                 self.assertEqual(
                     r_rsa.returncode,
@@ -350,7 +367,8 @@ class SshdEndToEndTests(unittest.TestCase):
                 self.assertIn("RSA_AUTH_OK", r_rsa.stdout)
 
                 # 3. ECDSA P-256 host + client key auth with ECDH KEX.
-                r_ecdsa = subprocess.run(
+                r_ecdsa = _run_ssh_step(
+                    "ECDSA exec",
                     base_ssh
                     + [
                         "-i",
@@ -368,9 +386,6 @@ class SshdEndToEndTests(unittest.TestCase):
                         "root@127.0.0.1",
                         "/boot/echo ECDSA_AUTH_OK",
                     ],
-                    capture_output=True,
-                    text=True,
-                    timeout=45.0,
                 )
                 self.assertEqual(
                     r_ecdsa.returncode,
@@ -383,7 +398,8 @@ class SshdEndToEndTests(unittest.TestCase):
 
                 # 4. Compressed SSH session (zlib@openssh.com) with bulk echo.
                 payload = "ZLIB_COMPRESS_PAYLOAD_0123456789ABCDEF\n" * 128
-                r_zlib = subprocess.run(
+                r_zlib = _run_ssh_step(
+                    "compressed exec",
                     base_ssh_common
                     + [
                         "-v",
@@ -399,10 +415,7 @@ class SshdEndToEndTests(unittest.TestCase):
                         "root@127.0.0.1",
                         "/boot/cat",
                     ],
-                    input=payload,
-                    capture_output=True,
-                    text=True,
-                    timeout=45.0,
+                    input_text=payload,
                 )
                 self.assertEqual(
                     r_zlib.returncode,

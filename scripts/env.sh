@@ -451,7 +451,43 @@ PY
                 "file paths or --changed." >&2
             exit 2
         fi
-        if python3 "$CHECK_TEXT" --root "$ROOT" "${_args[@]}"; then
+        _text_rc=0
+        python3 "$CHECK_TEXT" --root "$ROOT" "${_args[@]}" || _text_rc=1
+        python3 - "$ROOT" "$_has_fix" "${_args[@]}" <<'PY' || _text_rc=1
+import subprocess
+import sys
+from pathlib import Path
+
+root = Path(sys.argv[1]).resolve()
+fix = sys.argv[2] == "1"
+raw_paths = [a for a in sys.argv[3:] if not a.startswith("-")]
+if raw_paths:
+    targets = [root / p for p in raw_paths]
+else:
+    out = subprocess.check_output(["git", "-C", str(root), "ls-files"],
+                                  text=True)
+    targets = [root / p for p in out.splitlines() if p]
+
+rc = 0
+for path in targets:
+    if not path.is_file():
+        continue
+    try:
+        data = path.read_bytes()
+    except OSError:
+        continue
+    if not data or b"\x00" in data[:8192]:
+        continue
+    if not data.endswith(b"\n"):
+        if fix:
+            path.write_bytes(data + b"\n")
+        else:
+            rel = path.relative_to(root)
+            print(f"{rel}: missing trailing newline (.editorconfig)")
+            rc = 1
+sys.exit(rc)
+PY
+        if [ "$_text_rc" -eq 0 ]; then
             echo "TEXT: PASS"
             exit 0
         else
