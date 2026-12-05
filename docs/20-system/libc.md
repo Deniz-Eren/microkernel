@@ -603,6 +603,19 @@ slash. The exit status must be the status of the last command in `file`, with
 `>0` for a missing operand or an unopenable `file` ({need}`SYS_LIBC_0001`).
 ```
 
+```{swr} Give the POSIX.1-2024 XCU colon special built-in utility
+:id: SWR_LIBC_0045
+:status: active
+:posix: XCU/colon (BASE)
+:derives: SYS_LIBC_0001
+:traces: BDR_0003
+
+The `sh` shell must give the `:` special built-in utility. It must expand each
+argument token and exit with status `0` without using the expansion results or
+running any command. Side effects inside the expansions must still take effect.
+The utility must take no options and produce no output ({need}`SYS_LIBC_0001`).
+```
+
 [xbd-13]:
   https://pubs.opengroup.org/onlinepubs/9799919799/basedefs/V1_chap13.html
 [xbd-14]:

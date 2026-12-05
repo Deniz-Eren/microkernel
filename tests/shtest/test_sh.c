@@ -24,6 +24,7 @@
 /* need:: VER_LIBC_0022 VER_LIBC_0023 VER_LIBC_0024 VER_LIBC_0025 */
 /* need:: VER_LIBC_0026 VER_LIBC_0027 VER_LIBC_0028 VER_PROC_0008 */
 /* need:: VER_PROC_0009 VER_IPC_0010 VER_IPC_0012 VER_LIBC_0042 */
+/* need:: VER_LIBC_0043 */
 
 static void wait_for_vfs(void) {
     struct timespec ts = {.tv_sec = 0, .tv_nsec = 20000000L};
@@ -802,6 +803,53 @@ static int test_dot_posix_interface(void) {
     return 0;
 }
 
+static int test_colon_posix_interface(void) {
+    char out[1024];
+    ssize_t len = 0;
+
+    /* 1. Status, no-op operands, expansions, and set -e continuation. */
+    int rc = run_sh_capture(": ; echo rc=$?; "
+                            ": alpha beta; "
+                            ": /boot/false; echo rc2=$?; "
+                            ": ${COLON_SET:=via_colon}; echo set=$COLON_SET; "
+                            ": $COLON_UNSET; echo rc3=$?; "
+                            "set -e; : ; echo cont=$?",
+                            NULL, 0, out, sizeof(out), &len);
+    if (rc != 0 ||
+        strcmp(out, "rc=0\nrc2=0\nset=via_colon\nrc3=0\ncont=0\n") != 0) {
+        printf("[FAIL] shtest colon statuses rc=%d out='%s'\n", rc, out);
+        return -1;
+    }
+
+    /* 2. Silent output and no stdin consumption. */
+    const char *in = "after-colon\n";
+    rc = run_sh_capture(": silent_arg; : ; read r; echo got=$r", in, strlen(in),
+                        out, sizeof(out), &len);
+    if (rc != 0 || strcmp(out, "got=after-colon\n") != 0) {
+        printf("[FAIL] shtest colon streams rc=%d out='%s'\n", rc, out);
+        return -1;
+    }
+
+    /* 3. EXIT trap still runs after the null command. */
+    rc = run_sh_capture("trap 'echo colon_exit_trap' EXIT; :", NULL, 0, out,
+                        sizeof(out), &len);
+    if (rc != 0 || strcmp(out, "colon_exit_trap\n") != 0) {
+        printf("[FAIL] shtest colon exit trap rc=%d out='%s'\n", rc, out);
+        return -1;
+    }
+
+    /* 4. Async SIGINT: the default disposition kills the shell. */
+    rc = run_sh_kill(": ; sleep 2", SIGINT, 600, out, sizeof(out));
+    if (rc != -1000 - SIGINT) {
+        printf("[FAIL] shtest colon default INT rc=%d out='%s'\n", rc, out);
+        return -1;
+    }
+
+    printf("[OK] sh colon null builtin synopsis, expansion, streams, "
+           "signals, and status verified\n");
+    return 0;
+}
+
 static int test_regex_find_stream_utils(void) {
     char out[1024];
     ssize_t len = 0;
@@ -1330,6 +1378,9 @@ int main(void) {
         return 1;
     }
     if (test_dot_posix_interface() != 0) {
+        return 1;
+    }
+    if (test_colon_posix_interface() != 0) {
         return 1;
     }
     if (test_regex_find_stream_utils() != 0) {

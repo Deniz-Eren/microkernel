@@ -22,6 +22,13 @@ a Changelog](https://keepachangelog.com).
 
 ### Added
 
+- Completed the POSIX.1-2024 XCU `:` special built-in interface (`TSK_0080`).
+  The `shtest` QEMU suite now checks the colon status, argument expansion with
+  assignment side effects, silent output, `stdin` passthrough, `set -e`
+  continuation, and the `EXIT` trap interaction. It covers asynchronous `SIGINT`
+  delivery under the default disposition. The checks use the new `SWR_LIBC_0045`
+  and `VER_LIBC_0043` items. The `colon` manual page now matches the verified
+  behavior.
 - Completed the POSIX.1-2024 XCU `.` special built-in interface (`TSK_0079`).
   `sh` now rejects extra `.` operands with a usage error, and empty shell input
   reports success instead of status 2. The `shtest` QEMU suite now covers the

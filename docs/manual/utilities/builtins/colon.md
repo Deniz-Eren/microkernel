@@ -1,34 +1,36 @@
 # :
 
-Shell special built-in command. Evaluate arguments for side effects and return
-zero.
+Shell special built-in command. Null utility that expands its arguments and
+returns zero.
 
 ## Synopsis
 
 ```sh
-: [argument...]
+:
 ```
 
 ## Description
 
-`:` expands its arguments and exits with status `0` without performing any other
-action.
+`:` (colon) is the null command. It expands each argument token and exits with
+status `0` without using the results or running any command. Assignments and
+other side effects inside the expansions still take effect.
 
 ## Options
 
-Accepts no command-line options in the current build.
+The `:` utility takes no options.
 
 ## Operands
 
-Optional `argument` tokens undergo normal shell expansion.
+None. Extra argument tokens only provide expansion side effects, such as
+`${VAR:=default}`, and the shell never uses their results.
 
 ## Environment
 
-Uses no custom environment variables.
+The utility reads no environment variables of its own.
 
 ## Input and Output
 
-Produces no output.
+The utility produces no output and consumes no `stdin`.
 
 ## Exit Status
 

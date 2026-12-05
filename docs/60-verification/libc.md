@@ -592,3 +592,16 @@ asynchronous `SIGINT` delivery with a trap action and the default disposition.
 It checks the exit status of success, `return`, an empty file, extra operands, a
 missing operand, and a missing file ({need}`SWR_LIBC_0044`).
 ```
+
+```{ver} Test of the POSIX.1-2024 XCU colon special built-in in QEMU
+:id: VER_LIBC_0043
+:status: active
+:tags: integration
+:verifies: SWR_LIBC_0045
+
+The QEMU test harness starts `shtest` (`tests/shtest/test_sh.c`). This test does
+a check of the `:` status, argument expansion with assignment side effects,
+silent output, and `stdin` passthrough. It covers the `set -e` continuation, the
+`EXIT` trap interaction, and asynchronous `SIGINT` delivery under the default
+disposition ({need}`SWR_LIBC_0045`).
+```
