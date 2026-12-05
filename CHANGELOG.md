@@ -20,6 +20,18 @@ a Changelog](https://keepachangelog.com).
 
 ## [Unreleased]
 
+### Fixed
+
+- Closed the remaining POSIX.1-2024 gaps in the `.` and `:` special built-ins.
+  The `.` utility now discards a first `--` argument, finds a readable source
+  through `PATH` without an executable bit, skips unreadable results, and does
+  no search on an explicitly empty `PATH`. A missing operand, extra operands, a
+  missing file, a parse error, or a special built-in redirection error now
+  aborts a non-interactive `sh` per XCU 2.8.1, while an interactive shell writes
+  a diagnostic and continues. The `command` built-in suppresses the abort. The
+  `shtest` QEMU suite covers the new statuses and abort behavior, and the `dot`
+  and `colon` manual pages match the verified behavior.
+
 ### Added
 
 - Completed the POSIX.1-2024 XCU `:` special built-in interface (`TSK_0080`).

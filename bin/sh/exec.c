@@ -345,6 +345,11 @@ static int exec_simple(const sh_node_t *n) {
     /* Special case: bare 'exec' with redirections applies them permanently. */
     if (strcmp(words.items[0], "exec") == 0 && words.len == 1u) {
         int rc = (sh_apply_redirs(n->redirs, n->nredirs) == 0) ? 0 : 1;
+        if (rc != 0 && !g_sh.interactive && !g_sh.via_command) {
+            /* XCU 2.8.1: a redirection error exits a non-interactive shell. */
+            g_sh.should_exit = 1;
+            g_sh.exit_code = rc;
+        }
         sh_vec_free(&words);
         return rc;
     }
@@ -362,6 +367,13 @@ static int exec_simple(const sh_node_t *n) {
         if (n->nredirs > 0u &&
             apply_saved_redirs(n->redirs, n->nredirs, &sf) != 0) {
             sh_vec_free(&words);
+            if (is_bi && sh_is_special_builtin(argv[0]) && !g_sh.interactive &&
+                !g_sh.via_command) {
+                /* XCU 2.8.1: a redirection error exits a non-interactive shell
+                 * for a directly run special built-in. */
+                g_sh.should_exit = 1;
+                g_sh.exit_code = 1;
+            }
             return 1;
         }
         /* Save/apply per-command variable prefixes for non-special built-ins.

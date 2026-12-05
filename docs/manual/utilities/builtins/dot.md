@@ -7,6 +7,7 @@ current shell.
 
 ```sh
 . file
+. -- file
 ```
 
 ## Description
@@ -16,14 +17,23 @@ environment. Variable assignments and function definitions persist after the
 utility finishes. A `return` command ends the sourced file and sets the exit
 status.
 
+A missing operand, extra operands, a file that the shell cannot find, or a parse
+error in the file is a special built-in utility error. A non-interactive `sh`
+aborts on this error. An interactive `sh` writes a diagnostic to `stderr` and
+continues with a non-zero status. The `command` built-in suppresses the abort
+for a dot run through it.
+
 ## Options
 
-The `.` utility takes no options. Each additional operand is a usage error.
+The `.` utility supports no options. A first `--` argument marks the end of
+options and the shell discards it.
 
 ## Operands
 
 `file` names the script file to source. The shell finds `file` through `PATH`
-when `file` contains no slash character.
+when `file` contains no slash character. The shell must find a readable file,
+and the file does not need to be executable. The search skips unreadable
+results. An explicitly empty `PATH` performs no search.
 
 ## Environment
 
@@ -38,8 +48,8 @@ shell. Redirections inside `file` apply to the sourced commands.
 ## Exit Status
 
 Returns the exit status of the last command in `file`. An empty `file` gives
-status `0`. Returns a value greater than zero when the operand is missing, when
-extra operands appear, or when `file` cannot be opened.
+status `0`. Returns `2` for a missing operand, extra operands, or a parse error,
+and `1` when `file` cannot be found or opened.
 
 ## Examples
 

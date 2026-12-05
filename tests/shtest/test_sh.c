@@ -714,6 +714,7 @@ static int test_dot_posix_interface(void) {
         {"/tmp/sh_dot4.sh", ""},
         {"/tmp/sh_dot5.sh", "read ln\necho got=$ln\n"},
         {"/tmp/sh_dot6.sh", "echo wrote-dot > /tmp/sh_dot6.out\n"},
+        {"/tmp/sh_dotbad.sh", "if then else\n"},
         {"/tmp/sh_dotdir/dotsrc.sh", "PW=found_via_path\nDOTEXP=exported\n"},
         {"/tmp/sh_dotsig.sh", "sleep 2\necho sig_done\n"},
     };
@@ -728,35 +729,25 @@ static int test_dot_posix_interface(void) {
         (void)fclose(f);
     }
 
-    /* 1. Synopsis, operands, statuses, PATH, and set -a environment. */
+    /* 1. Synopsis, -- marker, statuses, PATH, and set -a environment. */
     int rc = run_sh_capture(
         ". /tmp/sh_dot1.sh; echo v=$V1; "
         ". /tmp/sh_dot4.sh; echo empty=$?; "
         ". /tmp/sh_dot2.sh; echo last=$?; "
         ". /tmp/sh_dot3.sh; echo ret=$?; echo unreach=$DOT_UNREACH; "
-        ". /tmp/sh_dot1.sh extra 2>/dev/null; echo many=$?; "
-        ". 2>/dev/null; echo noarg=$?; "
-        ". -no-such-file 2>/tmp/sh_dot1.err; echo opt=$?; "
-        ". /tmp/sh_dot_missing 2>/tmp/sh_dot2.err; echo miss=$?; "
+        ". -- /tmp/sh_dot1.sh; echo dd=$V1; "
         "PATH=/tmp/sh_dotdir:$PATH; . dotsrc.sh; echo pw=$PW; "
         "set -a; DOTX=on; . /tmp/sh_dotdir/dotsrc.sh; "
-        "/boot/sh -c 'echo child=$DOTEXP'; "
-        "/boot/cat /tmp/sh_dot1.err /tmp/sh_dot2.err; "
-        "/boot/rm /tmp/sh_dot1.err /tmp/sh_dot2.err",
+        "/boot/sh -c 'echo child=$DOTEXP'",
         NULL, 0, out, sizeof(out), &len);
     if (rc != 0 || strcmp(out, "v=alpha\n"
                                "empty=0\n"
                                "last=1\n"
                                "ret=7\n"
                                "unreach=\n"
-                               "many=2\n"
-                               "noarg=2\n"
-                               "opt=1\n"
-                               "miss=1\n"
+                               "dd=alpha\n"
                                "pw=found_via_path\n"
-                               "child=exported\n"
-                               ".: -no-such-file: not found\n"
-                               ".: /tmp/sh_dot_missing: not found\n") != 0) {
+                               "child=exported\n") != 0) {
         printf("[FAIL] shtest dot statuses/env rc=%d out='%s'\n", rc, out);
         return -1;
     }
@@ -772,7 +763,64 @@ static int test_dot_posix_interface(void) {
         return -1;
     }
 
-    /* 3. Async SIGINT: a trap action runs and sourcing continues. */
+    /* 3. Each direct dot error aborts the non-interactive shell (2.8.1). */
+    rc = run_sh_capture(". /tmp/sh_dot_missing 2>/tmp/sh_dot_e1; "
+                        "echo AFTER=1",
+                        NULL, 0, out, sizeof(out), &len);
+    FILE *ef = fopen("/tmp/sh_dot_e1", "r");
+    char ebuf[128] = {0};
+    size_t en = ef ? fread(ebuf, 1u, sizeof(ebuf) - 1u, ef) : 0u;
+    if (ef) {
+        (void)fclose(ef);
+    }
+    ebuf[en] = '\0';
+    if (rc != 1 || out[0] != '\0' || !strstr(ebuf, "not found")) {
+        printf("[FAIL] shtest dot missing rc=%d out='%s' err='%s'\n", rc, out,
+               ebuf);
+        return -1;
+    }
+    rc = run_sh_capture(". 2>/dev/null; echo AFTER", NULL, 0, out, sizeof(out),
+                        &len);
+    if (rc != 2 || out[0] != '\0') {
+        printf("[FAIL] shtest dot no-operand rc=%d out='%s'\n", rc, out);
+        return -1;
+    }
+    rc = run_sh_capture(". /tmp/sh_dot1.sh extra 2>/dev/null; echo AFTER", NULL,
+                        0, out, sizeof(out), &len);
+    if (rc != 2 || out[0] != '\0') {
+        printf("[FAIL] shtest dot extra-operand rc=%d out='%s'\n", rc, out);
+        return -1;
+    }
+    rc = run_sh_capture(". /tmp/sh_dotbad.sh 2>/dev/null; echo AFTER", NULL, 0,
+                        out, sizeof(out), &len);
+    if (rc != 2 || out[0] != '\0') {
+        printf("[FAIL] shtest dot parse-error rc=%d out='%s'\n", rc, out);
+        return -1;
+    }
+    rc = run_sh_capture("PATH=; . dotsrc.sh 2>/dev/null; echo AFTER", NULL, 0,
+                        out, sizeof(out), &len);
+    if (rc != 1 || out[0] != '\0') {
+        printf("[FAIL] shtest dot empty-PATH rc=%d out='%s'\n", rc, out);
+        return -1;
+    }
+    rc = run_sh_capture(". /tmp/sh_dot1.sh > /no_such_dir_zz/o 2>/dev/null; "
+                        "echo AFTER",
+                        NULL, 0, out, sizeof(out), &len);
+    if (rc != 1 || out[0] != '\0') {
+        printf("[FAIL] shtest dot redir-error rc=%d out='%s'\n", rc, out);
+        return -1;
+    }
+
+    /* 4. command . runs dot without the non-interactive abort. */
+    rc = run_sh_capture("command . /tmp/sh_dot_missing 2>/dev/null; "
+                        "echo aft=$?",
+                        NULL, 0, out, sizeof(out), &len);
+    if (rc != 0 || strcmp(out, "aft=1\n") != 0) {
+        printf("[FAIL] shtest dot via command rc=%d out='%s'\n", rc, out);
+        return -1;
+    }
+
+    /* 5. Async SIGINT: a trap action runs and sourcing continues. */
     rc = run_sh_kill("trap 'echo int_caught' INT; . /tmp/sh_dotsig.sh", SIGINT,
                      600, out, sizeof(out));
     if (rc != 0 || !strstr(out, "int_caught\n") || !strstr(out, "sig_done\n")) {
@@ -780,7 +828,7 @@ static int test_dot_posix_interface(void) {
         return -1;
     }
 
-    /* 4. Async SIGINT: the default disposition kills the shell. */
+    /* 6. Async SIGINT: the default disposition kills the shell. */
     rc = run_sh_kill(". /tmp/sh_dotsig.sh", SIGINT, 600, out, sizeof(out));
     if (rc != -1000 - SIGINT) {
         printf("[FAIL] shtest dot default INT rc=%d out='%s'\n", rc, out);
@@ -794,6 +842,8 @@ static int test_dot_posix_interface(void) {
     (void)unlink("/tmp/sh_dot5.sh");
     (void)unlink("/tmp/sh_dot6.sh");
     (void)unlink("/tmp/sh_dot6.out");
+    (void)unlink("/tmp/sh_dotbad.sh");
+    (void)unlink("/tmp/sh_dot_e1");
     (void)unlink("/tmp/sh_dotdir/dotsrc.sh");
     (void)rmdir("/tmp/sh_dotdir");
     (void)unlink("/tmp/sh_dotsig.sh");
@@ -807,19 +857,41 @@ static int test_colon_posix_interface(void) {
     char out[1024];
     ssize_t len = 0;
 
-    /* 1. Status, no-op operands, expansions, and set -e continuation. */
+    /* 1. Status, no-op operands, expansions, set -e, and assignment
+     * persistence (special built-in). */
     int rc = run_sh_capture(": ; echo rc=$?; "
                             ": alpha beta; "
                             ": /boot/false; echo rc2=$?; "
                             ": ${COLON_SET:=via_colon}; echo set=$COLON_SET; "
                             ": $COLON_UNSET; echo rc3=$?; "
+                            ": -- alpha; echo dd=$?; "
+                            "FOO=bar :; echo foo=$FOO; "
+                            "BAZ=qux /boot/true; echo baz=[$BAZ]; "
                             "set -e; : ; echo cont=$?",
                             NULL, 0, out, sizeof(out), &len);
-    if (rc != 0 ||
-        strcmp(out, "rc=0\nrc2=0\nset=via_colon\nrc3=0\ncont=0\n") != 0) {
+    if (rc != 0 || strcmp(out, "rc=0\nrc2=0\nset=via_colon\nrc3=0\ndd=0\n"
+                               "foo=bar\nbaz=[]\ncont=0\n") != 0) {
         printf("[FAIL] shtest colon statuses rc=%d out='%s'\n", rc, out);
         return -1;
     }
+
+    /* 1b. A redirection error aborts the non-interactive shell (2.8.1). */
+    rc = run_sh_capture(": > /no_such_dir_zz/o 2>/dev/null; echo AFTER", NULL,
+                        0, out, sizeof(out), &len);
+    if (rc != 1 || out[0] != '\0') {
+        printf("[FAIL] shtest colon redir-error rc=%d out='%s'\n", rc, out);
+        return -1;
+    }
+    (void)unlink("/tmp/sh_colon.out");
+    rc = run_sh_capture(": > /tmp/sh_colon.out; echo rc5=$?; "
+                        "/boot/ls -l /tmp/sh_colon.out > /dev/null; "
+                        "echo done=$?",
+                        NULL, 0, out, sizeof(out), &len);
+    if (rc != 0 || strcmp(out, "rc5=0\ndone=0\n") != 0) {
+        printf("[FAIL] shtest colon valid-redir rc=%d out='%s'\n", rc, out);
+        return -1;
+    }
+    (void)unlink("/tmp/sh_colon.out");
 
     /* 2. Silent output and no stdin consumption. */
     const char *in = "after-colon\n";

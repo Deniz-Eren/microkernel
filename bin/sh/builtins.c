@@ -840,25 +840,81 @@ static int builtin_wait(int argc, char **argv) {
     return status;
 }
 
-static int builtin_dot(int argc, char **argv) {
-    if (argc < 2) {
-        fprintf(stderr, ".: filename argument required\n");
-        return 2;
+/* dot_find_file() finds a readable dot source through PATH. The file need not
+ * be executable, and an explicitly empty PATH performs no search. */
+static char *dot_find_file(const char *name) {
+    struct stat st;
+    if (strchr(name, '/') != NULL) {
+        if (stat(name, &st) == 0 && S_ISREG(st.st_mode) &&
+            access(name, R_OK) == 0) {
+            return strdup(name);
+        }
+        return NULL;
     }
-    if (argc > 2) {
-        fprintf(stderr, "usage: . file\n");
-        return 2;
-    }
-    char *path = sh_find_in_path(argv[1], 0);
+    const char *path = sh_var_get("PATH");
     if (!path) {
-        fprintf(stderr, ".: %s: not found\n", argv[1]);
-        return 1;
+        path = "/boot:/bin";
+    }
+    const char *p = path;
+    while (*p != '\0') {
+        const char *colon = strchr(p, ':');
+        size_t len = colon ? (size_t)(colon - p) : strlen(p);
+        char cand[PATH_MAX];
+        if (len == 0u) {
+            (void)strlcpy(cand, name, sizeof(cand));
+        } else if (len + strlen(name) + 2u < sizeof(cand)) {
+            memcpy(cand, p, len);
+            cand[len] = '/';
+            (void)strlcpy(cand + len + 1u, name, sizeof(cand) - len - 1u);
+        } else {
+            cand[0] = '\0';
+        }
+        if (cand[0] != '\0' && stat(cand, &st) == 0 && S_ISREG(st.st_mode) &&
+            access(cand, R_OK) == 0) {
+            return strdup(cand);
+        }
+        if (!colon) {
+            break;
+        }
+        p = colon + 1;
+    }
+    return NULL;
+}
+
+/* sh_dot_error() records the status and aborts a non-interactive shell on a
+ * direct special built-in error (XCU 2.8.1). The command built-in suppresses
+ * the abort. */
+static int sh_dot_error(int status) {
+    if (!g_sh.interactive && !g_sh.via_command) {
+        g_sh.should_exit = 1;
+        g_sh.exit_code = status;
+    }
+    return status;
+}
+
+static int builtin_dot(int argc, char **argv) {
+    int idx = 1;
+    if (idx < argc && strcmp(argv[idx], "--") == 0) {
+        idx++; /* Guideline 10 end-of-options marker. */
+    }
+    if (idx >= argc) {
+        fprintf(stderr, ".: filename argument required\n");
+        return sh_dot_error(2);
+    }
+    if (idx + 1 < argc) {
+        fprintf(stderr, "usage: . file\n");
+        return sh_dot_error(2);
+    }
+    char *path = dot_find_file(argv[idx]);
+    if (!path) {
+        fprintf(stderr, ".: %s: not found\n", argv[idx]);
+        return sh_dot_error(1);
     }
     FILE *fp = fopen(path, "r");
     free(path);
     if (!fp) {
-        perror(argv[1]);
-        return 1;
+        perror(argv[idx]);
+        return sh_dot_error(1);
     }
     sh_buf_t src = {0};
     char chunk[256];
@@ -870,14 +926,32 @@ static int builtin_dot(int argc, char **argv) {
         (void)sh_buf_putn(&src, chunk, n);
     }
     (void)fclose(fp);
+    sh_tokvec_t tv = {0};
+    int lexerr = sh_lex(src.data ? src.data : "", &tv);
+    sh_buf_free(&src);
+    if (lexerr != 0) {
+        sh_tokvec_free(&tv);
+        return sh_dot_error(2);
+    }
+    int perr = 0;
+    sh_node_t *root = sh_parse(&tv, &perr);
+    sh_tokvec_free(&tv);
+    if (perr) {
+        sh_node_free(root);
+        return sh_dot_error(2);
+    }
+    if (!root) {
+        /* An empty file runs no commands and reports success. */
+        return 0;
+    }
     g_sh.dot_depth++;
-    int rc = sh_eval_string(src.data ? src.data : "");
+    int rc = sh_exec_node(root);
     g_sh.dot_depth--;
     if (g_sh.returning) {
         rc = g_sh.return_code;
         g_sh.returning = 0;
     }
-    sh_buf_free(&src);
+    sh_node_free(root);
     return rc;
 }
 
@@ -1062,7 +1136,11 @@ static int builtin_command(int argc, char **argv) {
         }
         return 127;
     }
-    return sh_exec_simple_argv(argc - idx, &argv[idx], 1, def_path);
+    /* A special built-in error under command must not abort the shell. */
+    g_sh.via_command = 1;
+    int rc = sh_exec_simple_argv(argc - idx, &argv[idx], 1, def_path);
+    g_sh.via_command = 0;
+    return rc;
 }
 
 static int builtin_trap(int argc, char **argv) {

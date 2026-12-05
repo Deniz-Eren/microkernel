@@ -199,6 +199,7 @@ typedef struct {
     int opt_noglob;
     int opt_allexport;
     int interactive;
+    int via_command; /* set while the command built-in runs a utility */
     pid_t shell_pgid;
     int should_exit;
     int exit_code;
