@@ -208,6 +208,8 @@ EXPECTATIONS = (
     r"signals, and statuses verified",
     r"\[OK\] sh colon null builtin synopsis, expansion, streams, signals, "
     r"and status verified",
+    r"\[OK\] sh alias builtin operands, options, quoting, environment, "
+    r"streams, signals, and statuses verified",
     r"\[OK\] uname, endian\.h, sched_yield, and times verified",
     r"\[OK\] <dlfcn\.h> ET_DYN W\^X loader, relocations, dladdr, and "
     r"ctor/dtor verified",

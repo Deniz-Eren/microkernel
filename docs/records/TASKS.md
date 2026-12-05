@@ -283,25 +283,6 @@ ASCII, box-drawing, and wide CJK glyphs. Return 0 for control and zero-width
 characters. Add a CTest case that measures a box-drawing line and a CJK string.
 ```
 
-### TSK_0082 — Add `alias` and do tests (POSIX.1-2024)
-
-```{task} Add alias and do tests (POSIX.1-2024)
-:id: TSK_0082
-:status: open
-:traces: BDR_0003, SYS_LIBC_0001, RDM_0012
-
-Add the `alias` utility for full POSIX.1-2024 (Issue 8) compatibility. Add a
-test suite for the full interface in the specification at
-`https://pubs.opengroup.org/onlinepubs/9799919799/utilities/alias.html`. Include
-each command-line option, operand, and synopsis. Make sure that `stdin`,
-`stdout`, `stderr`, input files, output files, and `V1_chap08` environment
-parameters operate correctly. Do a check of asynchronous signal operation and
-the exit status for each condition.
-
-Update `docs/manual/utilities/builtins/alias.md` and
-`docs/manual/utilities/builtins/index.md` using the standard manual template.
-```
-
 ### TSK_0083 — Add `ar` and do tests (POSIX.1-2024)
 
 ```{task} Add ar and do tests (POSIX.1-2024)

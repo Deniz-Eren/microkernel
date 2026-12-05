@@ -108,6 +108,7 @@ struct sh_node {
         struct {
             sh_vec_t assigns;
             sh_vec_t words;
+            int from_alias; /* already alias-expanded at execution time */
         } simple;
         struct {
             sh_node_t **stages;
@@ -200,6 +201,7 @@ typedef struct {
     int opt_allexport;
     int interactive;
     int via_command; /* set while the command built-in runs a utility */
+    int alias_depth; /* active execution-time alias expansions */
     pid_t shell_pgid;
     int should_exit;
     int exit_code;

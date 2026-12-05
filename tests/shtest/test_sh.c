@@ -1235,6 +1235,9 @@ int main(void) {
     if (test_colon_posix_interface() != 0) {
         return 1;
     }
+    if (test_alias_posix_interface() != 0) {
+        return 1;
+    }
     if (test_regex_find_stream_utils() != 0) {
         return 1;
     }

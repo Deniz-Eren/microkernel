@@ -7,4 +7,5 @@
 # SPDX-License-Identifier: MIT
 #
 
-microkernel_add_user_executable(shtest test_sh.c test_dot.c test_colon.c)
+microkernel_add_user_executable(shtest test_sh.c test_dot.c test_colon.c
+                                test_alias.c)

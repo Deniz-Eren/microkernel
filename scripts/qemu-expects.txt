@@ -108,6 +108,7 @@ sh compound grammar, functions, expansions, heredocs, glob, and trap verified
 sh built-ins dot, colon, alias, command, eval, exec, getopts, hash, shift, times verified
 sh dot special builtin synopsis, operands, environment, signals, and statuses verified
 sh colon null builtin synopsis, expansion, streams, signals, and status verified
+sh alias builtin operands, options, quoting, environment, streams, signals, and statuses verified
 XCU utilities grep, sed, find, xargs, expr, and printf verified
 XCU utilities sort, uniq, cut, tr, tail, tee, paste, join, and cksum verified
 XCU utilities diff, cmp, comm, and patch verified

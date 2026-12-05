@@ -211,6 +211,20 @@ void sh_alias_clear(void) {
     }
 }
 
+/* Write one alias as "name='value'" with single quotes escaped so that the
+ * output is suitable for reinput to the shell. */
+static void sh_alias_print(const char *name, const char *val) {
+    printf("%s='", name);
+    for (const char *p = val; *p != '\0'; p++) {
+        if (*p == '\'') {
+            fputs("'\\''", stdout);
+        } else {
+            (void)fputc(*p, stdout);
+        }
+    }
+    fputs("'\n", stdout);
+}
+
 /* ---- Functions ---- */
 
 sh_func_t *sh_func_find(const char *name) {
@@ -1397,25 +1411,29 @@ int sh_run_builtin(int argc, char **argv) {
         return rc;
     }
     if (strcmp(cmd, "alias") == 0) {
-        if (argc == 1) {
+        int idx = 1;
+        if (idx < argc && strcmp(argv[idx], "--") == 0) {
+            idx++;
+        }
+        if (idx >= argc) {
             for (sh_alias_t *a = g_sh.aliases; a; a = a->next) {
-                printf("%s='%s'\n", a->name, a->val);
+                sh_alias_print(a->name, a->val);
             }
             return 0;
         }
         int rc = 0;
-        for (int i = 1; i < argc; i++) {
-            char *eq = strchr(argv[i], '=');
+        for (; idx < argc; idx++) {
+            char *eq = strchr(argv[idx], '=');
             if (eq) {
                 *eq = '\0';
-                sh_alias_set(argv[i], eq + 1);
+                sh_alias_set(argv[idx], eq + 1);
                 *eq = '=';
             } else {
-                const char *v = sh_alias_get(argv[i]);
+                const char *v = sh_alias_get(argv[idx]);
                 if (v) {
-                    printf("%s='%s'\n", argv[i], v);
+                    sh_alias_print(argv[idx], v);
                 } else {
-                    fprintf(stderr, "alias: %s: not found\n", argv[i]);
+                    fprintf(stderr, "alias: %s: not found\n", argv[idx]);
                     rc = 1;
                 }
             }

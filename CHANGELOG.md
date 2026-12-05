@@ -59,6 +59,17 @@ a Changelog](https://keepachangelog.com).
 
 ### Added
 
+- Completed the POSIX.1-2024 XCU `alias` regular built-in interface
+  (`TSK_0082`). `sh` now discards a first `--` argument, writes displayed
+  definitions with single-quote escaping that is suitable for reinput to the
+  shell, and applies an alias definition that runs in one command list to the
+  command words of later commands in the same list through execution-time
+  re-expansion per XCU 2.3.1. The `shtest` QEMU suite covers the operands,
+  options, listing, reinput quoting, subshell inheritance, quoted names, the
+  `V1_chap08` environment variables, `stdin` and `stderr` handling, exit
+  statuses, and the default asynchronous signal disposition under the new
+  `SWR_LIBC_0046` and `VER_LIBC_0044` items. The `alias` manual page matches the
+  verified behavior.
 - Completed the POSIX.1-2024 XCU `:` special built-in interface (`TSK_0080`).
   The `shtest` QEMU suite now checks the colon status, argument expansion with
   assignment side effects, silent output, `stdin` passthrough, `set -e`

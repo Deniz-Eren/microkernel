@@ -299,8 +299,9 @@ with foreground `Ctrl-C` job control:
   and `trap`. Use standard built-ins (`.`, `:`, `alias`, `unalias`, `cd`,
   `command`, `eval`, `exec`, `exit`, `export`, `getopts`, `hash`, `pwd`, `read`,
   `readonly`, `return`, `set`, `shift`, `times`, `ulimit`, `umask`, `unset`,
-  `wait`). The shell also targets Issue 8 `$'...'` syntax, `set -o pipefail`,
-  and `read -d` with custom or NUL delimiters.
+  `wait`). An `alias` definition applies to the command words of later commands
+  in the same command list. The shell also targets Issue 8 `$'...'` syntax, `set
+  -o pipefail`, and `read -d` with custom or NUL delimiters.
 - **Operate on read-only, temporary, and disk-backed files:** Examine, copy,
   move, link, and remove files across `/boot` (`/bin`), `/tmp` (`tmpfs`), and
   disk-backed storage at `/mnt` (`ext2` on `virtio-blk`). Change file modes,

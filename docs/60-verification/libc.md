@@ -605,3 +605,18 @@ silent output, and `stdin` passthrough. It covers the `set -e` continuation, the
 `EXIT` trap interaction, and asynchronous `SIGINT` delivery under the default
 disposition ({need}`SWR_LIBC_0045`).
 ```
+
+```{ver} Test of the POSIX.1-2024 XCU alias regular built-in in QEMU
+:id: VER_LIBC_0044
+:status: active
+:tags: integration
+:verifies: SWR_LIBC_0046
+
+The QEMU test harness starts `shtest` (`tests/shtest/test_alias.c`). This test
+does a check of the definition, redefinition, listing, and name operands, and of
+the `--` end-of-options argument. It covers alias substitution in one command
+list and in subshells, quoted names, and the reinput output quoting. It covers
+the `V1_chap08` environment variables, `stdin` passthrough, and `stderr`
+diagnostics. It checks the exit statuses and the default asynchronous signal
+disposition ({need}`SWR_LIBC_0046`).
+```

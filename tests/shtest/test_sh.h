@@ -14,7 +14,7 @@
 #include <stddef.h>
 #include <sys/types.h>
 
-/* need:: VER_LIBC_0007 VER_LIBC_0042 VER_LIBC_0043 */
+/* need:: VER_LIBC_0007 VER_LIBC_0042 VER_LIBC_0043 VER_LIBC_0044 */
 
 int run_sh_capture(const char *script, const void *stdin_data, size_t stdin_len,
                    char *out, size_t out_cap, ssize_t *out_len);
@@ -23,5 +23,6 @@ int run_sh_kill(const char *script, int sig, int delay_ms, char *out,
 
 int test_dot_posix_interface(void);
 int test_colon_posix_interface(void);
+int test_alias_posix_interface(void);
 
 #endif /* TEST_SH_H */

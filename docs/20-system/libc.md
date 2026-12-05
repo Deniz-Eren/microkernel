@@ -616,6 +616,21 @@ running any command. Side effects inside the expansions must still take effect.
 The utility must take no options and produce no output ({need}`SYS_LIBC_0001`).
 ```
 
+```{swr} Give the POSIX.1-2024 XCU alias regular built-in utility
+:id: SWR_LIBC_0046
+:status: active
+:posix: XCU/alias (BASE)
+:derives: SYS_LIBC_0001
+:traces: BDR_0003
+
+The `sh` shell must give the `alias` regular built-in utility. It must create or
+redefine aliases with `alias-name=string` operands and write the values of
+existing aliases to `stdout`. It must take no options and must accept `--` as
+the end of options. The output format must be `%s=%s\n` with the value quoted
+for reinput to the shell. The exit status must be `0` on success and `>0` when a
+`name` operand has no alias definition ({need}`SYS_LIBC_0001`).
+```
+
 [xbd-13]:
   https://pubs.opengroup.org/onlinepubs/9799919799/basedefs/V1_chap13.html
 [xbd-14]:

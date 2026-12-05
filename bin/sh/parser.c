@@ -665,6 +665,7 @@ sh_node_t *sh_node_clone(const sh_node_t *n) {
     case N_SIMPLE:
         c->u.simple.assigns = clone_vec(&n->u.simple.assigns);
         c->u.simple.words = clone_vec(&n->u.simple.words);
+        c->u.simple.from_alias = n->u.simple.from_alias;
         break;
     case N_PIPELINE:
         c->u.pipe.negated = n->u.pipe.negated;
