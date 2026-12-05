@@ -574,6 +574,20 @@ and `stresstest` images. The arm64 build must gate the unported `blkdrv`,
 {need}`SYS_PROC_0001`).
 ```
 
+```{swr} Give the POSIX.1-2024 XCU cat utility
+:id: SWR_LIBC_0043
+:status: active
+:posix: XCU/cat (BASE)
+:derives: SYS_LIBC_0001
+:traces: BDR_0003
+
+User space must give the isolated Ring 3 `cat` utility. It must read input files
+in sequence and write their bytes to `stdout` in the same sequence. It must
+support the `-u` option, `file` operands, `-` `stdin` operands, and the
+`V1_chap08` environment variables with a `>0` exit status on errors
+({need}`SYS_LIBC_0001`).
+```
+
 [xbd-13]:
   https://pubs.opengroup.org/onlinepubs/9799919799/basedefs/V1_chap13.html
 [xbd-14]:

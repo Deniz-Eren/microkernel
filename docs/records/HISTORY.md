@@ -21,6 +21,25 @@ initial IDs or links.
 :columns: id; title; status; traces as "Traces to"; traces_back as "Traced by"
 ```
 
+### TSK_0093 — Add `cat` and do tests (POSIX.1-2024)
+
+```{task} Add cat and do tests (POSIX.1-2024)
+:id: TSK_0093
+:status: done
+:traces: BDR_0003, SYS_LIBC_0001, RDM_0012
+
+Add the `cat` utility for full POSIX.1-2024 (Issue 8) compatibility. Add a test
+suite for the full interface in the specification at
+`https://pubs.opengroup.org/onlinepubs/9799919799/utilities/cat.html`. Include
+each command-line option, operand, and synopsis. Make sure that `stdin`,
+`stdout`, `stderr`, input files, output files, and `V1_chap08` environment
+parameters operate correctly. Do a check of asynchronous signal operation and
+the exit status for each condition.
+
+Update `docs/manual/utilities/cat.md` and `docs/manual/utilities/index.md` using
+the standard manual template.
+```
+
 ### TSK_0245 — Arm BCM2711 hardware watchdog in arm64 `_start`
 
 ```{task} Arm BCM2711 hardware watchdog in arm64 _start
@@ -38,7 +57,6 @@ verify safe execution under QEMU `-M raspi4b` with `-no-reboot`
 ({need}`ADR_0024`, {need}`WDR_0011`, {need}`SWR_BOOT_0007`,
 {need}`SYS_BOOT_0001`).
 ```
-
 ### TSK_0258 — Enable arm64 Ring 3 sh and dynamically linked bin/ utilities
 
 ```{task} Enable arm64 Ring 3 sh and dynamically linked bin/ utilities

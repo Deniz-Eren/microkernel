@@ -22,12 +22,19 @@ a Changelog](https://keepachangelog.com).
 
 ### Added
 
+- Completed the POSIX.1-2024 XCU `cat` interface (`TSK_0093`). `cat` now parses
+  the standard synopsis `cat [-u] [file...]` with the `-u` option, the `--`
+  option terminator, repeated `-` `stdin` operands, and the `V1_chap08`
+  environment variables. It reports open and read failures on `stderr` and
+  returns a non-zero exit status while copying the remaining operands. The
+  `utilstest` QEMU suite now covers operands, `-u` FIFO writes, error statuses,
+  environment variables, and default signal behavior with the new
+  `VER_LIBC_0041` item.
 - Added the arm64 BCM2711 PM hardware watchdog boot path (`TSK_0245`). The
   `arm64` `_start` now arms the PM watchdog in its first instructions before any
   privilege drop or MMU setup, freestanding `arm64_watchdog_kick()` and
   `arm64_watchdog_reboot_now()` helpers drive the `Device-nGnRnE` window at
   `0xFE100000`, and the generic timer tick refreshes the window once per second.
-
 - Added the arm64 dynamically linked Ring 3 userland (`TSK_0258`). The arm64
   build now links `sh` and every `bin/` utility as `ET_DYN` `PIE` executables
   with `PT_INTERP` `/boot/ld.so` and `DT_NEEDED` `libc.so`, and packs them with

@@ -564,3 +564,17 @@ bytes. It captures `/usr/bin/ldd /usr/bin/tar` output for `libc.so` and
 `PT_INTERP` and `DT_NEEDED` with `llvm-readelf` and of the `boot.tar` entry
 ({need}`SWR_LIBC_0040`).
 ```
+
+```{ver} Test of the POSIX.1-2024 XCU cat utility in QEMU
+:id: VER_LIBC_0041
+:status: active
+:tags: integration
+:verifies: SWR_LIBC_0043
+
+The QEMU test harness starts `utilstest` (`tests/utilstest/test_utils.c`). This
+test does a check of `/bin/cat` `stdin`, `file` operands, and repeated `-`
+operands. It covers the `-u` option with unbuffered FIFO writes, `--`, exit
+statuses, and `stderr` diagnostics. It sets the `V1_chap08` environment
+variables. It also does a check of the default `SIGINT` action and an inherited
+`SIG_IGN` disposition ({need}`SWR_LIBC_0043`).
+```

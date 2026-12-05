@@ -5,41 +5,57 @@ Concatenate and print files to standard output.
 ## Synopsis
 
 ```sh
-cat [file...]
+cat [-u] [file...]
 ```
 
 ## Description
 
-`cat` reads each file in sequence and copies its bytes unchanged to `stdout`.
-With no operands or with `-`, `cat` reads from `stdin`.
+`cat` reads files in sequence and writes their contents to `stdout` in the same
+sequence. With no `file` operands, `cat` reads `stdin`. The asynchronous events
+follow the default behavior, so the default action ends `cat` for signals such
+as `SIGINT`.
 
 ## Options
 
-Accepts no command-line options in the current build.
+| Option | Behavior |
+| --- | --- |
+| `-u` | Write each input byte to `stdout` without delay, as it is read |
+
+This build writes output without buffering with and without `-u`.
 
 ## Operands
 
-`file` lists input paths (use `-` for `stdin`).
+`file` names an input pathname of any file type. The operand `-` reads `stdin`
+at that point in the sequence. `cat` accepts multiple `-` operands and keeps
+`stdin` open between them.
 
 ## Environment
 
-Uses no custom environment variables in the current build.
+`cat` considers the `LANG`, `LC_ALL`, `LC_CTYPE`, and `LC_MESSAGES` variables.
+It also considers `NLSPATH` from the XSI option group. This build writes
+diagnostic messages in a fixed format.
 
 ## Input and Output
 
-Copies raw bytes from inputs to `stdout`. Writes open or read failures to
-`stderr`.
+Input files can be any file type. `stdout` carries only the bytes read from the
+input files. `stderr` carries only diagnostic messages, such as a message for a
+file that `cat` cannot open or read.
 
 ## Exit Status
 
-`0` when all inputs copy cleanly. Non-zero if any file fails to open or read.
+| Value | Meaning |
+| --- | --- |
+| `0` | All input files were output successfully |
+| `>0` | An error occurred |
 
 ## Examples
 
 ```sh
 cat /etc/ld.so.conf
-cat /tmp/a.txt /tmp/b.txt
+cat /tmp/a.txt - /tmp/b.txt > /tmp/all.txt
 ```
+
+The second example copies `stdin` between the two files.
 
 ## See Also
 

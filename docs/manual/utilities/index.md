@@ -29,7 +29,7 @@ official certification.
 - [basename](basename.md): Return the non-directory portion of a pathname.
 - [batch](batch.md): Queue commands for execution when system load permits.
 - [bc](bc.md): Arbitrary-precision arithmetic calculator.
-- [cat](cat.md): Concatenate and print files to standard output.
+- [cat](cat.md): Concatenate and print files to standard output with `-u`.
 - [chgrp](chgrp.md): Change the group ownership of files.
 - [chmod](chmod.md): Change file mode permission bits.
 - [chown](chown.md): Change file owner and optional group.

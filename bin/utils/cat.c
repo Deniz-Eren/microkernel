@@ -16,6 +16,10 @@
 
 /* need:: COMP_LIBC_0005 */
 
+/*
+ * copy_fd() copies one input descriptor to stdout. It writes each chunk as soon
+ * as the read returns, which gives the -u "without delay" behavior.
+ */
 static int copy_fd(int fd) {
     char buf[512];
     for (;;) {
@@ -46,12 +50,22 @@ static int copy_fd(int fd) {
 }
 
 int main(int argc, char **argv) {
-    if (argc <= 1) {
+    int opt;
+    while ((opt = getopt(argc, argv, "u")) != -1) {
+        if (opt != 'u') {
+            return 2;
+        }
+        /* copy_fd() already writes each read chunk without delay. */
+    }
+
+    int status = 0;
+    if (optind >= argc) {
         return copy_fd(STDIN_FILENO);
     }
-    int status = 0;
-    for (int i = 1; i < argc; i++) {
+
+    for (int i = optind; i < argc; i++) {
         if (strcmp(argv[i], "-") == 0) {
+            /* Reuse the open stdin at each '-' operand, no reopen. */
             if (copy_fd(STDIN_FILENO) != 0) {
                 status = 1;
             }
