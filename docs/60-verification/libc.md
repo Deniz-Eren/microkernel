@@ -578,3 +578,17 @@ statuses, and `stderr` diagnostics. It sets the `V1_chap08` environment
 variables. It also does a check of the default `SIGINT` action and an inherited
 `SIG_IGN` disposition ({need}`SWR_LIBC_0043`).
 ```
+
+```{ver} Test of the POSIX.1-2024 XCU dot special built-in in QEMU
+:id: VER_LIBC_0042
+:status: active
+:tags: integration
+:verifies: SWR_LIBC_0044
+
+The QEMU test harness starts `shtest` (`tests/shtest/test_sh.c`). This test does
+a check of the `.` operand, `PATH` lookup, `stdin` passthrough, output files,
+`stderr` diagnostics, and the `set -a` export environment. It covers
+asynchronous `SIGINT` delivery with a trap action and the default disposition.
+It checks the exit status of success, `return`, an empty file, extra operands, a
+missing operand, and a missing file ({need}`SWR_LIBC_0044`).
+```

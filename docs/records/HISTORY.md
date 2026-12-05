@@ -21,6 +21,25 @@ initial IDs or links.
 :columns: id; title; status; traces as "Traces to"; traces_back as "Traced by"
 ```
 
+### TSK_0079 — Add `.` and do tests (POSIX.1-2024)
+
+```{task} Add . and do tests (POSIX.1-2024)
+:id: TSK_0079
+:status: done
+:traces: BDR_0003, SYS_LIBC_0001, RDM_0012
+
+Add the `.` utility for full POSIX.1-2024 (Issue 8) compatibility. Add a test
+suite for the full interface in the specification at
+`https://pubs.opengroup.org/onlinepubs/9799919799/utilities/dot.html`. Include
+each command-line option, operand, and synopsis. Make sure that `stdin`,
+`stdout`, `stderr`, input files, output files, and `V1_chap08` environment
+parameters operate correctly. Do a check of asynchronous signal operation and
+the exit status for each condition.
+
+Update `docs/manual/utilities/builtins/dot.md` and
+`docs/manual/utilities/builtins/index.md` using the standard manual template.
+```
+
 ### TSK_0246 — Add watchdog and uhubctl reboot backends to `tools/hil/`
 
 ```{task} Add watchdog and uhubctl reboot backends to tools/hil/
@@ -36,7 +55,6 @@ configuration in `boards/rpi400.yaml` with `uhubctl` documented as an optional
 alternative. Cover both reboot modes in `tests/hil/test_hil.py`
 ({need}`WDR_0011`, {need}`ADR_0061`, {need}`SWR_BOOT_0008`).
 ```
-
 ### TSK_0093 — Add `cat` and do tests (POSIX.1-2024)
 
 ```{task} Add cat and do tests (POSIX.1-2024)

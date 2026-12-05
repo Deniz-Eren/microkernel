@@ -845,6 +845,10 @@ static int builtin_dot(int argc, char **argv) {
         fprintf(stderr, ".: filename argument required\n");
         return 2;
     }
+    if (argc > 2) {
+        fprintf(stderr, "usage: . file\n");
+        return 2;
+    }
     char *path = sh_find_in_path(argv[1], 0);
     if (!path) {
         fprintf(stderr, ".: %s: not found\n", argv[1]);

@@ -10,6 +10,7 @@
 
 #include <errno.h>
 #include <fcntl.h>
+#include <signal.h>
 #include <stdio.h>
 #include <string.h>
 #include <sys/arch/cpu.h>
@@ -22,7 +23,7 @@
 /* need:: VER_LIBC_0007 VER_LIBC_0018 VER_LIBC_0019 VER_LIBC_0021 */
 /* need:: VER_LIBC_0022 VER_LIBC_0023 VER_LIBC_0024 VER_LIBC_0025 */
 /* need:: VER_LIBC_0026 VER_LIBC_0027 VER_LIBC_0028 VER_PROC_0008 */
-/* need:: VER_PROC_0009 VER_IPC_0010 VER_IPC_0012 */
+/* need:: VER_PROC_0009 VER_IPC_0010 VER_IPC_0012 VER_LIBC_0042 */
 
 static void wait_for_vfs(void) {
     struct timespec ts = {.tv_sec = 0, .tv_nsec = 20000000L};
@@ -646,6 +647,161 @@ static int test_shell_builtins_complete(void) {
     return 0;
 }
 
+/* Run sh, send one signal after a delay, and report the exit or death. */
+static int run_sh_kill(const char *script, int sig, int delay_ms, char *out,
+                       size_t out_cap) {
+    int pfd[2];
+    if (pipe2(pfd, O_CLOEXEC) != 0) {
+        return -1;
+    }
+    pid_t pid = fork();
+    if (pid < 0) {
+        (void)close(pfd[0]);
+        (void)close(pfd[1]);
+        return -1;
+    }
+    if (pid == 0) {
+        (void)dup2(pfd[1], STDOUT_FILENO);
+        (void)close(pfd[0]);
+        (void)close(pfd[1]);
+        char *const argv[] = {"sh", "-c", (char *)script, NULL};
+        (void)execv("/boot/sh", argv);
+        _exit(127);
+    }
+    (void)close(pfd[1]);
+    struct timespec ts = {(time_t)delay_ms / 1000,
+                          (time_t)(delay_ms % 1000) * 1000000L};
+    (void)nanosleep(&ts, NULL);
+    (void)kill(pid, sig);
+
+    size_t got = 0;
+    for (;;) {
+        if (got + 1u < out_cap) {
+            ssize_t n = read(pfd[0], out + got, out_cap - 1u - got);
+            if (n <= 0) {
+                break;
+            }
+            got += (size_t)n;
+        } else {
+            char discard[128];
+            ssize_t n = read(pfd[0], discard, sizeof(discard));
+            if (n <= 0) {
+                break;
+            }
+        }
+    }
+    out[got] = '\0';
+    (void)close(pfd[0]);
+    int st = 0;
+    while (waitpid(pid, &st, 0) < 0 && errno == EINTR) {
+    }
+    if (WIFSIGNALED(st)) {
+        return -1000 - WTERMSIG(st);
+    }
+    return WIFEXITED(st) ? WEXITSTATUS(st) : -1;
+}
+
+static int test_dot_posix_interface(void) {
+    char out[1024];
+    ssize_t len = 0;
+
+    /* Sourced files for operand, status, stdin, and output checks. */
+    static const char *const files[][2] = {
+        {"/tmp/sh_dot1.sh", "V1=alpha\n"},
+        {"/tmp/sh_dot2.sh", "/boot/false\n"},
+        {"/tmp/sh_dot3.sh", "return 7\nDOT_UNREACH=1\n"},
+        {"/tmp/sh_dot4.sh", ""},
+        {"/tmp/sh_dot5.sh", "read ln\necho got=$ln\n"},
+        {"/tmp/sh_dot6.sh", "echo wrote-dot > /tmp/sh_dot6.out\n"},
+        {"/tmp/sh_dotdir/dotsrc.sh", "PW=found_via_path\nDOTEXP=exported\n"},
+        {"/tmp/sh_dotsig.sh", "sleep 2\necho sig_done\n"},
+    };
+    (void)mkdir("/tmp/sh_dotdir", 0755u);
+    for (size_t i = 0u; i < sizeof(files) / sizeof(files[0]); i++) {
+        FILE *f = fopen(files[i][0], "w");
+        if (!f) {
+            printf("[FAIL] shtest dot create %s failed\n", files[i][0]);
+            return -1;
+        }
+        fputs(files[i][1], f);
+        (void)fclose(f);
+    }
+
+    /* 1. Synopsis, operands, statuses, PATH, and set -a environment. */
+    int rc = run_sh_capture(
+        ". /tmp/sh_dot1.sh; echo v=$V1; "
+        ". /tmp/sh_dot4.sh; echo empty=$?; "
+        ". /tmp/sh_dot2.sh; echo last=$?; "
+        ". /tmp/sh_dot3.sh; echo ret=$?; echo unreach=$DOT_UNREACH; "
+        ". /tmp/sh_dot1.sh extra 2>/dev/null; echo many=$?; "
+        ". 2>/dev/null; echo noarg=$?; "
+        ". -no-such-file 2>/tmp/sh_dot1.err; echo opt=$?; "
+        ". /tmp/sh_dot_missing 2>/tmp/sh_dot2.err; echo miss=$?; "
+        "PATH=/tmp/sh_dotdir:$PATH; . dotsrc.sh; echo pw=$PW; "
+        "set -a; DOTX=on; . /tmp/sh_dotdir/dotsrc.sh; "
+        "/boot/sh -c 'echo child=$DOTEXP'; "
+        "/boot/cat /tmp/sh_dot1.err /tmp/sh_dot2.err; "
+        "/boot/rm /tmp/sh_dot1.err /tmp/sh_dot2.err",
+        NULL, 0, out, sizeof(out), &len);
+    if (rc != 0 || strcmp(out, "v=alpha\n"
+                               "empty=0\n"
+                               "last=1\n"
+                               "ret=7\n"
+                               "unreach=\n"
+                               "many=2\n"
+                               "noarg=2\n"
+                               "opt=1\n"
+                               "miss=1\n"
+                               "pw=found_via_path\n"
+                               "child=exported\n"
+                               ".: -no-such-file: not found\n"
+                               ".: /tmp/sh_dot_missing: not found\n") != 0) {
+        printf("[FAIL] shtest dot statuses/env rc=%d out='%s'\n", rc, out);
+        return -1;
+    }
+
+    /* 2. stdin passthrough and output file from the sourced commands. */
+    const char *in = "hello-dot\n";
+    rc = run_sh_capture(". /tmp/sh_dot5.sh; . /tmp/sh_dot6.sh; "
+                        "/boot/cat /tmp/sh_dot6.out; "
+                        "/boot/rm /tmp/sh_dot6.out",
+                        in, strlen(in), out, sizeof(out), &len);
+    if (rc != 0 || strcmp(out, "got=hello-dot\nwrote-dot\n") != 0) {
+        printf("[FAIL] shtest dot stdin/out-file rc=%d out='%s'\n", rc, out);
+        return -1;
+    }
+
+    /* 3. Async SIGINT: a trap action runs and sourcing continues. */
+    rc = run_sh_kill("trap 'echo int_caught' INT; . /tmp/sh_dotsig.sh", SIGINT,
+                     600, out, sizeof(out));
+    if (rc != 0 || !strstr(out, "int_caught\n") || !strstr(out, "sig_done\n")) {
+        printf("[FAIL] shtest dot trap INT rc=%d out='%s'\n", rc, out);
+        return -1;
+    }
+
+    /* 4. Async SIGINT: the default disposition kills the shell. */
+    rc = run_sh_kill(". /tmp/sh_dotsig.sh", SIGINT, 600, out, sizeof(out));
+    if (rc != -1000 - SIGINT) {
+        printf("[FAIL] shtest dot default INT rc=%d out='%s'\n", rc, out);
+        return -1;
+    }
+
+    (void)unlink("/tmp/sh_dot1.sh");
+    (void)unlink("/tmp/sh_dot2.sh");
+    (void)unlink("/tmp/sh_dot3.sh");
+    (void)unlink("/tmp/sh_dot4.sh");
+    (void)unlink("/tmp/sh_dot5.sh");
+    (void)unlink("/tmp/sh_dot6.sh");
+    (void)unlink("/tmp/sh_dot6.out");
+    (void)unlink("/tmp/sh_dotdir/dotsrc.sh");
+    (void)rmdir("/tmp/sh_dotdir");
+    (void)unlink("/tmp/sh_dotsig.sh");
+
+    printf("[OK] sh dot special builtin synopsis, operands, environment, "
+           "signals, and statuses verified\n");
+    return 0;
+}
+
 static int test_regex_find_stream_utils(void) {
     char out[1024];
     ssize_t len = 0;
@@ -1171,6 +1327,9 @@ int main(void) {
         return 1;
     }
     if (test_shell_builtins_complete() != 0) {
+        return 1;
+    }
+    if (test_dot_posix_interface() != 0) {
         return 1;
     }
     if (test_regex_find_stream_utils() != 0) {

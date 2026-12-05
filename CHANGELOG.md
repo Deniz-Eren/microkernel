@@ -22,6 +22,14 @@ a Changelog](https://keepachangelog.com).
 
 ### Added
 
+- Completed the POSIX.1-2024 XCU `.` special built-in interface (`TSK_0079`).
+  `sh` now rejects extra `.` operands with a usage error, and empty shell input
+  reports success instead of status 2. The `shtest` QEMU suite now covers the
+  `.` operand and synopsis, `PATH` lookup, `stdin` passthrough, output files,
+  and `stderr` diagnostics. It covers the `set -a` export environment and
+  asynchronous `SIGINT` delivery with a trap action and the default disposition.
+  It checks every exit-status condition under the new `SWR_LIBC_0044` and
+  `VER_LIBC_0042` items. The `dot` manual page documents the verified behavior.
 - Added the pluggable HIL reboot backends to `tools/hil/` (`TSK_0246`). The new
   `watchdog` backend waits for target hardware watchdog self-reset into
   `RPIBOOT` with `lsusb` re-entry polling, the `uhubctl` backend now toggles

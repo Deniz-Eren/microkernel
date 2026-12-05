@@ -919,10 +919,14 @@ int sh_eval_string(const char *src) {
     int perr = 0;
     sh_node_t *root = sh_parse(&tv, &perr);
     sh_tokvec_free(&tv);
-    if (perr || !root) {
+    if (perr) {
         sh_node_free(root);
         g_sh.last_status = 2;
         return 2;
+    }
+    if (!root) {
+        /* Empty input runs no commands and reports success. */
+        return 0;
     }
     int rc = sh_exec_node(root);
     sh_node_free(root);

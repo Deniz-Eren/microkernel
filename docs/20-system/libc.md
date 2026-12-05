@@ -588,6 +588,21 @@ support the `-u` option, `file` operands, `-` `stdin` operands, and the
 ({need}`SYS_LIBC_0001`).
 ```
 
+```{swr} Give the POSIX.1-2024 XCU dot special built-in utility
+:id: SWR_LIBC_0044
+:status: active
+:posix: XCU/dot (BASE)
+:derives: SYS_LIBC_0001
+:traces: BDR_0003
+
+The `sh` shell must give the `.` special built-in utility. It must read and
+execute commands from `file` in the active shell environment. It must take one
+operand, accept no options, and support `return` inside the sourced file. It
+must find `file` through the `PATH` environment variable when `file` holds no
+slash. The exit status must be the status of the last command in `file`, with
+`>0` for a missing operand or an unopenable `file` ({need}`SYS_LIBC_0001`).
+```
+
 [xbd-13]:
   https://pubs.opengroup.org/onlinepubs/9799919799/basedefs/V1_chap13.html
 [xbd-14]:

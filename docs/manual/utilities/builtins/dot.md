@@ -11,34 +11,41 @@ current shell.
 
 ## Description
 
-`.` (dot) opens `file` (searching `$PATH` if no slash appears) and executes its
-commands in the active `sh` environment.
+`.` (dot) reads commands from `file` and runs them in the active `sh`
+environment. Variable assignments and function definitions persist after the
+utility finishes. A `return` command ends the sourced file and sets the exit
+status.
 
 ## Options
 
-Accepts no command-line options in the current build.
+The `.` utility takes no options. Each additional operand is a usage error.
 
 ## Operands
 
-`file` names the script file to source.
+`file` names the script file to source. The shell finds `file` through `PATH`
+when `file` contains no slash character.
 
 ## Environment
 
-Uses `PATH` when `file` contains no `/` character.
+`PATH` provides the search path for `file` when the operand holds no slash. With
+`set -a`, the shell exports each assignment that the sourced file makes.
 
 ## Input and Output
 
-Executes commands using the active shell streams.
+The sourced commands read `stdin` and write `stdout` and `stderr` of the active
+shell. Redirections inside `file` apply to the sourced commands.
 
 ## Exit Status
 
-Returns the exit status of the last command in `file` (or non-zero if `file`
-cannot be opened).
+Returns the exit status of the last command in `file`. An empty `file` gives
+status `0`. Returns a value greater than zero when the operand is missing, when
+extra operands appear, or when `file` cannot be opened.
 
 ## Examples
 
 ```sh
 . /tmp/env.sh
+echo $DOT_VAL
 ```
 
 ## See Also
