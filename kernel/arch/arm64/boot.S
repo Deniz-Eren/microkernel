@@ -36,6 +36,15 @@
 .set PAGE_4K, 0x1000
 .set BLOCK_2M, 0x200000
 
+/* BCM2711 PM hardware watchdog (BCM2711_PERIPH Sec 1.2): the bus window
+ * 0x7E100000 maps to 0xFE100000. PM_WDOG counts at 65536 ticks/s with a
+ * 20-bit terminal count; PM_RSTC selects a full SoC reset on zero. */
+.set PM_WDOG, 0xFE100024
+.set PM_RSTC, 0xFE10001C
+.set PM_PASSWORD, 0x5A000000  /* upper-byte write key for PM registers */
+.set PM_WDOG_FULL_TIME, 0xFFFFF
+.set PM_RSTC_WRCFG_FULL_RESET, (1 << 5)
+
 .section .text.boot, "ax"
 .balign 8
 
@@ -44,6 +53,20 @@
 _start:
     /* Keep the DTB pointer from the firmware across the privilege drops. */
     mov x19, x0
+    /* Arm the PM hardware watchdog in the first instructions, before any
+     * privilege drop, MMU setup, or peripheral initialization. Every core
+     * repeats the idempotent write pair; a hang in the boot path then
+     * triggers a full SoC reset. The MMU is off, so the physical PM window
+     * answers the stores directly. Both PM registers sit at 4-mod-8
+     * offsets, so the writes must stay 32-bit: the MMU-off default memory
+     * type treats a misaligned store as an alignment fault. */
+    ldr w1, =PM_PASSWORD | PM_WDOG_FULL_TIME
+    ldr x2, =PM_WDOG
+    str w1, [x2]
+    ldr w1, =PM_PASSWORD | PM_RSTC_WRCFG_FULL_RESET
+    ldr x2, =PM_RSTC
+    str w1, [x2]
+    dsb sy
     /* Park every core except CPU 0 (MPIDR Aff0 == 0). */
     mrs x20, mpidr_el1
     ldr x21, =0xFF00FFFFFF

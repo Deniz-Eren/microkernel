@@ -135,3 +135,17 @@ the structure block for `/memory` nodes and `/reserved-memory` children with
 subtracts reserved ranges, and gives the usable map through `arch_boot_mem_map`
 ({need}`ICD_BOOT_0002`, {need}`SWR_BOOT_0009`).
 ```
+
+```{comp} arm64 BCM2711 PM hardware watchdog
+:id: COMP_BOOT_0011
+:status: active
+:refines: ARC_BOOT_0001
+:satisfies: SWR_BOOT_0007
+
+`kernel/arch/arm64/boot.S` arms the BCM2711 PM hardware watchdog (`0xFE10001C`
+and `0xFE100024`) in the first `_start` instructions before any privilege drop
+or MMU setup. `kernel/arch/arm64/watchdog.c` gives `arm64_watchdog_kick()` and
+`arm64_watchdog_reboot_now()`. The boot page tables map `0xFE100000` as
+`Device-nGnRnE`, and the arm64 generic timer tick refreshes the window once per
+second ({need}`ARC_BOOT_0001`, {need}`SWR_BOOT_0007`).
+```

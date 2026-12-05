@@ -21,6 +21,24 @@ initial IDs or links.
 :columns: id; title; status; traces as "Traces to"; traces_back as "Traced by"
 ```
 
+### TSK_0245 — Arm BCM2711 hardware watchdog in arm64 `_start`
+
+```{task} Arm BCM2711 hardware watchdog in arm64 _start
+:id: TSK_0245
+:status: done
+:traces: ADR_0024, WDR_0011, SWR_BOOT_0007, SYS_BOOT_0001
+
+Arm the BCM2711 PM hardware watchdog (`PM_BASE = 0xFE100000`, `PM_RSTC =
+0xFE10001C`, `PM_WDOG = 0xFE100024`) in the first instructions of
+`kernel/arch/arm64/` `_start`. Arm the watchdog before MMU setup,
+privilege-level drop, or peripheral initialization. Map `0xFE100000` as
+`Device-nGnRnE` once the MMU is active. Expose freestanding C17
+`arm64_watchdog_kick(seconds)` and `arm64_watchdog_reboot_now()` helpers and
+verify safe execution under QEMU `-M raspi4b` with `-no-reboot`
+({need}`ADR_0024`, {need}`WDR_0011`, {need}`SWR_BOOT_0007`,
+{need}`SYS_BOOT_0001`).
+```
+
 ### TSK_0258 — Enable arm64 Ring 3 sh and dynamically linked bin/ utilities
 
 ```{task} Enable arm64 Ring 3 sh and dynamically linked bin/ utilities

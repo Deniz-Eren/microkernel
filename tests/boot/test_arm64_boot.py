@@ -63,6 +63,7 @@ from pathlib import Path
 # Ordered regex expectations anchored to [OK] lines and boot banners.
 EXPECTATIONS = (
     r"\[microkernel\] Microkernel \(arm64, ARM64\) booting",
+    r"\[OK\] arm64 PM watchdog armed",
     r"\[OK\] arm64 higher-half kernel image verified",
     r"\[OK\] arm64 W\^X VMSAv8-64 maps verified",
     r"\[OK\] arm64 DTB RAM discovery",

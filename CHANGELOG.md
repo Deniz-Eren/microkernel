@@ -22,6 +22,12 @@ a Changelog](https://keepachangelog.com).
 
 ### Added
 
+- Added the arm64 BCM2711 PM hardware watchdog boot path (`TSK_0245`). The
+  `arm64` `_start` now arms the PM watchdog in its first instructions before any
+  privilege drop or MMU setup, freestanding `arm64_watchdog_kick()` and
+  `arm64_watchdog_reboot_now()` helpers drive the `Device-nGnRnE` window at
+  `0xFE100000`, and the generic timer tick refreshes the window once per second.
+
 - Added the arm64 dynamically linked Ring 3 userland (`TSK_0258`). The arm64
   build now links `sh` and every `bin/` utility as `ET_DYN` `PIE` executables
   with `PT_INTERP` `/boot/ld.so` and `DT_NEEDED` `libc.so`, and packs them with

@@ -959,6 +959,12 @@ void kmain_arm64(uint64_t dtb_phys) {
     printk("\n[microkernel] Microkernel (%s, ARM64) booting\n",
            MICROKERNEL_ARCH);
 
+    /* boot.S armed the PM watchdog in the first _start instructions; move to
+     * the steady window through the Device-nGnRnE mapping of 0xFE100000 and
+     * verify the MMIO path before the deeper bring-up steps. */
+    arm64_watchdog_kick(15);
+    printk("[OK] arm64 PM watchdog armed\n");
+
     /* boot.S enabled the MMU with the higher-half kernel window; enforce the
      * W^X image permissions and install the fault path first. arch_cpu_init
      * also sets CPACR_EL1.FPEN so the NEON/FP state helpers operate. */

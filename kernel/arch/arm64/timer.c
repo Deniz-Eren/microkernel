@@ -46,6 +46,11 @@ void arm64_timer_tick(void) {
                      :
                      : "r"(arm64_counter() + g_timer_interval)
                      : "memory");
+    /* Refresh the PM watchdog once per second; the 15 s window catches total
+     * hangs while the periodic kick keeps live boots safe. */
+    if ((g_timer_ticks % 1000ULL) == 0) {
+        arm64_watchdog_kick(15);
+    }
 }
 
 uint64_t arm64_timer_ticks(void) {

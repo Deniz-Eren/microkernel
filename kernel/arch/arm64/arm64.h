@@ -103,6 +103,13 @@ void arm64_timer_init(void);
 void arm64_timer_tick(void);
 uint64_t arm64_timer_ticks(void);
 
+/* watchdog.c: BCM2711 PM hardware watchdog (0xFE100000, Device-nGnRnE). boot.S
+ * arms the watchdog in the first _start instructions; kick() refreshes the
+ * full-reset window (a zero or oversized seconds value takes the maximum 15 s
+ * window). reboot_now() programs a two-tick window and never returns. */
+void arm64_watchdog_kick(uint32_t seconds);
+void arm64_watchdog_reboot_now(void) __attribute__((noreturn));
+
 /* arch.c */
 void arm64_fatal(const void *frame, uint64_t esr, uint64_t elr, uint64_t far,
                  uint64_t isp) __attribute__((noreturn));
