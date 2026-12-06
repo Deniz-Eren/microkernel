@@ -14,6 +14,7 @@
 #include <stddef.h>
 
 /* need:: VER_LIBC_0008 VER_LIBC_0041 VER_LIBC_0045 VER_LIBC_0047 */
+/* need:: VER_LIBC_0048 */
 
 struct util_run {
     int status;
@@ -32,5 +33,6 @@ int test_cat_utility(void);
 int test_basename_utility(void);
 int test_dirname_utility(void);
 int test_cmp_utility(void);
+int test_cksum_utility(void);
 
 #endif /* TEST_UTILS_H */

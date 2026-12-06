@@ -22,6 +22,9 @@ a Changelog](https://keepachangelog.com).
 
 ### Added
 
+- Added the POSIX.1-2024 XCU `cksum` test suite (`tests/utilstest/test_cksum.c`)
+  with golden-vector, `stdin` operand, `--`, environment, stream, and signal
+  checks under `SWR_LIBC_0050` and `VER_LIBC_0048`.
 - Added `arm64` builds of the sysroot IANA `tzcode` port (`zic`, `zdump`,
   `tzselect`, and zoneinfo data) and the sysroot libarchive `bsdtar` port
   (`tar`) in `cmake/tzcode.cmake` and `cmake/tar.cmake`, with the `tztest` and
@@ -42,6 +45,11 @@ a Changelog](https://keepachangelog.com).
 
 ### Changed
 
+- Reworked `bin/utils/cksum.c` to complete the POSIX.1-2024 (Issue 8) interface
+  with `setlocale`, the `-` stdin operand, `--` operand handling, and `stdout`
+  write-error checks (`TSK_0099`).
+- Rewrote `docs/manual/utilities/cksum.md` against the verified behavior and
+  updated the QEMU expectation lists (`TSK_0099`).
 - Reworked `bin/utils/cmp.c` to complete the POSIX.1-2024 (Issue 8) interface
   with `setlocale` and `catopen` usage diagnostics and `stdout` write-error
   checks (`TSK_0100`).
