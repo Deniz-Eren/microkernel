@@ -660,6 +660,21 @@ portion to `stdout` in the `%s\n` format. It must accept no options except the
 status must be `0` on success and `>0` on any error ({need}`SYS_LIBC_0001`).
 ```
 
+```{swr} Give the POSIX.1-2024 XCU cmp utility
+:id: SWR_LIBC_0049
+:status: active
+:posix: XCU/cmp (BASE)
+:derives: SYS_LIBC_0001
+:traces: BDR_0003
+
+User space must give the isolated Ring 3 `cmp` utility. It must compare two
+input files byte by byte, and the default mode reports the first difference. The
+`-l` option reports each difference and `-s` reports nothing. A `-` operand
+selects `stdin`. It must honor the `V1_chap08` environment variables. The exit
+status must be `0` when the files are identical, `1` when they differ, and `>1`
+on any error ({need}`SYS_LIBC_0001`).
+```
+
 [xbd-13]:
   https://pubs.opengroup.org/onlinepubs/9799919799/basedefs/V1_chap13.html
 [xbd-14]:

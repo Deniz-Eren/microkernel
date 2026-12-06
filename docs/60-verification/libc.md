@@ -654,3 +654,17 @@ pathnames, the null string, and `--`. It covers the unused `stdin`, the
 `%L`, byte-transparent output, exit statuses, and asynchronous signal defaults
 ({need}`SWR_LIBC_0048`).
 ```
+
+```{ver} Test of the POSIX.1-2024 XCU cmp utility in QEMU
+:id: VER_LIBC_0047
+:status: active
+:tags: integration
+:verifies: SWR_LIBC_0049
+
+The QEMU test harness starts `utilstest` (`tests/utilstest/test_cmp.c`). This
+test does a check of the `-l` and `-s` options, the `-` stdin operands, `--`,
+and operand errors. It covers the difference formats, the `EOF` diagnostic, and
+byte-transparent `V1_chap08` output. It also covers `NLSPATH` message catalogs
+with `%N` and `%L`, the closed-stdout write error, exit statuses, and
+asynchronous signal defaults ({need}`SWR_LIBC_0049`).
+```

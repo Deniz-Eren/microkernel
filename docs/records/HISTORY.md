@@ -21,6 +21,25 @@ initial IDs or links.
 :columns: id; title; status; traces as "Traces to"; traces_back as "Traced by"
 ```
 
+### TSK_0100 — Add `cmp` and do tests (POSIX.1-2024)
+
+```{task} Add cmp and do tests (POSIX.1-2024)
+:id: TSK_0100
+:status: done
+:traces: BDR_0003, SYS_LIBC_0001, RDM_0012
+
+Add the `cmp` utility for full POSIX.1-2024 (Issue 8) compatibility. Add a test
+suite for the full interface in the specification at
+`https://pubs.opengroup.org/onlinepubs/9799919799/utilities/cmp.html`. Include
+each command-line option, operand, and synopsis. Make sure that `stdin`,
+`stdout`, `stderr`, input files, output files, and `V1_chap08` environment
+parameters operate correctly. Do a check of asynchronous signal operation and
+the exit status for each condition.
+
+Update `docs/manual/utilities/cmp.md` and `docs/manual/utilities/index.md` using
+the standard manual template.
+```
+
 ### TSK_0259 — Cross-compile zlib and OpenSSL shared libraries for arm64
 
 ```{task} Cross-compile zlib and OpenSSL shared libraries for arm64
@@ -36,7 +55,6 @@ against `AAPCS64` and `AAELF64`. Add QEMU `-M raspi4b` tests (`zlibtest`,
 `openssltest`) and `llvm-readelf` checks ({need}`ADR_0024`, {need}`WDR_0011`,
 {need}`WDR_0012`, {need}`SYS_LIBC_0001`).
 ```
-
 ### TSK_0115 — Add `dirname` and do tests (POSIX.1-2024)
 
 ```{task} Add dirname and do tests (POSIX.1-2024)

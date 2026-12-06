@@ -2219,5 +2219,8 @@ int main(void) {
     if (test_dirname_utility() != 0) {
         return 1;
     }
+    if (test_cmp_utility() != 0) {
+        return 1;
+    }
     return 0;
 }

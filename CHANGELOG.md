@@ -22,6 +22,9 @@ a Changelog](https://keepachangelog.com).
 
 ### Added
 
+- Added the POSIX.1-2024 XCU `cmp` test suite (`tests/utilstest/test_cmp.c`)
+  with option, `stdin` operand, `EOF` diagnostic, `--`, environment, stream, and
+  signal checks under `SWR_LIBC_0049` and `VER_LIBC_0047`.
 - Added the POSIX.1-2024 XCU `dirname` test suite
   (`tests/utilstest/test_dirname.c`) with operand, slash-only, `--`,
   environment, stream, and signal checks under `SWR_LIBC_0048` and
@@ -33,6 +36,11 @@ a Changelog](https://keepachangelog.com).
 
 ### Changed
 
+- Reworked `bin/utils/cmp.c` to complete the POSIX.1-2024 (Issue 8) interface
+  with `setlocale` and `catopen` usage diagnostics and `stdout` write-error
+  checks (`TSK_0100`).
+- Rewrote `docs/manual/utilities/cmp.md` against the verified behavior and
+  updated the QEMU expectation lists (`TSK_0100`).
 - Cross-compiled the shared sysroot zlib (`libz.so.1`) and OpenSSL
   (`libcrypto.so.3`, `libssl.so.3`) libraries for `arm64` with new
   `microkernel-aarch64` OpenSSL Configure targets, installed them into

@@ -13,7 +13,7 @@
 
 #include <stddef.h>
 
-/* need:: VER_LIBC_0008 VER_LIBC_0041 VER_LIBC_0045 */
+/* need:: VER_LIBC_0008 VER_LIBC_0041 VER_LIBC_0045 VER_LIBC_0047 */
 
 struct util_run {
     int status;
@@ -31,5 +31,6 @@ int util_run_cmd_capture(const char *cmd, char *buf, size_t sz);
 int test_cat_utility(void);
 int test_basename_utility(void);
 int test_dirname_utility(void);
+int test_cmp_utility(void);
 
 #endif /* TEST_UTILS_H */
