@@ -193,21 +193,6 @@ exchange on the Pi 400 over `tools/hil/` ({need}`ADR_0024`, {need}`WDR_0011`,
 {need}`SYS_IPC_0001`, {need}`SYS_LIBC_0001`).
 ```
 
-### TSK_0260 — Cross-compile tzcode and tar (bsdtar) for arm64
-
-```{task} Cross-compile tzcode and tar (bsdtar) for arm64
-:id: TSK_0260
-:status: open
-:traces: ADR_0024, WDR_0011, WDR_0012, SYS_LIBC_0001
-
-Extend `cmake/tzcode.cmake` and `cmake/tar.cmake` to build `zic`, `zdump`,
-`tzselect`, zoneinfo data, and `tar` (`bsdtar`) dynamically for `arm64`. Install
-all outputs into `build/arm64/sysroot/` and `build/arm64/boot.tar`. Verify
-`PT_INTERP` and `DT_NEEDED` ABI against `AAPCS64` and `AAELF64`. Add QEMU `-M
-raspi4b` tests (`tztest`, `tartest`) and `libc.tzcode` and `libc.tar` CTests
-({need}`ADR_0024`, {need}`WDR_0011`, {need}`WDR_0012`, {need}`SYS_LIBC_0001`).
-```
-
 ### TSK_0261 — Cross-compile OpenSSH (sshd and ssh-keygen) for arm64
 
 ```{task} Cross-compile OpenSSH (sshd and ssh-keygen) for arm64

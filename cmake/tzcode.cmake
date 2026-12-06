@@ -120,7 +120,8 @@ if(MICROKERNEL_BUILD_TZCODE)
         )
         set_target_properties(${name} PROPERTIES LINK_DEPENDS
             ${MICROKERNEL_USER_DYN_LINKER_SCRIPT})
-        target_link_libraries(${name} PRIVATE "${LIBC_SO_OUT}")
+        target_link_libraries(${name} PRIVATE
+            "${LIBC_SO_OUT}" "${MICROKERNEL_BUILTINS_LIB}")
         add_dependencies(${name} libcso crt0)
         set(sysroot_out "${SYSROOT_DIR}/${sysroot_subdir}/${boot_name}")
         add_custom_command(

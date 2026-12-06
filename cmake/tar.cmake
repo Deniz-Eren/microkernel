@@ -244,7 +244,8 @@ if(MICROKERNEL_BUILD_TAR)
     set_target_properties(bsdtar PROPERTIES LINK_DEPENDS
         ${MICROKERNEL_USER_DYN_LINKER_SCRIPT})
     target_link_libraries(bsdtar PRIVATE
-        "${ZLIB_SO_OUT}" "${LIBC_SO_OUT}")
+        "${ZLIB_SO_OUT}" "${LIBC_SO_OUT}"
+        "${MICROKERNEL_BUILTINS_LIB}")
     add_dependencies(bsdtar libcso zlibso crt0 install_zlib_headers)
 
     set(TAR_SYSROOT_OUT "${SYSROOT_DIR}/usr/bin/tar")

@@ -104,9 +104,12 @@ the timer tick, and the IPC round trip markers. It then loads the static
 `libc.a` runtime (`crt0.o`, `setjmp`, `fenv`, `math`) and verifies `heaptest`,
 `mathtest`, and `simdtest` at `EL0`. It also verifies the shared sysroot
 `libz.so.1`, `libcrypto.so.3`, and `libssl.so.3` libraries with the `zlibtest`
-and `openssltest` verdicts. It also verifies the dynamically linked `sh` and
-`bin/` utilities through `/boot/ld.so` and the shared `libc.so`. The `shtest`,
-`utilstest`, `jobtest`, and `stresstest` verdicts close the run.
+and `openssltest` verdicts. It also verifies the shared sysroot `zic`, `zdump`,
+`tzselect`, and `tar` port binaries with the `tztest` and `tartest` verdicts.
+
+It also verifies the dynamically linked `sh` and `bin/` utilities through
+`/boot/ld.so` and the shared `libc.so`. The `shtest`, `utilstest`, `jobtest`,
+and `stresstest` verdicts close the run.
 
 ### 4. Quality checks and the agent workflow
 

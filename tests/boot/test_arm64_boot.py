@@ -33,18 +33,20 @@ static Ring 3 tests ``ipccli``, ``drvtest``, ``vfstest``, ``socktest``, and
 ``usbtest`` run against that stack with their stdout flowing through
 ``/dev/tty``. The shared sysroot port libraries ``libz.so.1``,
 ``libcrypto.so.3``, and ``libssl.so.3`` load through the dynamic loader stage
-for the ``zlibtest`` and ``openssltest`` verdicts. The static Ring 3 port tests
-``sigtest``, ``proctest``, ``timetest``, ``pthreadtest``, ``forkpipetest``,
-``aiotest``, ``canceltest``, ``libctest``, ``shmtest``, ``ttytest``, and
-``stdiotest`` then exercise the portable signal, fork/execve/COW, timer,
-pthreads, AIO, cancellation, SHM, and stdio core modules; the dynamically linked
-``sh``, ``true``, ``false``, and ``exechelper`` bootfs helpers back the
-``proctest`` and ``forkpipetest``/``stdiotest`` exec and ``system()`` probes.
-The dynamic loader stage maps ``/boot/ld.so`` and the shared ``libc.so`` for the
-dynamically linked ``sh`` and ``bin/`` utilities, and the ``shtest``,
-``utilstest``, ``jobtest``, and ``stresstest`` verdicts close the run. It
-terminates QEMU immediately once every expectation matches or a fatal fault
-appears, and fails on QEMU errors, timeouts, or missing lines.
+for the ``zlibtest`` and ``openssltest`` verdicts, and the shared sysroot port
+binaries ``zic``, ``zdump``, ``tzselect``, and ``tar`` back the ``tztest`` and
+``tartest`` verdicts. The static Ring 3 port tests ``sigtest``, ``proctest``,
+``timetest``, ``pthreadtest``, ``forkpipetest``, ``aiotest``, ``canceltest``,
+``libctest``, ``shmtest``, ``ttytest``, and ``stdiotest`` then exercise the
+portable signal, fork/execve/COW, timer, pthreads, AIO, cancellation, SHM, and
+stdio core modules; the dynamically linked ``sh``, ``true``, ``false``, and
+``exechelper`` bootfs helpers back the ``proctest`` and
+``forkpipetest``/``stdiotest`` exec and ``system()`` probes. The dynamic loader
+stage maps ``/boot/ld.so`` and the shared ``libc.so`` for the dynamically linked
+``sh`` and ``bin/`` utilities, and the ``shtest``, ``utilstest``, ``jobtest``,
+and ``stresstest`` verdicts close the run. It terminates QEMU immediately once
+every expectation matches or a fatal fault appears, and fails on QEMU errors,
+timeouts, or missing lines.
 """
 
 # need:: VER_BOOT_0005 VER_BOOT_0006 VER_BOOT_0008 VER_BOOT_0009 VER_BOOT_0010
@@ -126,6 +128,12 @@ EXPECTATIONS = (
     r"deflate/inflate, gzip, and crc32/adler32 verified",
     r"\[OK\] OpenSSL 3\.0\.15 sysroot libssl\.so\.3/libcrypto\.so\.3 dynamic "
     r"SHA-256, AES-GCM, RSA-2048, ECDSA-P256, Ed25519, and TLS 1\.3 verified",
+    # Shared sysroot tzcode and bsdtar port binaries through the dynamic loader
+    # stage: zic/zdump/tzselect with IANA tzdata, and tar round trips.
+    r"\[OK\] tzcode zic compiled IANA tzdata TZif and zdump/tzselect "
+    r"verified",
+    r"\[OK\] tar \.tar and \.tar\.gz creation, list, extraction, and ldd "
+    r"linkage verified",
     # Static Ring 3 process, signal, SHM, and pthreads port tests over the
     # portable fork/execve/COW, signal, SHM, timer, and futex core modules.
     r"\[OK\] sigaction rejects SIGKILL and SIGSTOP with EINVAL",

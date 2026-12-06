@@ -238,15 +238,13 @@ set_property(GLOBAL APPEND PROPERTY MICROKERNEL_BOOT_MODULES
 set_property(GLOBAL APPEND PROPERTY MICROKERNEL_BOOT_DEPS libcso)
 
 if(MICROKERNEL_BUILD_USERLAND)
-# Group A out-of-tree ports (WDR_0012). zlib and OpenSSL build for x86-64 and
-# arm64; tzcode, tar, and openssh stay x86-64-gated until their arm64 port tasks
-# land (ADR_0024).
+# Group A out-of-tree ports (WDR_0012). zlib, OpenSSL, tzcode, and tar build for
+# x86-64 and arm64; openssh stays x86-64-gated until its arm64 port task lands
+# (ADR_0024).
 include(cmake/zlib.cmake)
 include(cmake/openssl.cmake)
-if(MICROKERNEL_ARCH STREQUAL "x86-64")
 include(cmake/tzcode.cmake)
 include(cmake/tar.cmake)
-endif()
 
 #------------------------------------------------------------------------------
 # Stage 3: Ring 3 servers and test applications
@@ -518,17 +516,17 @@ add_subdirectory(tests/dlsoctest)
 add_subdirectory(tests/dynlibctest)
 add_subdirectory(tests/lddtest)
 add_subdirectory(tests/stresstest)
-# The zlib and OpenSSL sysroot port tests run on x86-64 and arm64.
+# The zlib, OpenSSL, tzcode, and tar sysroot port tests run on x86-64 and arm64.
 add_subdirectory(tests/zlibtest)
 add_subdirectory(tests/openssltest)
-# The virtio block/network/ext2 tests, the remaining Group A port tests, and
-# smptest stay x86-64-gated with their servers and ports (ADR_0024).
+add_subdirectory(tests/tztest)
+add_subdirectory(tests/tartest)
+# The virtio block/network/ext2 tests and smptest stay x86-64-gated with their
+# servers (ADR_0024).
 if(MICROKERNEL_ARCH STREQUAL "x86-64")
 add_subdirectory(tests/blktest)
 add_subdirectory(tests/nettest)
 add_subdirectory(tests/ext2test)
-add_subdirectory(tests/tztest)
-add_subdirectory(tests/tartest)
 add_subdirectory(tests/smptest)
 endif()
 
@@ -900,38 +898,6 @@ if(MICROKERNEL_ARCH STREQUAL "x86-64" AND MICROKERNEL_BUILD_USERLAND
         ipc.sshd_e2e
         PROPERTIES LABELS "ipc;net;ssh"
     )
-    if(MICROKERNEL_BUILD_TZCODE)
-        add_test(
-            NAME libc.tzcode
-            COMMAND
-                "${Python3_EXECUTABLE}"
-                "${CMAKE_SOURCE_DIR}/tests/boot/test_tzcode.py"
-                --sysroot "${SYSROOT_DIR}"
-                --boot-tar "${CMAKE_BINARY_DIR}/boot.tar"
-                --readelf llvm-readelf
-            WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}"
-        )
-        set_tests_properties(
-            libc.tzcode
-            PROPERTIES LABELS "libc"
-        )
-    endif()
-    if(MICROKERNEL_BUILD_TAR)
-        add_test(
-            NAME libc.tar
-            COMMAND
-                "${Python3_EXECUTABLE}"
-                "${CMAKE_SOURCE_DIR}/tests/boot/test_tar.py"
-                --sysroot "${SYSROOT_DIR}"
-                --boot-tar "${CMAKE_BINARY_DIR}/boot.tar"
-                --readelf llvm-readelf
-            WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}"
-        )
-        set_tests_properties(
-            libc.tar
-            PROPERTIES LABELS "libc"
-        )
-    endif()
 endif()
 
 if(MICROKERNEL_BUILD_ZLIB AND MICROKERNEL_BUILD_USERLAND
@@ -968,6 +934,44 @@ if(MICROKERNEL_BUILD_OPENSSL AND MICROKERNEL_BUILD_USERLAND
     )
     set_tests_properties(
         libc.openssl
+        PROPERTIES LABELS "libc"
+    )
+endif()
+
+if(MICROKERNEL_BUILD_TZCODE AND MICROKERNEL_BUILD_USERLAND
+   AND NOT MICROKERNEL_COVERAGE)
+    add_test(
+        NAME libc.tzcode
+        COMMAND
+            "${Python3_EXECUTABLE}"
+            "${CMAKE_SOURCE_DIR}/tests/boot/test_tzcode.py"
+            --sysroot "${SYSROOT_DIR}"
+            --boot-tar "${CMAKE_BINARY_DIR}/boot.tar"
+            --elf-machine "${MICROKERNEL_ELF_MACHINE_NAME}"
+            --readelf llvm-readelf
+        WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}"
+    )
+    set_tests_properties(
+        libc.tzcode
+        PROPERTIES LABELS "libc"
+    )
+endif()
+
+if(MICROKERNEL_BUILD_TAR AND MICROKERNEL_BUILD_USERLAND
+   AND NOT MICROKERNEL_COVERAGE)
+    add_test(
+        NAME libc.tar
+        COMMAND
+            "${Python3_EXECUTABLE}"
+            "${CMAKE_SOURCE_DIR}/tests/boot/test_tar.py"
+            --sysroot "${SYSROOT_DIR}"
+            --boot-tar "${CMAKE_BINARY_DIR}/boot.tar"
+            --elf-machine "${MICROKERNEL_ELF_MACHINE_NAME}"
+            --readelf llvm-readelf
+        WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}"
+    )
+    set_tests_properties(
+        libc.tar
         PROPERTIES LABELS "libc"
     )
 endif()

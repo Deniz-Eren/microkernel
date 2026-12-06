@@ -551,9 +551,11 @@ tables. It reads `/etc/nsswitch.conf` and does a check of `setlocale` and
 The QEMU test harness starts `tztest` (`tests/tztest/test_tz.c`). This test runs
 `/usr/bin/zdump` against pre-populated `/usr/share/zoneinfo` zones, runs
 `/usr/sbin/zic` on upstream `tzdata` `etcetera` and `australasia`, and captures
-`/usr/bin/tzselect` output. CTest `libc.tzcode` (`tests/boot/test_tzcode.py`)
-does a check of dynamic `libc.so` linkage, sysroot `TZif` files, and `boot.tar`
-entries ({need}`SWR_LIBC_0039`).
+`/usr/bin/tzselect` output. The `tests/boot/test_arm64_boot.py` harness starts
+the same test on QEMU `-M raspi4b`. CTest `libc.tzcode`
+(`tests/boot/test_tzcode.py`) does a check of dynamic `libc.so` linkage, the ELF
+machine, sysroot `TZif` files, and `boot.tar` entries for each architecture
+({need}`SWR_LIBC_0039`).
 ```
 
 ```{ver} Ring 3 sysroot libarchive bsdtar verification
@@ -566,9 +568,10 @@ The QEMU test harness starts `tartest` (`tests/tartest/test_tar.c`). This test
 creates a `.tar` and a `.tar.gz` with `/usr/bin/tar`. It checks the `ustar` and
 gzip magic fields, lists members, extracts both archives, and compares member
 bytes. It captures `/usr/bin/ldd /usr/bin/tar` output for `libc.so` and
-`libz.so.1`. CTest `libc.tar` (`tests/boot/test_tar.py`) does a check of
-`PT_INTERP` and `DT_NEEDED` with `llvm-readelf` and of the `boot.tar` entry
-({need}`SWR_LIBC_0040`).
+`libz.so.1`. The `tests/boot/test_arm64_boot.py` harness starts the same test on
+QEMU `-M raspi4b`. CTest `libc.tar` (`tests/boot/test_tar.py`) does a check of
+`PT_INTERP`, `DT_NEEDED`, and the ELF machine with `llvm-readelf` and of the
+`boot.tar` entry for each architecture ({need}`SWR_LIBC_0040`).
 ```
 
 ```{ver} Test of the POSIX.1-2024 XCU cat utility in QEMU

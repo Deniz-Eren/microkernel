@@ -14,7 +14,8 @@ install shared third-party libraries into `build/<arch>/sysroot/usr/lib/` and
 
 These libraries support native ports such as OpenSSH (`sshd`, `ssh-keygen`) and
 `bsdtar` (`tar`), and are available to user programs compiled against the
-sysroot.
+sysroot. The `tzcode` port programs (`zic`, `zdump`, and `tzselect`) and `tar`
+install into `build/<arch>/sysroot/usr/` and `boot.tar` for both architectures.
 
 ## Linking Example
 

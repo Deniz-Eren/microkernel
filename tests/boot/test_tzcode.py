@@ -22,6 +22,7 @@ from pathlib import Path
 
 _SYSROOT = Path("build/x86-64/sysroot")
 _BOOT_TAR = Path("build/x86-64/boot.tar")
+_ELF_MACHINE = "Advanced Micro Devices X86-64"
 _READELF = "llvm-readelf"
 
 
@@ -40,7 +41,10 @@ class TzcodePackagingTests(unittest.TestCase):
                 [_READELF, "-h", "-l", "-d", str(binary)],
                 text=True,
             )
+            # AAELF64/x86-64 SysV PIE ABI: ET_DYN, target machine, PT_INTERP,
+            # and the libc.so DT_NEEDED resolved through /boot/ld.so.
             self.assertIn("Elf file type is DYN", out)
+            self.assertIn(_ELF_MACHINE, out)
             self.assertIn("PIE", out)
             self.assertIn("/boot/ld.so", out)
             self.assertIn("Shared library: [libc.so]", out)
@@ -87,14 +91,16 @@ class TzcodePackagingTests(unittest.TestCase):
 
 
 def main() -> int:
-    global _SYSROOT, _BOOT_TAR, _READELF
+    global _SYSROOT, _BOOT_TAR, _ELF_MACHINE, _READELF
     ap = argparse.ArgumentParser()
     ap.add_argument("--sysroot", default=str(_SYSROOT))
     ap.add_argument("--boot-tar", default=str(_BOOT_TAR))
+    ap.add_argument("--elf-machine", default=_ELF_MACHINE)
     ap.add_argument("--readelf", default=_READELF)
     args, _ = ap.parse_known_args()
     _SYSROOT = Path(args.sysroot)
     _BOOT_TAR = Path(args.boot_tar)
+    _ELF_MACHINE = args.elf_machine
     _READELF = args.readelf
     suite = unittest.defaultTestLoader.loadTestsFromTestCase(
         TzcodePackagingTests

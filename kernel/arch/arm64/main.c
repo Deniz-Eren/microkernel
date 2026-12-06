@@ -835,6 +835,11 @@ static void ipc_monitor_thread(uint64_t arg) {
     arm64_spawn_and_wait("zlibtest");
     arm64_spawn_and_wait("openssltest");
 
+    /* Shared sysroot tzcode and libarchive bsdtar port binaries (zic, zdump,
+     * tzselect, and tar) through the dynamic loader stage. */
+    arm64_spawn_and_wait("tztest");
+    arm64_spawn_and_wait("tartest");
+
     /* Portable core port tests: signals, fork/execve/COW, timers, pthreads,
      * AIO, cancellation, libc Issue 8, SHM, TTY, and buffered stdio. The sh,
      * true, and false bootfs helpers back the proctest system(), popen, and

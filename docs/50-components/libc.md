@@ -519,10 +519,12 @@ status 0 ({need}`ARC_LIBC_0001`, {need}`SWR_LIBC_0037`).
 :satisfies: SWR_LIBC_0039
 
 `cmake/tzcode.cmake` downloads public-domain IANA `tzcode` and `tzdata` `2025b`
-during the CMake build. It compiles `zic` and `zdump` with `-DALL_STATE` as
-`ET_DYN` PIE executables linked to `libc.so`. It generates `tzselect` for
-`/bin/sh`, compiles slim `TZif` zoneinfo files into `/usr/share/zoneinfo`, and
-packs them into `boot.tar` ({need}`ARC_LIBC_0001`, {need}`SWR_LIBC_0039`).
+during the CMake build for `x86-64` and `arm64`. It compiles `zic` and `zdump`
+with `-DALL_STATE` as `ET_DYN` PIE executables linked to `libc.so`. It generates
+`tzselect` for `/bin/sh`, compiles slim `TZif` zoneinfo files into
+`/usr/share/zoneinfo`, and packs them into `boot.tar`. The `libc.tzcode` CTest
+checks the `PT_INTERP` and `DT_NEEDED` ELF ABI for each architecture
+({need}`ARC_LIBC_0001`, {need}`SWR_LIBC_0039`).
 ```
 
 ```{comp} Ring 3 sysroot libarchive bsdtar (tar)
@@ -531,10 +533,11 @@ packs them into `boot.tar` ({need}`ARC_LIBC_0001`, {need}`SWR_LIBC_0039`).
 :refines: ARC_LIBC_0001
 :satisfies: SWR_LIBC_0040
 
-`cmake/tar.cmake` downloads `libarchive` `3.8.2` during the CMake build. It
-compiles the `bsdtar` sources with `cmake/tar_config.h` as one `ET_DYN` PIE
-executable linked to `libc.so` and `libz.so.1`. It installs `/usr/bin/tar` into
-the Ring 3 sysroot, packs `tar` into `boot.tar`, and `vfsserv` makes the
-`/usr/bin/tar` symbolic link to `/boot/tar` ({need}`ARC_LIBC_0001`,
-{need}`SWR_LIBC_0040`).
+`cmake/tar.cmake` downloads `libarchive` `3.8.2` during the CMake build for
+`x86-64` and `arm64`. It compiles the `bsdtar` sources with `cmake/tar_config.h`
+as one `ET_DYN` PIE executable linked to `libc.so` and `libz.so.1`. It installs
+`/usr/bin/tar` into the Ring 3 sysroot, packs `tar` into `boot.tar`, and
+`vfsserv` makes the `/usr/bin/tar` symbolic link to `/boot/tar`. The `libc.tar`
+CTest checks the `PT_INTERP` and `DT_NEEDED` ELF ABI for each architecture
+({need}`ARC_LIBC_0001`, {need}`SWR_LIBC_0040`).
 ```
