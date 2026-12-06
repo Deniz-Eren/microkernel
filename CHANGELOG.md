@@ -59,6 +59,10 @@ a Changelog](https://keepachangelog.com).
 
 ### Fixed
 
+- Appended a trailing newline to `catgets()` usage diagnostics in
+  `bin/utils/basename.c`, switched the `%L` `NLSPATH` test in
+  `tests/utilstest/test_basename.c` to `LC_MESSAGES=C.UTF-8` overriding
+  `LANG=C`, and added a closed-`stdout` write-error test.
 - Fixed execution-time and lex-time `alias` expansion bugs in `bin/sh/`: added
   an active alias recursion stack and token-level `from_alias` propagation
   (`sh.h`, `lexer.c`, `parser.c`, `exec.c`) so lex-time and exec-time passes do

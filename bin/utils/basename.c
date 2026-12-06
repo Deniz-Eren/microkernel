@@ -45,8 +45,8 @@ int main(int argc, char **argv) {
     if (rem < 1 || rem > 2) {
         const char *usage = catgets(catd, BN_MSG_SET, BN_MSG_USAGE,
                                     "basename: usage: basename string "
-                                    "[suffix]\n");
-        (void)fputs(usage, stderr);
+                                    "[suffix]");
+        (void)fprintf(stderr, "%s\n", usage);
         if (catd != (nl_catd)-1) {
             (void)catclose(catd);
         }

@@ -15,6 +15,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
+#include <sys/wait.h>
 #include <unistd.h>
 
 /* need:: VER_LIBC_0045 */
@@ -155,47 +156,68 @@ int test_basename_utility(void) {
         (void)unlink("/tmp/bn_loc.msg");
         return -1;
     }
-    if (mkdir("/tmp/bn_loc_C", 0755u) != 0 ||
-        mkdir("/tmp/bn_loc_C/C", 0755u) != 0) {
+    if (mkdir("/tmp/bn_loc", 0755u) != 0 ||
+        mkdir("/tmp/bn_loc/C.UTF-8", 0755u) != 0) {
         printf("[FAIL] basename NLSPATH locale dir mkdir failed\n");
         (void)unlink("/tmp/bn_loc.msg");
         (void)unlink("/tmp/basename.cat");
-        (void)rmdir("/tmp/bn_loc_C/C");
-        (void)rmdir("/tmp/bn_loc_C");
+        (void)rmdir("/tmp/bn_loc/C.UTF-8");
+        (void)rmdir("/tmp/bn_loc");
         return -1;
     }
     if (util_run_cmd_capture(
-            "/bin/gencat /tmp/bn_loc_C/C/basename.cat /tmp/bn_loc.msg",
+            "/bin/gencat /tmp/bn_loc/C.UTF-8/basename.cat /tmp/bn_loc.msg",
             gencat_out, sizeof(gencat_out)) != 0) {
         printf("[FAIL] basename gencat locale catalog build failed\n");
         (void)unlink("/tmp/bn_loc.msg");
         (void)unlink("/tmp/basename.cat");
-        (void)rmdir("/tmp/bn_loc_C/C");
-        (void)rmdir("/tmp/bn_loc_C");
+        (void)rmdir("/tmp/bn_loc/C.UTF-8");
+        (void)rmdir("/tmp/bn_loc");
         return -1;
     }
 
-    (void)setenv("LC_ALL", "C", 1);
+    (void)unsetenv("LC_ALL");
+    (void)setenv("LANG", "C", 1);
+    (void)setenv("LC_MESSAGES", "C.UTF-8", 1);
     (void)setenv("NLSPATH", "/tmp/%N.cat", 1);
     int nls_ok = (run_bn(e0, NULL, &r) == 0 && r.status > 0 &&
-                  strstr(r.err, "BNLOC usage") != NULL);
-    (void)setenv("NLSPATH", "/tmp/bn_loc_C/%L/%N.cat", 1);
+                  strcmp(r.err, "BNLOC usage\n") == 0);
+    (void)setenv("NLSPATH", "/tmp/bn_loc/%L/%N.cat", 1);
     int nls_l_ok = (run_bn(e0, NULL, &r) == 0 && r.status > 0 &&
-                    strstr(r.err, "BNLOC usage") != NULL);
-    (void)unsetenv("LC_ALL");
+                    strcmp(r.err, "BNLOC usage\n") == 0);
+    (void)unsetenv("LANG");
+    (void)unsetenv("LC_MESSAGES");
     (void)unsetenv("NLSPATH");
     (void)unlink("/tmp/bn_loc.msg");
     (void)unlink("/tmp/basename.cat");
-    (void)unlink("/tmp/bn_loc_C/C/basename.cat");
-    (void)rmdir("/tmp/bn_loc_C/C");
-    (void)rmdir("/tmp/bn_loc_C");
+    (void)unlink("/tmp/bn_loc/C.UTF-8/basename.cat");
+    (void)rmdir("/tmp/bn_loc/C.UTF-8");
+    (void)rmdir("/tmp/bn_loc");
     if (!nls_ok || !nls_l_ok) {
         printf("[FAIL] basename NLSPATH catalog nls=%d nlsL=%d err='%s'\n",
                nls_ok, nls_l_ok, r.err);
         return -1;
     }
 
-    /* 9. An inherited SIG_IGN disposition does not change basename runs. */
+    /* 9. Closed stdout causes a write error and non-zero exit status. */
+    pid_t wp = fork();
+    if (wp < 0) {
+        printf("[FAIL] basename write-error fork failed\n");
+        return -1;
+    }
+    if (wp == 0) {
+        (void)close(STDOUT_FILENO);
+        (void)execv("/bin/basename", a1);
+        _exit(127);
+    }
+    int wst = 0;
+    if (waitpid(wp, &wst, 0) != wp || !WIFEXITED(wst) ||
+        WEXITSTATUS(wst) == 0) {
+        printf("[FAIL] basename closed-stdout status st=0x%x\n", wst);
+        return -1;
+    }
+
+    /* 10. An inherited SIG_IGN disposition does not change basename runs. */
     struct sigaction ig = {0};
     ig.sa_handler = SIG_IGN;
     sigemptyset(&ig.sa_mask);
