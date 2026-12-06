@@ -29,12 +29,13 @@ a Changelog](https://keepachangelog.com).
 
 ### Changed
 
+- Extended `BDR_0006` to exclude on-target `c17` (`TSK_0091`) under the host
+  cross-compilation workflow and archived `TSK_0091` as cancelled.
 - Reworked `bin/utils/basename.c` to follow the POSIX.1-2024 (Issue 8) algorithm
   exactly with in-place pointer steps, removing the `PATH_MAX` buffer limit
   (`TSK_0087`).
 - Rewrote `docs/manual/utilities/basename.md` against the verified behavior and
   updated the QEMU expectation lists (`TSK_0087`).
-
 - Recorded `BDR_0006` excluding on-target `lex` (`TSK_0145`), `yacc`
   (`TSK_0234`), and `cflow` (`TSK_0095`) under the host cross-compilation
   workflow and archived all three tasks as cancelled.

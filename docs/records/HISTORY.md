@@ -21,6 +21,26 @@ initial IDs or links.
 :columns: id; title; status; traces as "Traces to"; traces_back as "Traced by"
 ```
 
+### TSK_0091 — Add `c17` and do tests (POSIX.1-2024)
+
+```{task} Add c17 and do tests (POSIX.1-2024)
+:id: TSK_0091
+:status: cancelled
+:traces: BDR_0003, BDR_0006, SYS_LIBC_0001, RDM_0012
+
+Add the `c17` utility for full POSIX.1-2024 (Issue 8) compatibility. Add a test
+suite for the full interface in the specification at
+`https://pubs.opengroup.org/onlinepubs/9799919799/utilities/c17.html`. Include
+each command-line option, operand, and synopsis. Make sure that `stdin`,
+`stdout`, `stderr`, input files, output files, and `V1_chap08` environment
+parameters operate correctly. Do a check of asynchronous signal operation and
+the exit status for each condition. Because this utility is in the XSI option
+group, put it behind the feature macro.
+
+Update `docs/manual/utilities/c17.md` and `docs/manual/utilities/index.md` using
+the standard manual template.
+```
+
 ### TSK_0087 — Add `basename` and do tests (POSIX.1-2024)
 
 ```{task} Add basename and do tests (POSIX.1-2024)
