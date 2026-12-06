@@ -22,6 +22,11 @@ a Changelog](https://keepachangelog.com).
 
 ### Added
 
+- Added the POSIX.1-2024 XCU `cut` test suite (`tests/utilstest/test_cut.c`)
+  with byte, character, field, delimiter, `stdin`, `--`, environment, stream,
+  and signal checks under `SWR_LIBC_0052` and `VER_LIBC_0050`, and gave `cut`
+  the full XCU interface with strict range list validation, option combination
+  checks, read-error checks, and `stdout` write-failure detection (`TSK_0108`).
 - Added the POSIX.1-2024 XCU `comm` test suite (`tests/utilstest/test_comm.c`)
   with column-format, option, `stdin` operand, `--`, environment, stream, and
   signal checks under `SWR_LIBC_0051` and `VER_LIBC_0049`, and gave `comm` the

@@ -2228,5 +2228,8 @@ int main(void) {
     if (test_comm_utility() != 0) {
         return 1;
     }
+    if (test_cut_utility() != 0) {
+        return 1;
+    }
     return 0;
 }

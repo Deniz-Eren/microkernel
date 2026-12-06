@@ -699,3 +699,17 @@ empty lines, the `V1_chap08` environment variables, byte-transparent output, the
 closed-stdout write error, exit statuses, and asynchronous signal defaults
 ({need}`SWR_LIBC_0051`).
 ```
+
+```{ver} Test of the POSIX.1-2024 XCU cut utility in QEMU
+:id: VER_LIBC_0050
+:status: active
+:tags: integration
+:verifies: SWR_LIBC_0052
+
+The QEMU test harness starts `utilstest` (`tests/utilstest/test_cut.c`). This
+test does a check of the `-b`, `-c`, and `-f` range selections. It covers the
+`-d`, `-s`, and `-n` options, the `stdin` and `-` operands, `--`, and option
+errors. It also covers the `V1_chap08` environment variables, byte-transparent
+output, the closed-stdout write error, exit statuses, and asynchronous signal
+defaults ({need}`SWR_LIBC_0052`).
+```

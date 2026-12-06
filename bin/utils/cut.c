@@ -8,8 +8,9 @@
  *
  */
 
-#include <limits.h>
+#include <locale.h>
 #include <stdio.h>
+#include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
@@ -26,58 +27,72 @@ typedef struct {
 static cut_range_t g_ranges[MAX_RANGES];
 static size_t g_nranges;
 
+/* usage() writes the usage diagnostic to stderr. */
+static void usage(void) {
+    (void)fprintf(stderr, "cut: usage: cut -b list [-n] | -c list | -f list "
+                          "[-d delim] [-s] [file ...]\n");
+}
+
+/* parse_num() reads one positive decimal number at *pp and advances it. */
+static int parse_num(const char **pp, size_t *out) {
+    const char *p = *pp;
+    if (*p < '0' || *p > '9') {
+        return -1;
+    }
+    size_t v = 0u;
+    while (*p >= '0' && *p <= '9') {
+        if (v > SIZE_MAX / 10u) {
+            return -1;
+        }
+        v = v * 10u + (size_t)(*p - '0');
+        p++;
+    }
+    *pp = p;
+    *out = v;
+    return v > 0u ? 0 : -1;
+}
+
+/*
+ * parse_ranges() fills g_ranges with the comma-separated list items. Each item
+ * is n, n-, or n-m with n and m positive and m not less than n. An open-ended
+ * item stores SIZE_MAX as hi. A bad item gives -1.
+ */
 static int parse_ranges(const char *spec) {
     g_nranges = 0u;
     const char *p = spec;
     while (*p != '\0') {
-        while (*p == ',' || *p == ' ' || *p == '\t') {
-            p++;
-        }
-        if (*p == '\0') {
-            break;
-        }
         if (g_nranges >= MAX_RANGES) {
             return -1;
         }
-        size_t lo = 1u;
-        size_t hi = (size_t)-1;
-        if (*p == '-') {
-            p++;
-            char *end = NULL;
-            unsigned long v = strtoul(p, &end, 10);
-            if (end == p || v == 0ul) {
-                return -1;
-            }
-            hi = (size_t)v;
-            p = end;
-        } else {
-            char *end = NULL;
-            unsigned long v = strtoul(p, &end, 10);
-            if (end == p || v == 0ul) {
-                return -1;
-            }
-            lo = (size_t)v;
-            p = end;
-            if (*p == '-') {
-                p++;
-                if (*p >= '0' && *p <= '9') {
-                    unsigned long v2 = strtoul(p, &end, 10);
-                    if (end == p || v2 < lo) {
-                        return -1;
-                    }
-                    hi = (size_t)v2;
-                    p = end;
-                }
-            } else {
-                hi = lo;
-            }
-        }
-        if (*p != '\0' && *p != ',' && *p != ' ' && *p != '\t') {
+        size_t lo = 0u;
+        if (parse_num(&p, &lo) != 0) {
             return -1;
         }
+        size_t hi = lo;
+        int open_end = 0;
+        if (*p == '-') {
+            p++;
+            if (*p >= '0' && *p <= '9') {
+                if (parse_num(&p, &hi) != 0 || hi < lo) {
+                    return -1;
+                }
+            } else {
+                open_end = 1;
+            }
+        }
         g_ranges[g_nranges].lo = lo;
-        g_ranges[g_nranges].hi = hi;
+        g_ranges[g_nranges].hi = open_end ? (size_t)-1 : hi;
         g_nranges++;
+        if (*p == '\0') {
+            break;
+        }
+        if (*p != ',') {
+            return -1;
+        }
+        p++;
+        if (*p == '\0') {
+            return -1; /* trailing comma */
+        }
     }
     return g_nranges > 0u ? 0 : -1;
 }
@@ -91,7 +106,8 @@ static int is_selected(size_t pos) {
     return 0;
 }
 
-static void cut_stream(FILE *fp, int mode, int delim, int suppress) {
+/* cut_stream() cuts one stream and gives 0 on success or -1 on a read error. */
+static int cut_stream(FILE *fp, int mode, char delim, int suppress) {
     char *line = NULL;
     size_t cap = 0u;
     ssize_t n;
@@ -149,58 +165,94 @@ static void cut_stream(FILE *fp, int mode, int delim, int suppress) {
         }
     }
     free(line);
+    return ferror(fp) ? -1 : 0;
 }
 
+/*
+ * main() writes selected byte, character, or field ranges from each input line.
+ * Exactly one of -b, -c, and -f names a range list. The -d option sets a
+ * one-byte delimiter for -f, -s suppresses lines without a delimiter, and -n
+ * applies only to -b. A - operand selects stdin. A leading -- ends option
+ * processing. Option, list, read, and stdout write errors give status 1, and
+ * success gives status 0.
+ */
 int main(int argc, char **argv) {
+    (void)setlocale(LC_ALL, "");
     int mode = 0;
     const char *list = NULL;
-    int delim = '\t';
-    int suppress = 0;
+    char delim = '\t';
+    int have_n = 0;
+    int have_d = 0;
+    int have_s = 0;
     int opt;
+    opterr = 0;
     while ((opt = getopt(argc, argv, "b:c:d:f:ns")) != -1) {
         switch (opt) {
         case 'b':
         case 'c':
         case 'f':
+            if (mode != 0) {
+                usage();
+                return 1;
+            }
             mode = opt;
             list = optarg;
             break;
         case 'd':
+            have_d = 1;
             if (optarg[0] == '\0' || optarg[1] != '\0') {
                 (void)fprintf(stderr, "cut: delimiter must be one byte\n");
                 return 1;
             }
-            delim = (unsigned char)optarg[0];
+            delim = optarg[0];
             break;
         case 'n':
+            have_n = 1;
             break;
         case 's':
-            suppress = 1;
+            have_s = 1;
             break;
         default:
+            usage();
             return 1;
         }
     }
-    if (mode == 0 || !list || parse_ranges(list) != 0) {
-        (void)fprintf(stderr, "cut: invalid list specification\n");
+    if (mode == 0 || (have_n && mode != 'b') ||
+        (mode != 'f' && (have_d || have_s))) {
+        usage();
         return 1;
     }
-    if (optind >= argc) {
-        cut_stream(stdin, mode, delim, suppress);
-        return 0;
+    if (parse_ranges(list) != 0) {
+        usage();
+        return 1;
     }
+    int suppress = have_s;
     int rc = 0;
-    for (int i = optind; i < argc; i++) {
-        FILE *fp = (strcmp(argv[i], "-") == 0) ? stdin : fopen(argv[i], "r");
-        if (!fp) {
-            perror(argv[i]);
+    if (optind >= argc) {
+        if (cut_stream(stdin, mode, delim, suppress) != 0) {
+            perror("stdin");
             rc = 1;
-            continue;
         }
-        cut_stream(fp, mode, delim, suppress);
-        if (fp != stdin) {
-            (void)fclose(fp);
+    } else {
+        for (int i = optind; i < argc; i++) {
+            FILE *fp =
+                (strcmp(argv[i], "-") == 0) ? stdin : fopen(argv[i], "r");
+            if (!fp) {
+                perror(argv[i]);
+                rc = 1;
+                continue;
+            }
+            if (cut_stream(fp, mode, delim, suppress) != 0) {
+                perror(argv[i]);
+                rc = 1;
+            }
+            if (fp != stdin) {
+                (void)fclose(fp);
+            }
         }
+    }
+    if (ferror(stdout) != 0 || fflush(stdout) != 0) {
+        rc = 1;
     }
     return rc;
 }
