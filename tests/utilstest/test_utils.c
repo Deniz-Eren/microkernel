@@ -2225,5 +2225,8 @@ int main(void) {
     if (test_cksum_utility() != 0) {
         return 1;
     }
+    if (test_comm_utility() != 0) {
+        return 1;
+    }
     return 0;
 }

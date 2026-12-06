@@ -8,6 +8,7 @@
  *
  */
 
+#include <locale.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -15,10 +16,16 @@
 
 /* need:: COMP_LIBC_0021 */
 
+/* usage() writes the usage diagnostic to stderr. */
+static void usage(void) {
+    (void)fprintf(stderr, "comm: usage: comm [-1 | -2 | -3] file1 file2\n");
+}
+
+/* read_next_line() returns 1 for a line, 0 at EOF, and -1 on a read error. */
 static int read_next_line(FILE *fp, char **buf, size_t *cap, size_t *len_out) {
     ssize_t n = getline(buf, cap, fp);
     if (n < 0) {
-        return 0;
+        return ferror(fp) ? -1 : 0;
     }
     size_t len = (size_t)n;
     if (len > 0u && (*buf)[len - 1u] == '\n') {
@@ -45,11 +52,19 @@ static void emit_col(int col, const char *s, int s1, int s2, int s3) {
     (void)putchar('\n');
 }
 
+/*
+ * main() compares two sorted files line by line and writes the three columns.
+ * The -1, -2, and -3 options suppress one output column each. A - operand
+ * selects stdin. A leading -- ends option processing. Open, read, and stdout
+ * write errors and operand errors give status 2, and success gives status 0.
+ */
 int main(int argc, char **argv) {
+    (void)setlocale(LC_ALL, "");
     int s1 = 0;
     int s2 = 0;
     int s3 = 0;
     int opt;
+    opterr = 0;
     while ((opt = getopt(argc, argv, "123")) != -1) {
         if (opt == '1') {
             s1 = 1;
@@ -58,12 +73,13 @@ int main(int argc, char **argv) {
         } else if (opt == '3') {
             s3 = 1;
         } else {
-            return 1;
+            usage();
+            return 2;
         }
     }
     if (argc - optind != 2) {
-        (void)fprintf(stderr, "comm: expected two file operands\n");
-        return 1;
+        usage();
+        return 2;
     }
 
     const char *p1 = argv[optind];
@@ -71,7 +87,7 @@ int main(int argc, char **argv) {
     FILE *f1 = (strcmp(p1, "-") == 0) ? stdin : fopen(p1, "r");
     if (!f1) {
         perror(p1);
-        return 1;
+        return 2;
     }
     FILE *f2 = (strcmp(p2, "-") == 0) ? stdin : fopen(p2, "r");
     if (!f2) {
@@ -79,7 +95,7 @@ int main(int argc, char **argv) {
         if (f1 != stdin) {
             (void)fclose(f1);
         }
-        return 1;
+        return 2;
     }
 
     char *l1 = NULL;
@@ -88,14 +104,19 @@ int main(int argc, char **argv) {
     size_t c2 = 0u;
     size_t n1 = 0u;
     size_t n2 = 0u;
+    int rc = 0;
     int h1 = read_next_line(f1, &l1, &c1, &n1);
     int h2 = read_next_line(f2, &l2, &c2, &n2);
 
-    while (h1 || h2) {
-        if (!h2) {
+    while (h1 == 1 || h2 == 1) {
+        if (h1 < 0 || h2 < 0) {
+            rc = 2;
+            break;
+        }
+        if (h2 == 0) {
             emit_col(1, l1, s1, s2, s3);
             h1 = read_next_line(f1, &l1, &c1, &n1);
-        } else if (!h1) {
+        } else if (h1 == 0) {
             emit_col(2, l2, s1, s2, s3);
             h2 = read_next_line(f2, &l2, &c2, &n2);
         } else {
@@ -116,11 +137,21 @@ int main(int argc, char **argv) {
 
     free(l1);
     free(l2);
+    if (h1 < 0 || h2 < 0) {
+        rc = 2;
+    }
+    if (ferror(f1) != 0 || ferror(f2) != 0) {
+        perror((ferror(f1) != 0) ? p1 : p2);
+        rc = 2;
+    }
     if (f1 != stdin) {
         (void)fclose(f1);
     }
     if (f2 != stdin) {
         (void)fclose(f2);
     }
-    return 0;
+    if (ferror(stdout) != 0 || fflush(stdout) != 0) {
+        rc = 2;
+    }
+    return rc;
 }

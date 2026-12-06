@@ -690,6 +690,22 @@ variables. The exit status must be `0` on success and `>0` on any error
 ({need}`SYS_LIBC_0001`).
 ```
 
+```{swr} Give the POSIX.1-2024 XCU comm utility
+:id: SWR_LIBC_0051
+:status: active
+:posix: XCU/comm (BASE)
+:derives: SYS_LIBC_0001
+:traces: BDR_0003
+
+User space must give the isolated Ring 3 `comm` utility. It must compare two
+sorted input files line by line and write three output columns. The columns
+carry lines unique to `file1`, lines unique to `file2`, and lines common to both
+files. The `-1`, `-2`, and `-3` options suppress one column each, and a `-`
+operand selects `stdin`. It must honor the `V1_chap08` environment variables.
+The exit status must be `0` on success and `>0` on any error
+({need}`SYS_LIBC_0001`).
+```
+
 [xbd-13]:
   https://pubs.opengroup.org/onlinepubs/9799919799/basedefs/V1_chap13.html
 [xbd-14]:

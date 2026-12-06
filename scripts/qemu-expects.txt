@@ -147,6 +147,8 @@ cmp utility operands, options, and exit status verified
 cmp environment, streams, and signal defaults verified
 cksum utility operands, stdin, and exit status verified
 cksum environment, streams, and signal defaults verified
+comm utility options, operands, and exit status verified
+comm environment, streams, and signal defaults verified
 setpgid, getpgid, setsid, waitpid\(-pgid\), and kill\(-pgid\) verified
 TTY ISIG Ctrl-C SIGINT and tcgetpgrp/tcsetpgrp verified
 Ring 3 core utilities \(mkdir, rm, cp, mv, uname, env, wc, head\) verified

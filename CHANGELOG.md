@@ -22,6 +22,11 @@ a Changelog](https://keepachangelog.com).
 
 ### Added
 
+- Added the POSIX.1-2024 XCU `comm` test suite (`tests/utilstest/test_comm.c`)
+  with column-format, option, `stdin` operand, `--`, environment, stream, and
+  signal checks under `SWR_LIBC_0051` and `VER_LIBC_0049`, and gave `comm` the
+  full XCU interface with usage diagnostics, read-error checks, and `stdout`
+  write-failure detection (`TSK_0101`).
 - Added the POSIX.1-2024 XCU `cksum` test suite (`tests/utilstest/test_cksum.c`)
   with golden-vector, `stdin` operand, `--`, environment, stream, and signal
   checks under `SWR_LIBC_0050` and `VER_LIBC_0048`.
