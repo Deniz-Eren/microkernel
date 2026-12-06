@@ -15,10 +15,10 @@ set(MICROKERNEL_USERLAND_SUPPORTED ON)
 # The arm64 build compiles the full Ring 3 userland: the static libc.a, crt0.o,
 # and the static Ring 3 QEMU test executables, the dynamic loader stage
 # (libc.so, ld.so, ldd, and ldconfig), the core Ring 3 servers, the bin/ shell
-# and utilities linked dynamically against libc.so, and the zlib, OpenSSL,
-# tzcode, and tar shared port libraries. The virtio blkdrv and netserv servers,
-# smptest, and the openssh port stay gated in the root CMakeLists.txt until
-# their arm64 port tasks land (ADR_0024).
+# and utilities linked dynamically against libc.so, the zlib and OpenSSL shared
+# port libraries, and the tzcode and tar dynamic port executables. The virtio
+# blkdrv and netserv servers, smptest, and the openssh port stay gated in the
+# root CMakeLists.txt until their arm64 port tasks land (ADR_0024).
 set(MICROKERNEL_STATIC_LIBC_SUPPORTED ON)
 set(MICROKERNEL_DYNLOADER_SUPPORTED ON)
 set(MICROKERNEL_USER_LINK_BUILTINS ON)

@@ -28,7 +28,6 @@ a Changelog](https://keepachangelog.com).
   `tartest` verdicts in the `boot.arm64` QEMU `-M raspi4b` test and the
   `libc.tzcode` and `libc.tar` ELF ABI packaging CTests for both architectures
   (`TSK_0260`).
-
 - Added the POSIX.1-2024 XCU `cmp` test suite (`tests/utilstest/test_cmp.c`)
   with option, `stdin` operand, `EOF` diagnostic, `--`, environment, stream, and
   signal checks under `SWR_LIBC_0049` and `VER_LIBC_0047`.

@@ -238,6 +238,7 @@ if(MICROKERNEL_BUILD_TAR)
         -pie
         --dynamic-linker=/boot/ld.so
         -T ${MICROKERNEL_USER_DYN_LINKER_SCRIPT}
+        ${MICROKERNEL_USER_SO_LINK_FLAGS}
         --build-id=none
         ${SYSROOT_DIR}/usr/lib/crt0.o
     )
