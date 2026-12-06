@@ -713,3 +713,18 @@ errors. It also covers the `V1_chap08` environment variables, byte-transparent
 output, the closed-stdout write error, exit statuses, and asynchronous signal
 defaults ({need}`SWR_LIBC_0052`).
 ```
+
+```{ver} Test of the POSIX.1-2024 XCU env utility in QEMU
+:id: VER_LIBC_0051
+:status: active
+:tags: integration
+:verifies: SWR_LIBC_0053
+
+The QEMU test harness starts `utilstest` (`tests/utilstest/test_env.c`). This
+test does a check of the `-i` option, the `name=value` operands, utility
+invocation with arguments, and exit status passthrough. It covers the `PATH`
+operand search, `--` and `-`, and the 126 and 127 exec failures. It also covers
+the `V1_chap08` environment variables, byte-transparent output, the
+closed-stdout write error, and asynchronous signal defaults
+({need}`SWR_LIBC_0053`).
+```

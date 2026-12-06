@@ -22,6 +22,12 @@ a Changelog](https://keepachangelog.com).
 
 ### Added
 
+- Added the POSIX.1-2024 XCU `env` test suite (`tests/utilstest/test_env.c`)
+  with `-i`, `name=value` operand, utility invocation, `PATH` operand search,
+  `--`, environment, stream, and signal checks under `SWR_LIBC_0053` and
+  `VER_LIBC_0051`, and gave `env` the full XCU interface with locale
+  initialization, exec-failure statuses, and `stdout` write-failure detection
+  (`TSK_0119`).
 - Added the POSIX.1-2024 XCU `cut` test suite (`tests/utilstest/test_cut.c`)
   with byte, character, field, delimiter, `stdin`, `--`, environment, stream,
   and signal checks under `SWR_LIBC_0052` and `VER_LIBC_0050`, and gave `cut`

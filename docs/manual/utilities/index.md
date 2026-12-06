@@ -47,7 +47,7 @@ official certification.
 - [du](du.md): Estimate file and directory space usage.
 - [echo](echo.md): Write arguments to standard output.
 - [ed](ed.md): Interactive and scriptable line-oriented text editor.
-- [env](env.md): Set environment variables and run a command.
+- [env](env.md): Set the environment for command invocation.
 - [expand](expand.md): Convert tab characters into spaces.
 - [expr](expr.md): Evaluate arithmetic, comparison, and regex expressions.
 - [false](false.md): Return a non-zero exit status.

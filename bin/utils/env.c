@@ -1,6 +1,6 @@
 /**
  * @file     env.c
- * @brief    Ring 3 env utility targeting POSIX.1-2024 XCU (-i, NAME=VALUE, cmd)
+ * @brief    Ring 3 env utility targeting the POSIX.1-2024 XCU interface
  *
  * @copyright
  * Copyright (c) 2026 Deniz Eren <deniz.eren@outlook.com>
@@ -9,6 +9,7 @@
  */
 
 #include <errno.h>
+#include <locale.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -16,9 +17,25 @@
 
 /* need:: COMP_PROC_0007 */
 
+/* exec_utility() runs utility and maps exec failures to 126 or 127. */
+static int exec_utility(char **argv) {
+    (void)execvp(argv[0], argv);
+    int err = errno;
+    perror(argv[0]);
+    return err == ENOENT ? 127 : 126;
+}
+
+/*
+ * main() modifies the environment and invokes utility. The -i option ignores
+ * the inherited environment. The name=value operands modify the environment
+ * before utility runs, and a PATH operand sets the search path. Without a
+ * utility operand, env writes one NAME=VALUE pair per line to stdout. A stdout
+ * write error gives status 1, and exec failures give 126 or 127.
+ */
 int main(int argc, char **argv) {
-    int ignore_env = 0;
+    (void)setlocale(LC_ALL, "");
     int idx = 1;
+    int ignore_env = 0;
     while (idx < argc) {
         if (strcmp(argv[idx], "-i") == 0 || strcmp(argv[idx], "-") == 0) {
             ignore_env = 1;
@@ -42,15 +59,15 @@ int main(int argc, char **argv) {
         idx++;
     }
     if (idx < argc) {
-        (void)execvp(argv[idx], &argv[idx]);
-        int err = errno;
-        perror(argv[idx]);
-        return err == ENOENT ? 127 : 126;
+        return exec_utility(&argv[idx]);
     }
-    if (environ) {
-        for (char **e = environ; *e; e++) {
-            (void)puts(*e);
+    for (char **e = environ; e != NULL && *e != NULL; e++) {
+        if (puts(*e) == EOF) {
+            break;
         }
+    }
+    if (ferror(stdout) != 0 || fflush(stdout) != 0) {
+        return 1;
     }
     return 0;
 }

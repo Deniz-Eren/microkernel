@@ -722,6 +722,22 @@ applies to `-b`. A `-` operand selects `stdin` and the utility must honor the
 `>0` on any error ({need}`SYS_LIBC_0001`).
 ```
 
+```{swr} Give the POSIX.1-2024 XCU env utility
+:id: SWR_LIBC_0053
+:status: active
+:posix: XCU/env (BASE)
+:derives: SYS_LIBC_0001
+:traces: BDR_0003
+
+User space must give the isolated Ring 3 `env` utility. It must modify the
+process environment from `name=value` operands and invoke `utility` with the
+modified environment. The `-i` option must ignore the inherited environment. A
+`PATH` operand must set the search path for `utility`. Without a utility
+operand, `env` must write each environment pair to `stdout` in the `"%s=%s\n"`
+format, and it must honor the `V1_chap08` environment variables. The exit status
+must be `0` on success and `>0` on any error ({need}`SYS_LIBC_0001`).
+```
+
 [xbd-13]:
   https://pubs.opengroup.org/onlinepubs/9799919799/basedefs/V1_chap13.html
 [xbd-14]:
