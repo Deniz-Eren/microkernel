@@ -646,6 +646,20 @@ The exit status must be `0` on success and `>0` on any error
 ({need}`SYS_LIBC_0001`).
 ```
 
+```{swr} Give the POSIX.1-2024 XCU dirname utility
+:id: SWR_LIBC_0048
+:status: active
+:posix: XCU/dirname (BASE)
+:derives: SYS_LIBC_0001
+:traces: BDR_0003
+
+User space must give the isolated Ring 3 `dirname` utility. It must strip the
+trailing filename component from the `string` operand and write the directory
+portion to `stdout` in the `%s\n` format. It must accept no options except the
+`--` terminator and must honor the `V1_chap08` environment variables. The exit
+status must be `0` on success and `>0` on any error ({need}`SYS_LIBC_0001`).
+```
+
 [xbd-13]:
   https://pubs.opengroup.org/onlinepubs/9799919799/basedefs/V1_chap13.html
 [xbd-14]:

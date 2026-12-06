@@ -30,5 +30,6 @@ int util_run_cmd_capture(const char *cmd, char *buf, size_t sz);
 
 int test_cat_utility(void);
 int test_basename_utility(void);
+int test_dirname_utility(void);
 
 #endif /* TEST_UTILS_H */

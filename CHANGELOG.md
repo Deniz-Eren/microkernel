@@ -22,6 +22,10 @@ a Changelog](https://keepachangelog.com).
 
 ### Added
 
+- Added the POSIX.1-2024 XCU `dirname` test suite
+  (`tests/utilstest/test_dirname.c`) with operand, slash-only, `--`,
+  environment, stream, and signal checks under `SWR_LIBC_0048` and
+  `VER_LIBC_0046`.
 - Added the POSIX.1-2024 XCU `basename` test suite
   (`tests/utilstest/test_basename.c`) with operand, suffix, slash-only, `--`,
   environment, stream, and signal checks under `SWR_LIBC_0047` and
@@ -29,6 +33,11 @@ a Changelog](https://keepachangelog.com).
 
 ### Changed
 
+- Reworked `bin/utils/dirname.c` to follow the POSIX.1-2024 (Issue 8) algorithm
+  with in-place pointer steps, `setlocale` and `catopen` usage diagnostics, and
+  `stdout` write-error checks (`TSK_0115`).
+- Rewrote `docs/manual/utilities/dirname.md` against the verified behavior and
+  updated the QEMU expectation lists (`TSK_0115`).
 - Extended `BDR_0006` to exclude on-target `c17` (`TSK_0091`) under the host
   cross-compilation workflow and archived `TSK_0091` as cancelled.
 - Reworked `bin/utils/basename.c` to follow the POSIX.1-2024 (Issue 8) algorithm

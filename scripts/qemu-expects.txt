@@ -141,6 +141,8 @@ cat utility operands, stdin, and exit status verified
 cat -u, diagnostics, environment, and signal defaults verified
 basename utility operands, suffix, slashes, and exit status verified
 basename environment, streams, and signal defaults verified
+dirname utility operands, slashes, and exit status verified
+dirname environment, streams, and signal defaults verified
 setpgid, getpgid, setsid, waitpid\(-pgid\), and kill\(-pgid\) verified
 TTY ISIG Ctrl-C SIGINT and tcgetpgrp/tcsetpgrp verified
 Ring 3 core utilities \(mkdir, rm, cp, mv, uname, env, wc, head\) verified

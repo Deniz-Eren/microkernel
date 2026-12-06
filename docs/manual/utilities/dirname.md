@@ -10,8 +10,11 @@ dirname [--] string
 
 ## Description
 
-`dirname` strips the trailing non-slash filename component from `string` and
-prints the parent directory path (or `.` when no slash exists).
+`dirname` treats `string` as a pathname and writes the directory portion to
+`stdout`. A string that contains no `/` character gives `.`. A string that
+consists only of `/` characters gives `/`. Trailing `/` characters that are not
+leading do not count as part of the pathname. The asynchronous events follow the
+default behavior.
 
 ## Options
 
@@ -19,28 +22,41 @@ prints the parent directory path (or `.` when no slash exists).
 | --- | --- |
 | `--` | End option processing |
 
+`dirname` takes no other options, so option-like words stay plain operands.
+
 ## Operands
 
-`string` is the pathname to inspect.
+`string` is the input pathname. `dirname` accepts exactly one operand and does
+not read further operands.
 
 ## Environment
 
-Uses no custom environment variables in the current build.
+`dirname` calls `setlocale(LC_ALL, "")` to honor `LANG`, `LC_ALL`, `LC_CTYPE`,
+and `LC_MESSAGES`. It also calls `catopen("dirname", NL_CAT_LOCALE)` so
+`NLSPATH` resolves localized diagnostic message catalogs when present, and falls
+back to English diagnostics when no catalog is installed.
 
 ## Input and Output
 
-Writes the directory path followed by a newline to `stdout`.
+`dirname` does not read `stdin` and does not open input or output files.
+`stdout` carries the result in the `"%s\n"` format. `stderr` carries only a
+diagnostic message for an invalid operand count.
 
 ## Exit Status
 
-`0` on success. Non-zero on invalid operand count.
+| Value | Meaning |
+| --- | --- |
+| `0` | Successful completion |
+| `>0` | An error occurred |
 
 ## Examples
 
 ```sh
-dirname /usr/bin/tar
-dirname file.txt
+dirname /usr/lib///
+dirname a/
 ```
+
+The first example prints `/usr`. The second example prints `.`.
 
 ## See Also
 
