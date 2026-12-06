@@ -2213,5 +2213,8 @@ int main(void) {
     if (test_cat_utility() != 0) {
         return 1;
     }
+    if (test_basename_utility() != 0) {
+        return 1;
+    }
     return 0;
 }

@@ -631,6 +631,21 @@ for reinput to the shell. The exit status must be `0` on success and `>0` when a
 `name` operand has no alias definition ({need}`SYS_LIBC_0001`).
 ```
 
+```{swr} Give the POSIX.1-2024 XCU basename utility
+:id: SWR_LIBC_0047
+:status: active
+:posix: XCU/basename (BASE)
+:derives: SYS_LIBC_0001
+:traces: BDR_0003
+
+User space must give the isolated Ring 3 `basename` utility. It must remove the
+directory prefix from the `string` operand, remove a matching `suffix` operand,
+and write the result to `stdout` in the `%s\n` format. It must accept no options
+except the `--` terminator and must honor the `V1_chap08` environment variables.
+The exit status must be `0` on success and `>0` on any error
+({need}`SYS_LIBC_0001`).
+```
+
 [xbd-13]:
   https://pubs.opengroup.org/onlinepubs/9799919799/basedefs/V1_chap13.html
 [xbd-14]:

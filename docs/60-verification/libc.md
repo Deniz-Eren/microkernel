@@ -620,3 +620,17 @@ the `V1_chap08` environment variables, `stdin` passthrough, and `stderr`
 diagnostics. It checks the exit statuses and the default asynchronous signal
 disposition ({need}`SWR_LIBC_0046`).
 ```
+
+```{ver} Test of the POSIX.1-2024 XCU basename utility in QEMU
+:id: VER_LIBC_0045
+:status: active
+:tags: integration
+:verifies: SWR_LIBC_0047
+
+The QEMU test harness starts `utilstest` (`tests/utilstest/test_basename.c`).
+This test does a check of the `string` and `suffix` operands, trailing and
+slash-only pathnames, the null string, and `--`. It covers the unused `stdin`,
+the `V1_chap08` environment variables, `NLSPATH` message catalogs with `%N` and
+`%L`, byte-transparent output, exit statuses, and asynchronous signal defaults
+({need}`SWR_LIBC_0047`).
+```

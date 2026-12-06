@@ -216,6 +216,9 @@ EXPECTATIONS = (
     r"\[OK\] getent, nsswitch\.conf, and C/C\.UTF-8 locale verified",
     r"\[OK\] cat utility operands, stdin, and exit status verified",
     r"\[OK\] cat -u, diagnostics, environment, and signal defaults verified",
+    r"\[OK\] basename utility operands, suffix, slashes, and exit status "
+    r"verified",
+    r"\[OK\] basename environment, streams, and signal defaults verified",
     r"\[OK\] setpgid, getpgid, setsid, waitpid\(-pgid\), and kill\(-pgid\)",
     r"\[OK\] TTY ISIG Ctrl-C SIGINT and tcgetpgrp/tcsetpgrp verified",
     r"\[OK\] Ring 3 core utilities \(mkdir, rm, cp, mv, uname, env, wc, "

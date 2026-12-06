@@ -20,7 +20,20 @@ a Changelog](https://keepachangelog.com).
 
 ## [Unreleased]
 
+### Added
+
+- Added the POSIX.1-2024 XCU `basename` test suite
+  (`tests/utilstest/test_basename.c`) with operand, suffix, slash-only, `--`,
+  environment, stream, and signal checks under `SWR_LIBC_0047` and
+  `VER_LIBC_0045`.
+
 ### Changed
+
+- Reworked `bin/utils/basename.c` to follow the POSIX.1-2024 (Issue 8) algorithm
+  exactly with in-place pointer steps, removing the `PATH_MAX` buffer limit
+  (`TSK_0087`).
+- Rewrote `docs/manual/utilities/basename.md` against the verified behavior and
+  updated the QEMU expectation lists (`TSK_0087`).
 
 - Recorded `BDR_0006` excluding on-target `lex` (`TSK_0145`), `yacc`
   (`TSK_0234`), and `cflow` (`TSK_0095`) under the host cross-compilation
