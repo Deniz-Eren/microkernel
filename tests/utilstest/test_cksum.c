@@ -121,9 +121,13 @@ int test_cksum_utility(void) {
         return -1;
     }
 
-    /* 5. '--' ends option processing and frees leading-hyphen filenames. */
+    /* 5. A leading '--' ends option processing; later '--' is a file operand.
+     */
     (void)mkdir("/tmp/cksum_dd", 0755u);
-    if (write_cksum_file("/tmp/cksum_dd/-l", "alpha\nbeta\n") != 0) {
+    if (write_cksum_file("/tmp/cksum_dd/-l", "alpha\nbeta\n") != 0 ||
+        write_cksum_file("/tmp/cksum_dd/--", "hello\n") != 0) {
+        (void)unlink("/tmp/cksum_dd/-l");
+        (void)unlink("/tmp/cksum_dd/--");
         (void)rmdir("/tmp/cksum_dd");
         return -1;
     }
@@ -132,14 +136,24 @@ int test_cksum_utility(void) {
         chdir("/tmp/cksum_dd") != 0) {
         printf("[FAIL] cksum double-dash chdir failed\n");
         (void)unlink("/tmp/cksum_dd/-l");
+        (void)unlink("/tmp/cksum_dd/--");
         (void)rmdir("/tmp/cksum_dd");
         return -1;
     }
     char *h1[] = {"cksum", "--", "-l", NULL};
+    char *h2[] = {"cksum", "--", "--", NULL};
+    char *h3[] = {"cksum", "/tmp/cksum_a.txt", "--", NULL};
     int dd_ok = (expect_run(h1, NULL, 0, "1603717150 11 -l\n", "", &r,
-                            "-- leading hyphen") == 0);
+                            "-- leading hyphen") == 0 &&
+                 expect_run(h2, NULL, 0, "3015617425 6 --\n", "", &r,
+                            "-- literal --") == 0 &&
+                 expect_run(h3, NULL, 0,
+                            "1603717150 11 /tmp/cksum_a.txt\n"
+                            "3015617425 6 --\n",
+                            "", &r, "file then literal --") == 0);
     (void)chdir(saved_cwd);
     (void)unlink("/tmp/cksum_dd/-l");
+    (void)unlink("/tmp/cksum_dd/--");
     (void)rmdir("/tmp/cksum_dd");
     if (!dd_ok) {
         return -1;
@@ -168,8 +182,9 @@ int test_cksum_utility(void) {
         return -1;
     }
 
-    /* 7. Open, read, directory, and unknown-option errors give status >0.
-     * A leading-hyphen name is a file operand because cksum has no options. */
+    /* 7. Open, read, directory, and missing leading-hyphen file errors give
+     * status >0. A leading-hyphen name is a file operand because cksum defines
+     * no options. */
     char *x1[] = {"cksum", "/tmp/cksum_missing.bin", "/tmp/cksum_a.txt", NULL};
     char *x2[] = {"cksum", "-z", NULL};
     char *x3[] = {"cksum", "/tmp/cksum_missing.bin", NULL};
@@ -184,7 +199,7 @@ int test_cksum_utility(void) {
     }
     if (run_cksum(x2, NULL, &r) != 0 || r.status <= 0 || r.out[0] != '\0' ||
         r.err[0] == '\0') {
-        printf("[FAIL] cksum unknown option st=%d out='%s' err='%s'\n",
+        printf("[FAIL] cksum missing hyphen file st=%d out='%s' err='%s'\n",
                r.status, r.out, r.err);
         (void)rmdir("/tmp/cksum_dir");
         return -1;
@@ -196,9 +211,10 @@ int test_cksum_utility(void) {
         (void)rmdir("/tmp/cksum_dir");
         return -1;
     }
-    if (run_cksum(x4, NULL, &r) != 0 || r.status <= 0 || r.err[0] == '\0') {
-        printf("[FAIL] cksum directory error st=%d err='%s'\n", r.status,
-               r.err);
+    if (run_cksum(x4, NULL, &r) != 0 || r.status <= 0 || r.out[0] != '\0' ||
+        r.err[0] == '\0') {
+        printf("[FAIL] cksum directory error st=%d out='%s' err='%s'\n",
+               r.status, r.out, r.err);
         (void)rmdir("/tmp/cksum_dir");
         return -1;
     }
@@ -223,7 +239,7 @@ int test_cksum_utility(void) {
         return -1;
     }
 
-    /* 9. A closed stdout causes a write error and non-zero exit status. */
+    /* 9. Closed stdout gives status 1; closed stdin writes a diagnostic. */
     pid_t wp = fork();
     if (wp < 0) {
         printf("[FAIL] cksum write-error fork failed\n");
@@ -236,8 +252,39 @@ int test_cksum_utility(void) {
     }
     int wst = 0;
     if (waitpid(wp, &wst, 0) != wp || !WIFEXITED(wst) ||
-        WEXITSTATUS(wst) == 0) {
+        WEXITSTATUS(wst) != 1) {
         printf("[FAIL] cksum closed-stdout status st=0x%x\n", wst);
+        return -1;
+    }
+
+    int ep[2];
+    if (pipe(ep) != 0) {
+        printf("[FAIL] cksum closed-stdin pipe failed\n");
+        return -1;
+    }
+    pid_t rp = fork();
+    if (rp < 0) {
+        (void)close(ep[0]);
+        (void)close(ep[1]);
+        printf("[FAIL] cksum closed-stdin fork failed\n");
+        return -1;
+    }
+    if (rp == 0) {
+        (void)close(ep[0]);
+        (void)dup2(ep[1], STDERR_FILENO);
+        (void)close(ep[1]);
+        (void)close(STDIN_FILENO);
+        (void)execv("/bin/cksum", s1);
+        _exit(127);
+    }
+    (void)close(ep[1]);
+    char errbuf[128] = {0};
+    ssize_t eg = read(ep[0], errbuf, sizeof(errbuf) - 1u);
+    (void)close(ep[0]);
+    int rst = 0;
+    if (waitpid(rp, &rst, 0) != rp || !WIFEXITED(rst) ||
+        WEXITSTATUS(rst) != 1 || eg <= 0) {
+        printf("[FAIL] cksum closed-stdin st=0x%x err='%s'\n", rst, errbuf);
         return -1;
     }
 

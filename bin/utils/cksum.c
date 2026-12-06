@@ -59,23 +59,9 @@ static int cksum_stream(FILE *fp, const char *name) {
     return 0;
 }
 
-/* count_operands() counts the file operands after the first -- terminator. */
-static int count_operands(int argc, char **argv) {
-    int n = 0;
-    int seen_dd = 0;
-    for (int i = 1; i < argc; i++) {
-        if (!seen_dd && strcmp(argv[i], "--") == 0) {
-            seen_dd = 1;
-            continue;
-        }
-        n++;
-    }
-    return n;
-}
-
 /*
- * main() computes a CRC-32 and octet count for each file operand. The first --
- * operand ends option processing and cksum defines no other options. A -
+ * main() computes a CRC-32 and octet count for each file operand. A leading --
+ * argument ends option processing and cksum defines no other options. A -
  * operand selects stdin and prints - as the pathname. Without file operands it
  * reads stdin and omits the pathname. Open, read, and stdout write errors give
  * status 1, and success gives status 0.
@@ -83,21 +69,24 @@ static int count_operands(int argc, char **argv) {
 int main(int argc, char **argv) {
     (void)setlocale(LC_ALL, "");
     init_crc_table();
-    if (count_operands(argc, argv) == 0) {
-        int r = (cksum_stream(stdin, NULL) == 0) ? 0 : 1;
+    int idx = 1;
+    if (idx < argc && strcmp(argv[idx], "--") == 0) {
+        idx++;
+    }
+    if (idx >= argc) {
+        int r = 0;
+        if (cksum_stream(stdin, NULL) != 0) {
+            perror("cksum");
+            r = 1;
+        }
         if (ferror(stdout) != 0 || fflush(stdout) != 0) {
             r = 1;
         }
         return r;
     }
     int rc = 0;
-    int seen_dd = 0;
-    for (int i = 1; i < argc; i++) {
-        if (!seen_dd && strcmp(argv[i], "--") == 0) {
-            seen_dd = 1;
-            continue;
-        }
-        const char *name = argv[i];
+    for (; idx < argc; idx++) {
+        const char *name = argv[idx];
         FILE *fp = (strcmp(name, "-") == 0) ? stdin : fopen(name, "rb");
         if (!fp) {
             perror(name);

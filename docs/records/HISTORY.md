@@ -54,6 +54,7 @@ all outputs into `build/arm64/sysroot/` and `build/arm64/boot.tar`. Verify
 raspi4b` tests (`tztest`, `tartest`) and `libc.tzcode` and `libc.tar` CTests
 ({need}`ADR_0024`, {need}`WDR_0011`, {need}`WDR_0012`, {need}`SYS_LIBC_0001`).
 ```
+
 ### TSK_0100 — Add `cmp` and do tests (POSIX.1-2024)
 
 ```{task} Add cmp and do tests (POSIX.1-2024)
