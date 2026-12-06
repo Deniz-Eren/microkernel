@@ -10,6 +10,7 @@
 
 #include "test_utils.h"
 
+#include <fcntl.h>
 #include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -120,13 +121,18 @@ int test_cmp_utility(void) {
         return -1;
     }
 
-    /* 7. Open errors and wrong operand counts give status >1. */
+    /* 7. Open errors, directory read errors, invalid options, mutual
+     * exclusion (-l -s), and wrong operand counts give status >1. */
     char *x1[] = {"cmp", "/tmp/cmp_missing.bin", "/tmp/cmp_a.txt", NULL};
     char *x2[] = {"cmp", "-s", "/tmp/cmp_missing.bin", "/tmp/cmp_a.txt", NULL};
     char *x3[] = {"cmp", NULL};
     char *x4[] = {"cmp", "/tmp/cmp_a.txt", NULL};
     char *x5[] = {"cmp", "/tmp/cmp_a.txt", "/tmp/cmp_b.txt", "/tmp/cmp_c.txt",
                   NULL};
+    char *x6[] = {"cmp", "-z", "/tmp/cmp_a.txt", "/tmp/cmp_b.txt", NULL};
+    char *x7[] = {"cmp", "-l", "-s", "/tmp/cmp_a.txt", "/tmp/cmp_b.txt", NULL};
+    (void)mkdir("/tmp/cmp_dir", 0755u);
+    char *x8[] = {"cmp", "/tmp/cmp_dir", "/tmp/cmp_a.txt", NULL};
     if (run_cmp(x1, NULL, &r) != 0 || r.status <= 1 || r.out[0] != '\0' ||
         r.err[0] == '\0') {
         printf("[FAIL] cmp missing file st=%d out='%s' err='%s'\n", r.status,
@@ -149,14 +155,88 @@ int test_cmp_utility(void) {
         printf("[FAIL] cmp three operands st=%d err='%s'\n", r.status, r.err);
         return -1;
     }
+    if (run_cmp(x6, NULL, &r) != 0 || r.status <= 1 || r.out[0] != '\0' ||
+        r.err[0] == '\0') {
+        printf("[FAIL] cmp unknown option st=%d out='%s' err='%s'\n", r.status,
+               r.out, r.err);
+        return -1;
+    }
+    if (run_cmp(x7, NULL, &r) != 0 || r.status <= 1 || r.out[0] != '\0' ||
+        r.err[0] == '\0') {
+        printf("[FAIL] cmp -l -s conflict st=%d out='%s' err='%s'\n", r.status,
+               r.out, r.err);
+        return -1;
+    }
+    if (run_cmp(x8, NULL, &r) != 0 || r.status <= 1 || r.out[0] != '\0' ||
+        r.err[0] == '\0') {
+        printf("[FAIL] cmp directory error st=%d out='%s' err='%s'\n", r.status,
+               r.out, r.err);
+        (void)rmdir("/tmp/cmp_dir");
+        return -1;
+    }
+    (void)rmdir("/tmp/cmp_dir");
 
-    /* 8. '--' ends options and the operands stay plain file names. */
-    char *h1[] = {"cmp", "--", "/tmp/cmp_a.txt", "/tmp/cmp_b.txt", NULL};
-    char *h2[] = {"cmp", "--", "/tmp/cmp_a.txt", "/tmp/cmp_c.txt", NULL};
-    if (expect_run(h1, NULL, 0, "", "", &r, "-- same") != 0 ||
-        expect_run(h2, NULL, 1,
-                   "/tmp/cmp_a.txt /tmp/cmp_c.txt differ: char 10, line 2\n",
-                   "", &r, "-- differ") != 0) {
+    /* 7b. Binary NUL bytes compare accurately in default and -l modes. */
+    static const char bin1[3] = {'x', '\0', 'z'};
+    static const char bin2[3] = {'x', '\x01', 'z'};
+    int bf1 = open("/tmp/cmp_b1.bin", O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC,
+                   0644u);
+    int bf2 = open("/tmp/cmp_b2.bin", O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC,
+                   0644u);
+    if (bf1 < 0 || bf2 < 0 || write(bf1, bin1, sizeof(bin1)) != 3 ||
+        write(bf2, bin2, sizeof(bin2)) != 3) {
+        if (bf1 >= 0) {
+            (void)close(bf1);
+        }
+        if (bf2 >= 0) {
+            (void)close(bf2);
+        }
+        printf("[FAIL] cmp binary fixture write failed\n");
+        return -1;
+    }
+    (void)close(bf1);
+    (void)close(bf2);
+    char *b_def[] = {"cmp", "/tmp/cmp_b1.bin", "/tmp/cmp_b2.bin", NULL};
+    char *b_lst[] = {"cmp", "-l", "/tmp/cmp_b1.bin", "/tmp/cmp_b2.bin", NULL};
+    if (expect_run(b_def, NULL, 1,
+                   "/tmp/cmp_b1.bin /tmp/cmp_b2.bin differ: char 2, line 1\n",
+                   "", &r, "binary NUL default") != 0 ||
+        expect_run(b_lst, NULL, 1, "2 0 1\n", "", &r, "binary NUL -l") != 0) {
+        (void)unlink("/tmp/cmp_b1.bin");
+        (void)unlink("/tmp/cmp_b2.bin");
+        return -1;
+    }
+    (void)unlink("/tmp/cmp_b1.bin");
+    (void)unlink("/tmp/cmp_b2.bin");
+
+    /* 8. '--' ends options and lets leading-hyphen filenames work. */
+    (void)mkdir("/tmp/cmp_dd_dir", 0755u);
+    if (write_cmp_file("/tmp/cmp_dd_dir/-l", "aaa\n") != 0 ||
+        write_cmp_file("/tmp/cmp_dd_dir/-s", "baa\n") != 0) {
+        (void)unlink("/tmp/cmp_dd_dir/-l");
+        (void)unlink("/tmp/cmp_dd_dir/-s");
+        (void)rmdir("/tmp/cmp_dd_dir");
+        return -1;
+    }
+    char saved_cwd[256] = {0};
+    if (getcwd(saved_cwd, sizeof(saved_cwd)) == NULL ||
+        chdir("/tmp/cmp_dd_dir") != 0) {
+        printf("[FAIL] cmp double-dash chdir failed\n");
+        (void)unlink("/tmp/cmp_dd_dir/-l");
+        (void)unlink("/tmp/cmp_dd_dir/-s");
+        (void)rmdir("/tmp/cmp_dd_dir");
+        return -1;
+    }
+    char *h1[] = {"cmp", "--", "-l", "-l", NULL};
+    char *h2[] = {"cmp", "--", "-l", "-s", NULL};
+    int dd_ok = (expect_run(h1, NULL, 0, "", "", &r, "-- same") == 0 &&
+                 expect_run(h2, NULL, 1, "-l -s differ: char 1, line 1\n", "",
+                            &r, "-- differ") == 0);
+    (void)chdir(saved_cwd);
+    (void)unlink("/tmp/cmp_dd_dir/-l");
+    (void)unlink("/tmp/cmp_dd_dir/-s");
+    (void)rmdir("/tmp/cmp_dd_dir");
+    if (!dd_ok) {
         return -1;
     }
 
@@ -283,6 +363,14 @@ int test_cmp_utility(void) {
                r.out);
         return -1;
     }
+
+    (void)unlink("/tmp/cmp_a.txt");
+    (void)unlink("/tmp/cmp_b.txt");
+    (void)unlink("/tmp/cmp_c.txt");
+    (void)unlink("/tmp/cmp_d.txt");
+    (void)unlink("/tmp/cmp_p.txt");
+    (void)unlink("/tmp/cmp_u1.txt");
+    (void)unlink("/tmp/cmp_u2.txt");
 
     printf("[OK] cmp environment, streams, and signal defaults "
            "verified\n");

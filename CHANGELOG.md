@@ -84,6 +84,10 @@ a Changelog](https://keepachangelog.com).
 
 ### Fixed
 
+- Added `ferror()` input read-error checks and `-l`/`-s` mutual-exclusion
+  rejection to `bin/utils/cmp.c`, and added unknown-option, `-l -s`, directory
+  error, binary `NUL`, `-- -l -s` filename, and temp fixture cleanup checks in
+  `tests/utilstest/test_cmp.c`.
 - Appended a trailing newline to `catgets()` usage diagnostics in
   `bin/utils/basename.c`, switched the `%L` `NLSPATH` test in
   `tests/utilstest/test_basename.c` to `LC_MESSAGES=C.UTF-8` overriding

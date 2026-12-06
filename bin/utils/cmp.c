@@ -58,6 +58,11 @@ int main(int argc, char **argv) {
             return 2;
         }
     }
+    if (opt_l && opt_s) {
+        usage(catd);
+        close_cat(catd);
+        return 2;
+    }
     if (argc - optind != 2) {
         usage(catd);
         close_cat(catd);
@@ -91,7 +96,21 @@ int main(int argc, char **argv) {
     int rc = 0;
     for (;;) {
         int c1 = fgetc(f1);
+        if (ferror(f1)) {
+            if (!opt_s) {
+                perror(n1);
+            }
+            rc = 2;
+            break;
+        }
         int c2 = fgetc(f2);
+        if (ferror(f2)) {
+            if (!opt_s) {
+                perror(n2);
+            }
+            rc = 2;
+            break;
+        }
         if (c1 == EOF && c2 == EOF) {
             break;
         }
