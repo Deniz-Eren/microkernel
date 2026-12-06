@@ -447,11 +447,13 @@ calls from shared `libc.so` (ADR_0059) ({need}`ARC_LIBC_0001`,
 :satisfies: SWR_LIBC_0034
 
 `cmake/zlib.cmake` compiles the `zlib` sources with `-fPIC` and links shared
-`libz.so.1` with soname `libz.so.1` against `libc.so`. It installs `libz.so.1`
-and the `libz.so` symbolic link into the Ring 3 sysroot and includes `libz.so.1`
-in the boot image. `tests/zlibtest` links as an `ET_DYN` PIE with
-`PT_INTERP=/boot/ld.so` and `DT_NEEDED` `libz.so.1` and `libc.so`
-({need}`ARC_LIBC_0001`, {need}`SWR_LIBC_0034`).
+`libz.so.1` with soname `libz.so.1` against `libc.so` for `x86-64` and `arm64`.
+The `arm64` link pins 4 KiB maximum page size. It installs `libz.so.1` and the
+`libz.so` symbolic link into the Ring 3 sysroot and includes `libz.so.1` in the
+boot image. `tests/zlibtest` links as an `ET_DYN` PIE with
+`PT_INTERP=/boot/ld.so` and `DT_NEEDED` `libz.so.1` and `libc.so`. The
+`tests/boot/test_zlib.py` CTest checks the ELF machine, soname, and boot image
+entry for each architecture ({need}`ARC_LIBC_0001`, {need}`SWR_LIBC_0034`).
 ```
 
 ```{comp} Shared sysroot OpenSSL build (libcrypto.so.3 and libssl.so.3)
@@ -460,15 +462,16 @@ in the boot image. `tests/zlibtest` links as an `ET_DYN` PIE with
 :refines: ARC_LIBC_0001
 :satisfies: SWR_LIBC_0035
 
-`cmake/openssl_target.conf` defines the `microkernel-x86_64-pic` Configure
-target. `cmake/build_openssl.sh` compiles a second `-fPIC` archive set beside
-the static pass. `cmake/openssl.cmake` links shared `libcrypto.so.3` against
-`libc.so` and shared `libssl.so.3` against `libcrypto.so.3` and `libc.so`. It
-installs both libraries and their `libcrypto.so` and `libssl.so` symbolic links
-into the Ring 3 sysroot and includes them in the boot image. `tests/openssltest`
-links as an `ET_DYN` PIE with `PT_INTERP=/boot/ld.so` and `DT_NEEDED`
-`libssl.so.3`, `libcrypto.so.3`, and `libc.so` ({need}`ARC_LIBC_0001`,
-{need}`SWR_LIBC_0035`).
+`cmake/openssl_target.conf` defines the `microkernel-x86_64` and
+`microkernel-aarch64` Configure targets with static and `-fPIC` variants. The
+`microkernel-aarch64` targets use the portable no-asm `SIXTY_FOUR_BIT_LONG`
+bignum build for the AAELF64 ABI. `cmake/build_openssl.sh` compiles a second
+`-fPIC` archive set beside the static pass. `cmake/openssl.cmake` links shared
+`libcrypto.so.3` against `libc.so` and shared `libssl.so.3` against
+`libcrypto.so.3` and `libc.so`. It installs both libraries and their symbolic
+links into the Ring 3 sysroot and the boot image. `tests/openssltest` links as
+an `ET_DYN` PIE with `PT_INTERP=/boot/ld.so`, and `tests/boot/test_openssl.py`
+checks the ELF ABI and packaging ({need}`ARC_LIBC_0001`, {need}`SWR_LIBC_0035`).
 ```
 
 ```{comp} ldd trace mode of the /boot/ld.so dynamic linker

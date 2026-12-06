@@ -102,9 +102,11 @@ CTest `boot.arm64` in `build/arm64/` boots `build/arm64/kernel.elf` in QEMU `-M
 raspi4b` over `-serial stdio`. It checks the `EL1` boot, the GIC-400 dispatch,
 the timer tick, and the IPC round trip markers. It then loads the static
 `libc.a` runtime (`crt0.o`, `setjmp`, `fenv`, `math`) and verifies `heaptest`,
-`mathtest`, and `simdtest` at `EL0`. It also verifies the dynamically linked
-`sh` and `bin/` utilities through `/boot/ld.so` and the shared `libc.so` with
-the `shtest`, `utilstest`, `jobtest`, and `stresstest` verdicts.
+`mathtest`, and `simdtest` at `EL0`. It also verifies the shared sysroot
+`libz.so.1`, `libcrypto.so.3`, and `libssl.so.3` libraries with the `zlibtest`
+and `openssltest` verdicts. It also verifies the dynamically linked `sh` and
+`bin/` utilities through `/boot/ld.so` and the shared `libc.so`. The `shtest`,
+`utilstest`, `jobtest`, and `stresstest` verdicts close the run.
 
 ### 4. Quality checks and the agent workflow
 
@@ -394,7 +396,8 @@ isolated Ring 3 address spaces across more than one CPU core:
   DEFLATE and gzip compression. Link sysroot OpenSSL `3.0.15` (`libcrypto.a`,
   `libssl.a`, shared `libcrypto.so.3` and `libssl.so.3` with `libcrypto.so` and
   `libssl.so` symlinks, `<openssl/*.h>`) for SHA-256, AES-GCM, RSA, ECDSA,
-  Ed25519, X.509, and TLS 1.3.
+  Ed25519, X.509, and TLS 1.3. These sysroot ports build for `x86-64` and
+  `arm64`.
 
 ### For system server and driver authors
 

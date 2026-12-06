@@ -415,11 +415,13 @@ check of namespace rules ({need}`SWR_LIBC_0029`).
 :verifies: SWR_LIBC_0030
 
 The QEMU test harness `tests/test_runner.py` starts `zlibtest`
-(`tests/zlibtest/test_zlib.c`) linked to shared sysroot `libz.so.1`. This test
-does a check of `zlibVersion`, `crc32` and `adler32` values, `compress2`,
-`uncompress`, and corrupt-data errors. It also does a check of stream zlib and
-gzip `deflate` and `inflate`, and `gzopen`, `gzwrite`, and `gzread` on `/tmp`
-({need}`SWR_LIBC_0030`).
+(`tests/zlibtest/test_zlib.c`) linked to shared sysroot `libz.so.1`. The
+`tests/boot/test_arm64_boot.py` harness starts the same test on QEMU `-M
+raspi4b`. This test does a check of `zlibVersion`, `crc32` and `adler32` values,
+`compress2`, `uncompress`, and corrupt-data errors. It also does a check of
+stream zlib and gzip `deflate` and `inflate`, and `gzopen`, `gzwrite`, and
+`gzread` on `/tmp`. The `libc.zlib` CTest checks the shared library ELF ABI and
+packaging ({need}`SWR_LIBC_0030`).
 ```
 
 ```{ver} Test of Ring 3 sysroot OpenSSL in QEMU
@@ -430,9 +432,11 @@ gzip `deflate` and `inflate`, and `gzopen`, `gzwrite`, and `gzread` on `/tmp`
 
 The QEMU test harness `tests/test_runner.py` starts `openssltest`
 (`tests/openssltest/test_openssl.c`) linked to shared sysroot `libssl.so.3` and
-`libcrypto.so.3`. This test does a check of `RAND_bytes`, SHA-256, AES-256-GCM,
-RSA-2048, ECDSA P-256, Ed25519, X.509 certificates, and a TLS 1.3 handshake on
-memory BIO pairs ({need}`SWR_LIBC_0031`).
+`libcrypto.so.3`. The `tests/boot/test_arm64_boot.py` harness starts the same
+test on QEMU `-M raspi4b`. This test does a check of `RAND_bytes`, SHA-256,
+AES-256-GCM, RSA-2048, ECDSA P-256, Ed25519, X.509 certificates, and a TLS 1.3
+handshake on memory BIO pairs. The `libc.openssl` CTest checks the shared
+library ELF ABI and packaging ({need}`SWR_LIBC_0031`).
 ```
 
 ```{ver} Test of the Ring 3 dynamic linker /boot/ld.so in QEMU
@@ -472,7 +476,8 @@ keeps `errno` across the signal frame. It makes sure that `fork`, `execve`, and
 :verifies: SWR_LIBC_0034
 
 The QEMU test harness starts `zlibtest` as an `ET_DYN` PIE linked to `libz.so.1`
-and `libc.so` with `PT_INTERP=/boot/ld.so`. The interpreter loads `libz.so.1`
+and `libc.so` with `PT_INTERP=/boot/ld.so`. The harness starts the test on
+`x86-64` and on `arm64` QEMU `-M raspi4b`. The interpreter loads `libz.so.1`
 from the boot image and resolves its `libc` symbols. This test does a check of
 `zlibVersion`, `crc32` and `adler32` values, `compress2`, `uncompress`, stream
 zlib and gzip `deflate` and `inflate`, `gzopen`, `gzwrite`, and `gzread`
@@ -487,6 +492,7 @@ zlib and gzip `deflate` and `inflate`, `gzopen`, `gzwrite`, and `gzread`
 
 The QEMU test harness starts `openssltest` as an `ET_DYN` PIE linked to
 `libssl.so.3`, `libcrypto.so.3`, and `libc.so` with `PT_INTERP=/boot/ld.so`. The
+harness starts the test on `x86-64` and on `arm64` QEMU `-M raspi4b`. The
 interpreter loads both shared libraries from the boot image and resolves their
 `libc` symbols. This test does a check of `RAND_bytes`, SHA-256, AES-256-GCM,
 RSA-2048, ECDSA P-256, Ed25519, X.509 certificates, and a TLS 1.3 handshake on

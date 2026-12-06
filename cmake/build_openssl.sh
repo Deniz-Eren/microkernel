@@ -19,6 +19,10 @@ OPENSSL_COMPAT="$4"
 SYSROOT_DIR="$5"
 CLANG_RES_DIR="$6"
 STAMP_FILE="$7"
+OPENSSL_TARGET="$8"
+OPENSSL_TARGET_PIC="$9"
+OPENSSL_TRIPLE="${10}"
+OPENSSL_ARCH_FLAGS="${11}"
 
 OPENSSL_NO_OPTS=(
     no-shared no-asm no-dso no-engine no-dynamic-engine
@@ -36,7 +40,7 @@ cd "$OPENSSL_BLD"
 
 if [ ! -f Makefile ] || [ "$OPENSSL_CONF" -nt Makefile ] || \
    [ "$0" -nt Makefile ]; then
-    perl "$OPENSSL_SRC/Configure" microkernel-x86_64 \
+    perl "$OPENSSL_SRC/Configure" "$OPENSSL_TARGET" \
         --config="$OPENSSL_CONF" \
         --prefix=/usr \
         --openssldir=/mnt/etc/ssl \
@@ -51,7 +55,7 @@ make -j"$(nproc)" build_generated
 make -j"$(nproc)" libcrypto.a libssl.a
 clang -O2 -ffreestanding -nostdlib -nostdinc -fno-builtin \
     -fno-stack-protector -fno-pic -fno-pie -fno-asynchronous-unwind-tables \
-    -target x86_64-unknown-none-elf -march=x86-64-v3 -mno-red-zone \
+    -target "$OPENSSL_TRIPLE" $OPENSSL_ARCH_FLAGS \
     -std=gnu17 -w \
     -isystem "$OPENSSL_COMPAT" \
     -isystem "$SYSROOT_DIR/usr/include" \
@@ -71,7 +75,7 @@ mkdir -p "$OPENSSL_PIC_BLD"
     cd "$OPENSSL_PIC_BLD"
     if [ ! -f Makefile ] || [ "$OPENSSL_CONF" -nt Makefile ] || \
        [ "$0" -nt Makefile ]; then
-        perl "$OPENSSL_SRC/Configure" microkernel-x86_64-pic \
+        perl "$OPENSSL_SRC/Configure" "$OPENSSL_TARGET_PIC" \
             --config="$OPENSSL_CONF" \
             --prefix=/usr \
             --openssldir=/mnt/etc/ssl \
@@ -86,7 +90,7 @@ mkdir -p "$OPENSSL_PIC_BLD"
 )
 clang -O2 -ffreestanding -nostdlib -nostdinc -fno-builtin \
     -fno-stack-protector -fPIC -fno-asynchronous-unwind-tables \
-    -target x86_64-unknown-none-elf -march=x86-64-v3 -mno-red-zone \
+    -target "$OPENSSL_TRIPLE" $OPENSSL_ARCH_FLAGS \
     -std=gnu17 -w \
     -isystem "$OPENSSL_COMPAT" \
     -isystem "$SYSROOT_DIR/usr/include" \

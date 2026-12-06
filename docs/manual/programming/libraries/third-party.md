@@ -1,7 +1,8 @@
 # Shared Libraries (zlib, OpenSSL, libarchive)
 
-In addition to `libc.so`, the `x86-64` build cross-compiles and installs shared
-third-party libraries into `build/x86-64/sysroot/usr/lib/` and `boot.tar`.
+In addition to `libc.so`, the `x86-64` and `arm64` builds cross-compile and
+install shared third-party libraries into `build/<arch>/sysroot/usr/lib/` and
+`boot.tar`.
 
 ## Installed Shared Libraries
 
@@ -18,11 +19,11 @@ sysroot.
 ## Linking Example
 
 ```bash
-./scripts/env.sh clang -target x86_64-unknown-none-elf -ffreestanding \
-  -nostdlib -fPIE -pie --sysroot=build/x86-64/sysroot \
-  -Wl,--dynamic-linker=/boot/ld.so \
-  build/x86-64/sysroot/usr/lib/crt0.o app.c \
-  -Lbuild/x86-64/sysroot/usr/lib -lcrypto -lz -lc -o build/x86-64/app
+./scripts/env.sh --arch arm64 clang -target aarch64-unknown-none-elf \
+  -ffreestanding -nostdlib -fPIE -pie --sysroot=build/arm64/sysroot \
+  -Wl,--dynamic-linker=/boot/ld.so -Wl,-zmax-page-size=4096 \
+  build/arm64/sysroot/usr/lib/crt0.o app.c \
+  -Lbuild/arm64/sysroot/usr/lib -lcrypto -lz -lc -o build/arm64/app
 ```
 
 Verify the resulting `DT_NEEDED` entries with `ldd` or `llvm-readelf -d`.

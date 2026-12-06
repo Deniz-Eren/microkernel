@@ -142,6 +142,7 @@ if(MICROKERNEL_BUILD_ZLIB)
                 -z separate-code
                 --hash-style=both
                 --build-id=none
+                ${MICROKERNEL_USER_SO_LINK_FLAGS}
                 $<TARGET_OBJECTS:z_pic>
                 ${LIBC_SO_OUT}
                 -o ${ZLIB_SO_OUT}

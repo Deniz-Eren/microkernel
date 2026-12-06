@@ -8,6 +8,8 @@
 #
 
 set(MICROKERNEL_TARGET_TRIPLE "x86_64-unknown-none-elf")
+# llvm-readelf -h Machine name for the x86-64 ELF ABI check.
+set(MICROKERNEL_ELF_MACHINE_NAME "Advanced Micro Devices X86-64")
 set(MICROKERNEL_USERLAND_SUPPORTED ON)
 
 set(MICROKERNEL_USER_ARCH_CFLAGS

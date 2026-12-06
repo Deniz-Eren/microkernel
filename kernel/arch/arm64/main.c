@@ -830,6 +830,11 @@ static void ipc_monitor_thread(uint64_t arg) {
     arm64_spawn_and_wait("socktest");
     arm64_spawn_and_wait("usbtest");
 
+    /* Shared sysroot zlib and OpenSSL port libraries (libz.so.1,
+     * libcrypto.so.3, and libssl.so.3) through the dynamic loader stage. */
+    arm64_spawn_and_wait("zlibtest");
+    arm64_spawn_and_wait("openssltest");
+
     /* Portable core port tests: signals, fork/execve/COW, timers, pthreads,
      * AIO, cancellation, libc Issue 8, SHM, TTY, and buffered stdio. The sh,
      * true, and false bootfs helpers back the proctest system(), popen, and

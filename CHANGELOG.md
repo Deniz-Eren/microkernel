@@ -33,6 +33,13 @@ a Changelog](https://keepachangelog.com).
 
 ### Changed
 
+- Cross-compiled the shared sysroot zlib (`libz.so.1`) and OpenSSL
+  (`libcrypto.so.3`, `libssl.so.3`) libraries for `arm64` with new
+  `microkernel-aarch64` OpenSSL Configure targets, installed them into
+  `build/arm64/sysroot/` and `build/arm64/boot.tar`, added the `zlibtest` and
+  `openssltest` verdicts to the `boot.arm64` QEMU `-M raspi4b` test, and added
+  the `libc.zlib` and `libc.openssl` `llvm-readelf` packaging CTests
+  (`TSK_0259`).
 - Reworked `bin/utils/dirname.c` to follow the POSIX.1-2024 (Issue 8) algorithm
   with in-place pointer steps, `setlocale` and `catopen` usage diagnostics, and
   `stdout` write-error checks (`TSK_0115`).

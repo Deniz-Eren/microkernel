@@ -22,7 +22,8 @@ you know the core layout rules.
     `build/x86-64/sysroot/usr/lib/libc.a`
   - Shared port libraries: `build/x86-64/libz.so.1`,
     `build/x86-64/openssl-build/libcrypto.so.3`,
-    `build/x86-64/openssl-build/libssl.so.3`
+    `build/x86-64/openssl-build/libssl.so.3`, and the same names under
+    `build/arm64/`
   - Ring 3 test executables: `build/x86-64/tests/<name>/<name>` (for example
     `build/x86-64/tests/zlibtest/zlibtest`)
 

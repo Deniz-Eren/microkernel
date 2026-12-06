@@ -193,22 +193,6 @@ exchange on the Pi 400 over `tools/hil/` ({need}`ADR_0024`, {need}`WDR_0011`,
 {need}`SYS_IPC_0001`, {need}`SYS_LIBC_0001`).
 ```
 
-### TSK_0259 — Cross-compile zlib and OpenSSL shared libraries for arm64
-
-```{task} Cross-compile zlib and OpenSSL shared libraries for arm64
-:id: TSK_0259
-:status: open
-:traces: ADR_0024, WDR_0011, WDR_0012, SYS_LIBC_0001
-
-Extend `cmake/zlib.cmake`, `cmake/openssl.cmake`, `cmake/openssl_target.conf`,
-and `cmake/build_openssl.sh` to build `libz.so.1`, `libcrypto.so.3`, and
-`libssl.so.3` for `arm64`. Install shared libraries into `build/arm64/sysroot/`
-and `build/arm64/boot.tar`. Verify AArch64 target triples and shared ELF ABI
-against `AAPCS64` and `AAELF64`. Add QEMU `-M raspi4b` tests (`zlibtest`,
-`openssltest`) and `llvm-readelf` checks ({need}`ADR_0024`, {need}`WDR_0011`,
-{need}`WDR_0012`, {need}`SYS_LIBC_0001`).
-```
-
 ### TSK_0260 — Cross-compile tzcode and tar (bsdtar) for arm64
 
 ```{task} Cross-compile tzcode and tar (bsdtar) for arm64

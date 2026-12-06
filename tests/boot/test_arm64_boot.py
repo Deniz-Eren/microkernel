@@ -31,18 +31,20 @@ three BCM2711 System Timer SPI 67 (INTID 99) pulses, and ``pipeserv``,
 ``sockserv``, ``vfsserv``, and ``ipcserv`` record their service paths. The
 static Ring 3 tests ``ipccli``, ``drvtest``, ``vfstest``, ``socktest``, and
 ``usbtest`` run against that stack with their stdout flowing through
-``/dev/tty``. The static Ring 3 port tests ``sigtest``, ``proctest``,
-``timetest``, ``pthreadtest``, ``forkpipetest``, ``aiotest``, ``canceltest``,
-``libctest``, ``shmtest``, ``ttytest``, and ``stdiotest`` then exercise the
-portable signal, fork/execve/COW, timer, pthreads, AIO, cancellation, SHM, and
-stdio core modules; the dynamically linked ``sh``, ``true``, ``false``, and
-``exechelper`` bootfs helpers back the ``proctest`` and
-``forkpipetest``/``stdiotest`` exec and ``system()`` probes. The dynamic loader
-stage maps ``/boot/ld.so`` and the shared ``libc.so`` for the dynamically linked
-``sh`` and ``bin/`` utilities, and the ``shtest``, ``utilstest``, ``jobtest``,
-and ``stresstest`` verdicts close the run. It terminates QEMU immediately once
-every expectation matches or a fatal fault appears, and fails on QEMU errors,
-timeouts, or missing lines.
+``/dev/tty``. The shared sysroot port libraries ``libz.so.1``,
+``libcrypto.so.3``, and ``libssl.so.3`` load through the dynamic loader stage
+for the ``zlibtest`` and ``openssltest`` verdicts. The static Ring 3 port tests
+``sigtest``, ``proctest``, ``timetest``, ``pthreadtest``, ``forkpipetest``,
+``aiotest``, ``canceltest``, ``libctest``, ``shmtest``, ``ttytest``, and
+``stdiotest`` then exercise the portable signal, fork/execve/COW, timer,
+pthreads, AIO, cancellation, SHM, and stdio core modules; the dynamically linked
+``sh``, ``true``, ``false``, and ``exechelper`` bootfs helpers back the
+``proctest`` and ``forkpipetest``/``stdiotest`` exec and ``system()`` probes.
+The dynamic loader stage maps ``/boot/ld.so`` and the shared ``libc.so`` for the
+dynamically linked ``sh`` and ``bin/`` utilities, and the ``shtest``,
+``utilstest``, ``jobtest``, and ``stresstest`` verdicts close the run. It
+terminates QEMU immediately once every expectation matches or a fatal fault
+appears, and fails on QEMU errors, timeouts, or missing lines.
 """
 
 # need:: VER_BOOT_0005 VER_BOOT_0006 VER_BOOT_0008 VER_BOOT_0009 VER_BOOT_0010
@@ -118,6 +120,12 @@ EXPECTATIONS = (
     r"shutdown verified",
     r"\[OK\] usb descriptors, EP0 enumeration, CDC, ring buffers, and DWC2 "
     r"core verified",
+    # Shared sysroot port libraries load through the dynamic loader stage:
+    # libz.so.1 and the OpenSSL libssl.so.3/libcrypto.so.3 pair.
+    r"\[OK\] zlib 1\.3\.1 sysroot libz\.so\.1 dynamic compress, "
+    r"deflate/inflate, gzip, and crc32/adler32 verified",
+    r"\[OK\] OpenSSL 3\.0\.15 sysroot libssl\.so\.3/libcrypto\.so\.3 dynamic "
+    r"SHA-256, AES-GCM, RSA-2048, ECDSA-P256, Ed25519, and TLS 1\.3 verified",
     # Static Ring 3 process, signal, SHM, and pthreads port tests over the
     # portable fork/execve/COW, signal, SHM, timer, and futex core modules.
     r"\[OK\] sigaction rejects SIGKILL and SIGSTOP with EINVAL",
@@ -432,7 +440,7 @@ def main() -> int:
     ap.add_argument("--boot-tar", default="build/arm64/boot.tar")
     ap.add_argument("--qemu", default="qemu-system-aarch64")
     ap.add_argument("--objcopy", default="llvm-objcopy")
-    ap.add_argument("--timeout", type=float, default=120.0)
+    ap.add_argument("--timeout", type=float, default=300.0)
     ap.add_argument(
         "-v",
         "--verbose",

@@ -238,11 +238,12 @@ set_property(GLOBAL APPEND PROPERTY MICROKERNEL_BOOT_MODULES
 set_property(GLOBAL APPEND PROPERTY MICROKERNEL_BOOT_DEPS libcso)
 
 if(MICROKERNEL_BUILD_USERLAND)
-# Group A out-of-tree ports (WDR_0012) stay x86-64-gated until their arm64 port
-# tasks land; the arm64 sysroot ships libc.so and the dynamic loader only.
-if(MICROKERNEL_ARCH STREQUAL "x86-64")
+# Group A out-of-tree ports (WDR_0012). zlib and OpenSSL build for x86-64 and
+# arm64; tzcode, tar, and openssh stay x86-64-gated until their arm64 port tasks
+# land (ADR_0024).
 include(cmake/zlib.cmake)
 include(cmake/openssl.cmake)
+if(MICROKERNEL_ARCH STREQUAL "x86-64")
 include(cmake/tzcode.cmake)
 include(cmake/tar.cmake)
 endif()
@@ -517,14 +518,15 @@ add_subdirectory(tests/dlsoctest)
 add_subdirectory(tests/dynlibctest)
 add_subdirectory(tests/lddtest)
 add_subdirectory(tests/stresstest)
-# The virtio block/network/ext2 tests, the Group A port tests, and smptest stay
-# x86-64-gated with their servers and ports (ADR_0024).
+# The zlib and OpenSSL sysroot port tests run on x86-64 and arm64.
+add_subdirectory(tests/zlibtest)
+add_subdirectory(tests/openssltest)
+# The virtio block/network/ext2 tests, the remaining Group A port tests, and
+# smptest stay x86-64-gated with their servers and ports (ADR_0024).
 if(MICROKERNEL_ARCH STREQUAL "x86-64")
 add_subdirectory(tests/blktest)
 add_subdirectory(tests/nettest)
 add_subdirectory(tests/ext2test)
-add_subdirectory(tests/zlibtest)
-add_subdirectory(tests/openssltest)
 add_subdirectory(tests/tztest)
 add_subdirectory(tests/tartest)
 add_subdirectory(tests/smptest)
@@ -932,6 +934,44 @@ if(MICROKERNEL_ARCH STREQUAL "x86-64" AND MICROKERNEL_BUILD_USERLAND
     endif()
 endif()
 
+if(MICROKERNEL_BUILD_ZLIB AND MICROKERNEL_BUILD_USERLAND
+   AND NOT MICROKERNEL_COVERAGE)
+    add_test(
+        NAME libc.zlib
+        COMMAND
+            "${Python3_EXECUTABLE}"
+            "${CMAKE_SOURCE_DIR}/tests/boot/test_zlib.py"
+            --sysroot "${SYSROOT_DIR}"
+            --boot-tar "${CMAKE_BINARY_DIR}/boot.tar"
+            --elf-machine "${MICROKERNEL_ELF_MACHINE_NAME}"
+            --readelf llvm-readelf
+        WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}"
+    )
+    set_tests_properties(
+        libc.zlib
+        PROPERTIES LABELS "libc"
+    )
+endif()
+
+if(MICROKERNEL_BUILD_OPENSSL AND MICROKERNEL_BUILD_USERLAND
+   AND NOT MICROKERNEL_COVERAGE)
+    add_test(
+        NAME libc.openssl
+        COMMAND
+            "${Python3_EXECUTABLE}"
+            "${CMAKE_SOURCE_DIR}/tests/boot/test_openssl.py"
+            --sysroot "${SYSROOT_DIR}"
+            --boot-tar "${CMAKE_BINARY_DIR}/boot.tar"
+            --elf-machine "${MICROKERNEL_ELF_MACHINE_NAME}"
+            --readelf llvm-readelf
+        WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}"
+    )
+    set_tests_properties(
+        libc.openssl
+        PROPERTIES LABELS "libc"
+    )
+endif()
+
 if(MICROKERNEL_ARCH STREQUAL "arm64" AND NOT MICROKERNEL_COVERAGE)
     add_test(
         NAME boot.arm64
@@ -944,6 +984,6 @@ if(MICROKERNEL_ARCH STREQUAL "arm64" AND NOT MICROKERNEL_COVERAGE)
     )
     set_tests_properties(
         boot.arm64
-        PROPERTIES LABELS "boot;arch"
+        PROPERTIES LABELS "boot;arch" TIMEOUT 420
     )
 endif()

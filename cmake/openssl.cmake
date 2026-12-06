@@ -41,6 +41,18 @@ if(MICROKERNEL_BUILD_OPENSSL)
         FetchContent_Populate(openssl)
     endif()
 
+    if(MICROKERNEL_ARCH STREQUAL "arm64")
+        set(OPENSSL_CONF_TARGET "microkernel-aarch64")
+        set(OPENSSL_CONF_TARGET_PIC "microkernel-aarch64-pic")
+        set(OPENSSL_CLANG_TRIPLE "aarch64-unknown-none-elf")
+        set(OPENSSL_CLANG_ARCH_FLAGS "-march=armv8-a")
+    else()
+        set(OPENSSL_CONF_TARGET "microkernel-x86_64")
+        set(OPENSSL_CONF_TARGET_PIC "microkernel-x86_64-pic")
+        set(OPENSSL_CLANG_TRIPLE "x86_64-unknown-none-elf")
+        set(OPENSSL_CLANG_ARCH_FLAGS "-march=x86-64-v3 -mno-red-zone")
+    endif()
+
     set(OPENSSL_SRC "${openssl_SOURCE_DIR}")
     set(OPENSSL_BLD "${CMAKE_BINARY_DIR}/openssl-build")
     set(OPENSSL_PIC_BLD "${OPENSSL_BLD}/pic")
@@ -65,6 +77,10 @@ if(MICROKERNEL_BUILD_OPENSSL)
                 "${SYSROOT_DIR}"
                 "${CLANG_RESOURCE_DIR}"
                 "${OPENSSL_HDR_STAMP}"
+                "${OPENSSL_CONF_TARGET}"
+                "${OPENSSL_CONF_TARGET_PIC}"
+                "${OPENSSL_CLANG_TRIPLE}"
+                "${OPENSSL_CLANG_ARCH_FLAGS}"
         DEPENDS install_headers
                 "${OPENSSL_TARGET_CONF}"
                 "${OPENSSL_BUILD_SCRIPT}"
@@ -92,6 +108,7 @@ if(MICROKERNEL_BUILD_OPENSSL)
                 -z separate-code
                 --hash-style=both
                 --build-id=none
+                ${MICROKERNEL_USER_SO_LINK_FLAGS}
                 --whole-archive "${OPENSSL_LIBCRYPTO_PIC}" --no-whole-archive
                 ${LIBC_SO_OUT}
                 -o "${OPENSSL_LIBCRYPTO_SO}"
@@ -105,6 +122,7 @@ if(MICROKERNEL_BUILD_OPENSSL)
                 -z separate-code
                 --hash-style=both
                 --build-id=none
+                ${MICROKERNEL_USER_SO_LINK_FLAGS}
                 --whole-archive "${OPENSSL_LIBSSL_PIC}" --no-whole-archive
                 "${OPENSSL_LIBCRYPTO_SO}" ${LIBC_SO_OUT}
                 -o "${OPENSSL_LIBSSL_SO}"
