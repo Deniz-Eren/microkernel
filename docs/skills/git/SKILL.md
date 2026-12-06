@@ -78,7 +78,12 @@ hooks directory. It skips hooks that are already installed.
 - **`scripts/hooks/pre-commit`:** Starts `formatter-agent.sh`, full-repo
   `check_text.py --root .`, optional `tools/check_ste.py --root .`, staged doc
   hygiene checks (home paths, template markers, backtick links, relative links,
-  and state headers), doctree cleanup, and full CTest.
+  and state headers), doctree cleanup, and full CTest. When
+  `scripts/build-agent.sh` passes with no mid-build changes, it writes a local
+  `.git/.build-agent-pass` stamp for that working-tree hash and `HEAD`. The
+  `pre-commit` hook skips the duplicate CTest run only when `git write-tree`
+  matches the stamp, `HEAD` matches, and the stamp is under two hours old. Set
+  `MICROKERNEL_PRECOMMIT_FULL=1` to force CTest in `pre-commit`.
 - **`scripts/hooks/commit-msg`:** Does a check of Conventional Commits headers,
   blank-line separation, uppercase `BREAKING CHANGE:` tokens, and the
   `Assisted-by:` footer in the last trailer block. It also checks

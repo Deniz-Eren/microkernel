@@ -884,9 +884,14 @@ int main(int argc, char **argv) {
         if (msgid == 0) {
             if (msg.pulse.code == PULSE_CODE_IRQ &&
                 msg.pulse.value == g_uart_irq) {
+                /* Drain before and after unmasking so bytes arriving while the
+                 * edge-triggered IOAPIC/GIC IRQ line was masked cannot leave
+                 * the 16550A/PL011 RX interrupt stuck high with no new edge. */
                 drain_com1_rx(1);
                 (void)IntrUnmask(g_uart_irq);
+                drain_com1_rx(1);
             } else if (msg.pulse.code == PULSE_CODE_TTY_TICK) {
+                drain_com1_rx(1);
                 wake_waiters();
             } else if (msg.pulse.code == PULSE_CODE_FD_CLOSE) {
                 tty_close_handle((uint32_t)msg.pulse.value);

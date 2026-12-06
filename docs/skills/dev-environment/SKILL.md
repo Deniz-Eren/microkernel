@@ -71,7 +71,10 @@ the [cmake skill](../cmake/SKILL.md)).
 3. Add an entry to `docs/THIRD-PARTY-NOTICES.md`.
 
 The `MICROKERNEL_DEV_IMAGE` parameter sets the image name (default
-`microkernel-dev`).
+`microkernel-dev`). When `/dev/kvm` is accessible on the host, `scripts/env.sh`
+passes `--device /dev/kvm` and `--group-add keep-groups` into the container. The
+`x86-64` QEMU tests then use KVM with automatic TCG fallback. Set
+`MICROKERNEL_NO_KVM=1` to force software TCG.
 
 ## Problem Resolution
 

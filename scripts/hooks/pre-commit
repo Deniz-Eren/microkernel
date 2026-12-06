@@ -167,10 +167,42 @@ if [ "$doc_fail" -ne 0 ]; then
     exit 1
 fi
 
-echo "==> pre-commit: CTest suite (x86-64, arm64, and docs)"
-rm -rf build/docs/doctrees
-./scripts/env.sh ctest --test-dir build/x86-64 --output-on-failure
-./scripts/env.sh ctest --test-dir build/arm64 --output-on-failure
-./scripts/env.sh ctest --test-dir build/docs --output-on-failure
+skip_ctest=0
+if [ "${MICROKERNEL_PRECOMMIT_FULL:-0}" != "1" ]; then
+    STAMP_FILE="$(git rev-parse --git-path .build-agent-pass 2>/dev/null || true)"
+    if [ -n "$STAMP_FILE" ] && [ -f "$STAMP_FILE" ]; then
+        stamp_tree=""
+        stamp_head=""
+        stamp_ts=""
+        while IFS='=' read -r k v; do
+            case "$k" in
+                tree) stamp_tree="$v" ;;
+                head) stamp_head="$v" ;;
+                timestamp) stamp_ts="$v" ;;
+            esac
+        done < "$STAMP_FILE"
+        staged_tree="$(git write-tree 2>/dev/null || true)"
+        cur_head="$(git rev-parse HEAD 2>/dev/null || true)"
+        now_ts="$(date +%s)"
+        max_age="${MICROKERNEL_STAMP_MAX_AGE:-7200}"
+        if [ -n "$stamp_tree" ] && [ "$staged_tree" = "$stamp_tree" ] &&
+           [ -n "$stamp_head" ] && [ "$cur_head" = "$stamp_head" ] &&
+           [ -n "$stamp_ts" ] && [ "$now_ts" -ge "$stamp_ts" ] &&
+           [ $((now_ts - stamp_ts)) -le "$max_age" ] &&
+           [ -d build/x86-64 ] && [ -d build/arm64 ] && [ -d build/docs ]; then
+            echo "==> pre-commit: CTest verified by build-agent.sh" \
+                "(tree ${staged_tree:0:12}); skipping duplicate run"
+            skip_ctest=1
+        fi
+    fi
+fi
+
+if [ "$skip_ctest" -eq 0 ]; then
+    echo "==> pre-commit: CTest suite (x86-64, arm64, and docs)"
+    rm -rf build/docs/doctrees
+    ./scripts/env.sh ctest --test-dir build/x86-64 --output-on-failure
+    ./scripts/env.sh ctest --test-dir build/arm64 --output-on-failure
+    ./scripts/env.sh ctest --test-dir build/docs --output-on-failure
+fi
 
 echo "PRE-COMMIT: PASS"

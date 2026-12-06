@@ -75,7 +75,7 @@ class HostForwardNetTests(unittest.TestCase):
             qemu_cmd = [
                 "qemu-system-x86_64",
                 "-machine",
-                "q35",
+                "q35,accel=kvm:tcg",
                 "-cpu",
                 "max",
                 "-m",

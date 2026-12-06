@@ -28,9 +28,9 @@
 """Headless QEMU serial-output assertion harness for Microkernel.
 
 Boots build/x86-64/microkernel.iso (or build/arm64/kernel.elf with --arch arm64)
-with TCG software emulation (no KVM required), pipes the serial console to
-stdout, and asserts that an ordered list of regex patterns appears on the serial
-line. Exits 0 on success.
+with KVM acceleration when /dev/kvm is available and automatic TCG fallback,
+pipes the serial console to stdout, and asserts that an ordered list of regex
+patterns appears on the serial line. Exits 0 on success.
 
 Usage:
     test_runner.py [--arch x86-64|arm64] [--iso build/x86-64/microkernel.iso]
@@ -84,7 +84,7 @@ ARCH_QEMU_PROFILES = {
         "qemu": "qemu-system-x86_64",
         "cpu": "max",
         "flags": [
-            "-machine", "q35",
+            "-machine", "q35,accel=kvm:tcg",
             "-m", "256M",
         ],
     },

@@ -21,6 +21,32 @@ DEFAULT_TRACE_DIR="$HOME/.agents/skills/docs-traceability-setup"
 SKILL_DIR="${DOCS_TRACEABILITY_SKILL:-$DEFAULT_TRACE_DIR}"
 CHECK_TEXT="$SKILL_DIR/scripts/check_text.py"
 
+snapshot_worktree_tree() {
+    local git_index tmp_idx tree
+    git_index="$(git rev-parse --git-path index 2>/dev/null || true)"
+    tmp_idx="$(mktemp)"
+    if [ -n "$git_index" ] && [ -f "$git_index" ]; then
+        cp "$git_index" "$tmp_idx"
+    else
+        rm -f "$tmp_idx"
+    fi
+    tree="$(
+        GIT_INDEX_FILE="$tmp_idx" git add -A &&
+            GIT_INDEX_FILE="$tmp_idx" git write-tree
+    )"
+    rm -f "$tmp_idx"
+    printf '%s\n' "$tree"
+}
+
+STAMP_FILE="$(git rev-parse --git-path .build-agent-pass 2>/dev/null || true)"
+TREE_BEFORE=""
+HEAD_BEFORE=""
+if [ -n "$STAMP_FILE" ]; then
+    rm -f "$STAMP_FILE"
+    TREE_BEFORE="$(snapshot_worktree_tree 2>/dev/null || true)"
+    HEAD_BEFORE="$(git rev-parse HEAD 2>/dev/null || true)"
+fi
+
 if ! ./scripts/formatter-agent.sh; then
     echo "BUILD: FAIL (format step)"
     exit 1
@@ -133,5 +159,18 @@ if ! "$ENV" ctest --test-dir build/docs --output-on-failure \
     exit 1
 fi
 grep -E 'tests passed|Total Test time' "$CTEST_DOCS_LOG" || true
+
+if [ -n "$STAMP_FILE" ] && [ -n "$TREE_BEFORE" ] && [ -n "$HEAD_BEFORE" ]; then
+    TREE_AFTER="$(snapshot_worktree_tree 2>/dev/null || true)"
+    HEAD_AFTER="$(git rev-parse HEAD 2>/dev/null || true)"
+    if [ "$TREE_AFTER" = "$TREE_BEFORE" ] &&
+       [ "$HEAD_AFTER" = "$HEAD_BEFORE" ]; then
+        {
+            printf 'tree=%s\n' "$TREE_AFTER"
+            printf 'head=%s\n' "$HEAD_AFTER"
+            printf 'timestamp=%s\n' "$(date +%s)"
+        } > "$STAMP_FILE"
+    fi
+fi
 
 echo "BUILD: PASS"

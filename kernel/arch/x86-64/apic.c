@@ -131,11 +131,12 @@ static uint32_t calibrate_lapic_timer(void) {
     lapic_write(LAPIC_TMR_DIV, 0x3u /* divide by 16 */);
     lapic_write(LAPIC_TMR_ICR, 0xFFFFFFFFu);
 
-    /* Poll the PIT countdown until terminal count. */
+    /* Poll the 8254 read-back status OUT bit (bit 7) for channel 0. In mode 0
+     * OUT stays 0 until terminal count and latches 1 even if the counter wraps
+     * past 0 between polls under KVM or real hardware. */
     for (uint32_t spins = 0; spins < 100000000U; spins++) {
-        outb(0x43, 0x00); /* latch channel 0 count */
-        uint16_t c = (uint16_t)(inb(0x40) | (inb(0x40) << 8));
-        if (c == 0) {
+        outb(0x43, 0xE2); /* read-back: latch status only, channel 0 */
+        if ((inb(0x40) & 0x80u) != 0u) {
             break;
         }
     }

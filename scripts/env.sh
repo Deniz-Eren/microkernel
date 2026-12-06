@@ -32,6 +32,11 @@ fi
 
 BUILD_DIR="build/${ARCH}"
 COV_DIR="build/${ARCH}-cov"
+KVM_ARGS=()
+if [ "${MICROKERNEL_NO_KVM:-0}" != "1" ] &&
+   [ -r /dev/kvm ] && [ -w /dev/kvm ]; then
+    KVM_ARGS=(--device /dev/kvm --group-add keep-groups)
+fi
 
 ensure_image() {
     if ! podman image exists "$IMAGE"; then
@@ -47,6 +52,7 @@ crun() {
     trap 'podman kill "$cname" >/dev/null 2>&1 || true; exit 130' INT
     trap 'podman kill "$cname" >/dev/null 2>&1 || true; exit 143' TERM HUP
     podman run --rm --init --name "$cname" --timeout "$timeout_sec" \
+        "${KVM_ARGS[@]}" \
         -v "$ROOT:/workspace:Z" -w /workspace "$IMAGE" "$@" <&0 &
     local pid=$!
     wait "$pid" || rc=$?
@@ -61,10 +67,10 @@ crun_tty() {
         shift 2
     done
     if [ -t 0 ] && [ -t 1 ]; then
-        podman run --rm --init -it "${extra[@]}" \
+        podman run --rm --init -it "${KVM_ARGS[@]}" "${extra[@]}" \
             -v "$ROOT:/workspace:Z" -w /workspace "$IMAGE" "$@"
     else
-        podman run --rm --init -i "${extra[@]}" \
+        podman run --rm --init -i "${KVM_ARGS[@]}" "${extra[@]}" \
             -v "$ROOT:/workspace:Z" -w /workspace "$IMAGE" "$@"
     fi
 }
@@ -276,7 +282,7 @@ EOF
                 dd if=/dev/zero of="${BDIR}/disk.img" bs=1M count=4 \
                     status=none
             fi
-            exec qemu-system-x86_64 -machine q35 -cpu max \
+            exec qemu-system-x86_64 -machine q35,accel=kvm:tcg -cpu max \
                 -m 256M -smp 2 -cdrom "${BDIR}/microkernel-shell.iso" \
                 -drive id=hd0,file="${BDIR}/disk.img",if=none,format=raw \
                 -device virtio-blk-pci,drive=hd0,disable-legacy=on \

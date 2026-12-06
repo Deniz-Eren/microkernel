@@ -45,6 +45,16 @@ a Changelog](https://keepachangelog.com).
 
 ### Changed
 
+- Enabled automatic `/dev/kvm` passthrough in `scripts/env.sh` (`--device
+  /dev/kvm`, `--group-add keep-groups`, overridable via `MICROKERNEL_NO_KVM=1`)
+  and `-machine q35,accel=kvm:tcg` in the `x86-64` QEMU harnesses. Fixed 8254
+  PIT mode 0 terminal-count polling in `kernel/arch/x86-64/apic.c` and COM1
+  edge-triggered RX draining in `servers/ttyserv/main.c` for KVM and hardware
+  accuracy.
+- Added an exact working-tree hash stamp (`.git/.build-agent-pass`) from
+  `scripts/build-agent.sh` to `scripts/hooks/pre-commit` so `pre-commit` skips
+  duplicate CTest runs when `git write-tree` and `HEAD` match a fresh
+  `build-agent.sh` pass (`MICROKERNEL_PRECOMMIT_FULL=1` forces full CTest).
 - Reworked `bin/utils/cksum.c` to complete the POSIX.1-2024 (Issue 8) interface
   with `setlocale`, the `-` stdin operand, `--` operand handling, and `stdout`
   write-error checks (`TSK_0099`).
