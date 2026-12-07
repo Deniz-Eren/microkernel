@@ -742,3 +742,16 @@ and tablist errors. It also covers the `V1_chap08` environment variables, the
 closed-stdout write error, exit statuses, and asynchronous signal defaults
 ({need}`SWR_LIBC_0054`).
 ```
+
+```{ver} Test of the POSIX.1-2024 XCU false utility in QEMU
+:id: VER_LIBC_0053
+:status: active
+:tags: integration
+:verifies: SWR_LIBC_0055
+
+The QEMU test harness starts `utilstest` (`tests/utilstest/test_false.c`). This
+test does a check of the bare synopsis, ignored operands, and the always-present
+exit status 1 with no output. It also covers the `V1_chap08` environment
+variables, unread `stdin` data, the empty output file, closed `stdin` and
+`stdout`, and asynchronous signal defaults ({need}`SWR_LIBC_0055`).
+```

@@ -22,6 +22,9 @@ a Changelog](https://keepachangelog.com).
 
 ### Added
 
+- Added the POSIX.1-2024 XCU `false` test suite (`tests/utilstest/test_false.c`)
+  with synopsis, operand, environment, stream, and signal checks under
+  `SWR_LIBC_0055` and `VER_LIBC_0053` (`TSK_0123`).
 - Added the POSIX.1-2024 XCU `expand` test suite
   (`tests/utilstest/test_expand.c`) with tab stop, option, operand, `--`,
   environment, stream, and signal checks under `SWR_LIBC_0054` and
