@@ -798,6 +798,22 @@ honor the `V1_chap08` environment variables, and the exit status must be `0` on
 success and `>0` on any error ({need}`SYS_LIBC_0001`).
 ```
 
+```{swr} Give the POSIX.1-2024 XCU tee utility
+:id: SWR_LIBC_0058
+:status: active
+:posix: XCU/tee (BASE)
+:derives: SYS_LIBC_0001
+:traces: BDR_0003
+
+User space must give the isolated Ring 3 `tee` utility. It must copy `stdin`
+unbuffered to `stdout` and to each `file` operand. The `-a` option must append
+the copy and the default must truncate each output file. The `-i` option must
+ignore `SIGINT`, and a `-` operand must name a literal file. The utility must
+support at least 13 simultaneous output files, honor the `V1_chap08` environment
+variables, and continue the copy after a single file error. The exit status must
+be `0` on success and `>0` on any error ({need}`SYS_LIBC_0001`).
+```
+
 [xbd-13]:
   https://pubs.opengroup.org/onlinepubs/9799919799/basedefs/V1_chap13.html
 [xbd-14]:

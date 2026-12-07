@@ -22,6 +22,13 @@ a Changelog](https://keepachangelog.com).
 
 ### Added
 
+- Added the POSIX.1-2024 XCU `tee` test suite (`tests/utilstest/test_tee.c`)
+  with operand, `-a`, `-i`, binary, `--`, literal `-`, partial-failure, `stdin`,
+  `stdout`, environment, and signal checks under `SWR_LIBC_0058` and
+  `VER_LIBC_0056`, and upgraded `tee` toward full interface compatibility with
+  the XCU specification with unbuffered I/O, locale initialization, the standard
+  usage diagnostic, `sigaction`-based `-i` handling, and per-file error
+  continuation (`TSK_0200`).
 - Added the POSIX.1-2024 XCU `paste` test suite (`tests/utilstest/test_paste.c`)
   with parallel merge, `-d list` escape and UTF-8 delimiter, `-s` serial mode,
   circular `stdin`, operand, environment, stream, and signal checks under
