@@ -781,6 +781,23 @@ variables. The exit status must be `0` on success and `>0` on any error
 ({need}`SYS_LIBC_0001`).
 ```
 
+```{swr} Give the POSIX.1-2024 XCU paste utility
+:id: SWR_LIBC_0057
+:status: active
+:posix: XCU/paste (BASE)
+:derives: SYS_LIBC_0001
+:traces: BDR_0003
+
+User space must give the isolated Ring 3 `paste` utility. It must join the
+corresponding lines of its `file` operands with delimiters from the `-d list`
+option. The default delimiter must be a tab, and the `-s` option must join all
+lines of each file into one line. An empty file must give a newline-only output
+line, and end-of-file on one input must act as empty lines. A `-` operand must
+select `stdin` and must read it circularly for each instance. The utility must
+honor the `V1_chap08` environment variables, and the exit status must be `0` on
+success and `>0` on any error ({need}`SYS_LIBC_0001`).
+```
+
 [xbd-13]:
   https://pubs.opengroup.org/onlinepubs/9799919799/basedefs/V1_chap13.html
 [xbd-14]:

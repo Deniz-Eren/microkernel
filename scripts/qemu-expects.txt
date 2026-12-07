@@ -151,6 +151,8 @@ comm utility options, operands, and exit status verified
 comm environment, streams, and signal defaults verified
 cut utility options, operands, and exit status verified
 cut environment, streams, and signal defaults verified
+paste utility options, operands, and exit status verified
+paste environment, streams, and signal defaults verified
 env utility options, operands, and exit status verified
 env environment, streams, and signal defaults verified
 expand utility options, operands, and exit status verified

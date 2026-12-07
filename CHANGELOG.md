@@ -22,6 +22,13 @@ a Changelog](https://keepachangelog.com).
 
 ### Added
 
+- Added the POSIX.1-2024 XCU `paste` test suite (`tests/utilstest/test_paste.c`)
+  with parallel merge, `-d list` escape and UTF-8 delimiter, `-s` serial mode,
+  circular `stdin`, operand, environment, stream, and signal checks under
+  `SWR_LIBC_0057` and `VER_LIBC_0055`, and gave `paste` the full XCU interface
+  with locale initialization, the standard usage diagnostic, the required `file`
+  operands, multibyte `-d` decoding, empty-file rules, read-error checks, and
+  `stdout` write-failure detection (`TSK_0171`).
 - Added `arm64` SMP secondary core startup: the `raspi4b` boot releases the
   three parked `Cortex-A72` cores through the `DTB` spin-table
   `cpu-release-addr` hold addresses, brings up `VBAR_EL1`, the banked `GICC`,

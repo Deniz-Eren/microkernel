@@ -769,3 +769,18 @@ and count errors. It also covers the `V1_chap08` environment variables, the
 closed-stdout write error, exit statuses, and asynchronous signal defaults
 ({need}`SWR_LIBC_0056`).
 ```
+
+```{ver} Test of the POSIX.1-2024 XCU paste utility in QEMU
+:id: VER_LIBC_0055
+:status: active
+:tags: integration
+:verifies: SWR_LIBC_0057
+
+The QEMU test harness starts `utilstest` (`tests/utilstest/test_paste.c`). This
+test does a check of the default parallel merge, the `-d` list, and the `-s`
+serial mode. It covers escape sequences, UTF-8 delimiters, circular `stdin`
+reads, `--`, and empty files. It also covers option, operand, input, and
+`stdout` errors. It also covers the `V1_chap08` environment variables, the
+closed-stdout write error, and asynchronous signal defaults
+({need}`SWR_LIBC_0057`).
+```

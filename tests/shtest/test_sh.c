@@ -808,8 +808,9 @@ static int test_sort_field_checksum_utils(void) {
         "/boot/printf 'k2 v2\\n' | /boot/tee -a /tmp/j1.txt && "
         "/boot/printf 'k1 x1\\nk3 x3\\n' > /tmp/j2.txt && "
         "/boot/join -a 1 -e NONE -o 0,1.2,2.2 /tmp/j1.txt /tmp/j2.txt && "
-        "/boot/printf 'p\\nq\\n' | /boot/paste -s -d ',' && "
-        "/boot/rm /tmp/j1.txt /tmp/j2.txt",
+        "/boot/printf 'p\\nq\\n' > /tmp/j3.txt && "
+        "/boot/paste -s -d ',' /tmp/j3.txt && "
+        "/boot/rm /tmp/j1.txt /tmp/j2.txt /tmp/j3.txt",
         NULL, 0, out, sizeof(out), &len);
     if (rc != 0 ||
         strcmp(out, "3\n4\n3\ncd\nk1 v1\nk2 v2\nk1 v1 x1\nk2 v2 NONE\np,q\n") !=

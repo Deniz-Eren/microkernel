@@ -247,6 +247,8 @@ EXPECTATIONS = (
     r"\[OK\] comm environment, streams, and signal defaults verified",
     r"\[OK\] cut utility options, operands, and exit status verified",
     r"\[OK\] cut environment, streams, and signal defaults verified",
+    r"\[OK\] paste utility options, operands, and exit status verified",
+    r"\[OK\] paste environment, streams, and signal defaults verified",
     r"\[OK\] env utility options, operands, and exit status verified",
     r"\[OK\] env environment, streams, and signal defaults verified",
     r"\[OK\] expand utility options, operands, and exit status verified",

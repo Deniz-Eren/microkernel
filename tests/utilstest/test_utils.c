@@ -2231,6 +2231,9 @@ int main(void) {
     if (test_cut_utility() != 0) {
         return 1;
     }
+    if (test_paste_utility() != 0) {
+        return 1;
+    }
     if (test_env_utility() != 0) {
         return 1;
     }
