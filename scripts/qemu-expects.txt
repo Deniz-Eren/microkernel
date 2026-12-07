@@ -157,6 +157,8 @@ expand utility options, operands, and exit status verified
 expand environment, streams, and signal defaults verified
 false utility synopsis, operands, and exit status verified
 false environment, streams, and signal defaults verified
+head utility options, operands, and exit status verified
+head environment, streams, and signal defaults verified
 setpgid, getpgid, setsid, waitpid\(-pgid\), and kill\(-pgid\) verified
 TTY ISIG Ctrl-C SIGINT and tcgetpgrp/tcsetpgrp verified
 Ring 3 core utilities \(mkdir, rm, cp, mv, uname, env, wc, head\) verified

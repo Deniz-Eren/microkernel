@@ -766,6 +766,21 @@ must read no `stdin` data and write no `stdout` or `stderr` output. The exit
 status must always be `1` ({need}`SYS_LIBC_0001`).
 ```
 
+```{swr} Give the POSIX.1-2024 XCU head utility
+:id: SWR_LIBC_0056
+:status: active
+:posix: XCU/head (BASE)
+:derives: SYS_LIBC_0001
+:traces: BDR_0003
+
+User space must give the isolated Ring 3 `head` utility. It must copy the first
+`number` lines or bytes of each input file. The `-c` option counts bytes and the
+`-n` option counts lines, and the default count is 10 lines. A `-` operand
+selects `stdin` and the utility must honor the `V1_chap08` environment
+variables. The exit status must be `0` on success and `>0` on any error
+({need}`SYS_LIBC_0001`).
+```
+
 [xbd-13]:
   https://pubs.opengroup.org/onlinepubs/9799919799/basedefs/V1_chap13.html
 [xbd-14]:

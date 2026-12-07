@@ -22,6 +22,12 @@ a Changelog](https://keepachangelog.com).
 
 ### Added
 
+- Added the POSIX.1-2024 XCU `head` test suite (`tests/utilstest/test_head.c`)
+  with default, `-n`, and `-c` count checks, multiple-file header, operand,
+  `--`, environment, stream, and signal checks under `SWR_LIBC_0056` and
+  `VER_LIBC_0054`, and gave `head` the full XCU interface with locale
+  initialization, the standard usage diagnostic, positive count validation,
+  read-error checks, and `stdout` write-failure detection (`TSK_0137`).
 - Added the POSIX.1-2024 XCU `false` test suite (`tests/utilstest/test_false.c`)
   with synopsis, operand, environment, stream, and signal checks under
   `SWR_LIBC_0055` and `VER_LIBC_0053` (`TSK_0123`).

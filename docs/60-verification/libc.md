@@ -755,3 +755,17 @@ exit status 1 with no output. It also covers the `V1_chap08` environment
 variables, unread `stdin` data, the empty output file, closed `stdin` and
 `stdout`, and asynchronous signal defaults ({need}`SWR_LIBC_0055`).
 ```
+
+```{ver} Test of the POSIX.1-2024 XCU head utility in QEMU
+:id: VER_LIBC_0054
+:status: active
+:tags: integration
+:verifies: SWR_LIBC_0056
+
+The QEMU test harness starts `utilstest` (`tests/utilstest/test_head.c`). This
+test does a check of the default 10-line count and the `-n` and `-c` counts. It
+covers the multiple-file headers, the `stdin` and `-` operands, `--`, and option
+and count errors. It also covers the `V1_chap08` environment variables, the
+closed-stdout write error, exit statuses, and asynchronous signal defaults
+({need}`SWR_LIBC_0056`).
+```

@@ -59,7 +59,7 @@ official certification.
 - [getent](getent.md): Look up entries from libc NSS databases.
 - [gettext](gettext.md): Look up a localized message string from a catalog.
 - [grep](grep.md): Search files for lines matching a pattern.
-- [head](head.md): Output the first part of files.
+- [head](head.md): Copy the first part of files.
 - [iconv](iconv.md): Convert text between character encodings.
 - [id](id.md): Display user and group identity information.
 - [join](join.md): Join lines of two sorted files on a common field.

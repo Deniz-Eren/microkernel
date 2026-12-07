@@ -2240,5 +2240,8 @@ int main(void) {
     if (test_false_utility() != 0) {
         return 1;
     }
+    if (test_head_utility() != 0) {
+        return 1;
+    }
     return 0;
 }
