@@ -31,10 +31,14 @@ static long parse_num(const char *s) {
         return -1;
     }
     for (const char *p = s; *p != '\0'; p++) {
-        if (*p < '0' || *p > '9' || v > (LONG_MAX - 9) / 10) {
+        if (*p < '0' || *p > '9') {
             return -1;
         }
-        v = v * 10 + (*p - '0');
+        long digit = (long)(*p - '0');
+        if (v > (LONG_MAX - digit) / 10) {
+            return -1;
+        }
+        v = v * 10 + digit;
     }
     return v > 0 ? v : -1;
 }
@@ -42,15 +46,15 @@ static long parse_num(const char *s) {
 /*
  * head_stream() copies at most limit lines or bytes from fp. A -c count counts
  * bytes and a -n count counts newline-terminated lines, so a final line without
- * a newline still copies in full. Give 0 on success, -1 on an input read or an
- * output write error.
+ * a newline still copies in full. Give 0 on success, -1 on an input read error,
+ * or 1 on an output write error.
  */
 static int head_stream(FILE *fp, long limit, int by_bytes) {
     long count = 0;
     int ch;
     while (count < limit && (ch = fgetc(fp)) != EOF) {
         if (putchar(ch) == EOF) {
-            return -1;
+            return 1;
         }
         if (by_bytes != 0) {
             count++;
@@ -90,22 +94,19 @@ int main(int argc, char **argv) {
     }
     int rc = 0;
     if (optind >= argc) {
-        if (head_stream(stdin, limit, by_bytes) != 0) {
+        int st = head_stream(stdin, limit, by_bytes);
+        if (st < 0) {
             perror("stdin");
+            rc = 1;
+        } else if (st > 0) {
             rc = 1;
         }
     } else {
         int multi = (argc - optind) > 1;
         int wrote_header = 0;
         for (int i = optind; i < argc; i++) {
-            if (strcmp(argv[i], "-") == 0) {
-                if (head_stream(stdin, limit, by_bytes) != 0) {
-                    perror("stdin");
-                    rc = 1;
-                }
-                continue;
-            }
-            FILE *fp = fopen(argv[i], "r");
+            int is_stdin = (strcmp(argv[i], "-") == 0);
+            FILE *fp = is_stdin ? stdin : fopen(argv[i], "r");
             if (!fp) {
                 perror(argv[i]);
                 rc = 1;
@@ -118,11 +119,16 @@ int main(int argc, char **argv) {
                 (void)printf("==> %s <==\n", argv[i]);
                 wrote_header = 1;
             }
-            if (head_stream(fp, limit, by_bytes) != 0) {
-                perror(argv[i]);
+            int st = head_stream(fp, limit, by_bytes);
+            if (st < 0) {
+                perror(is_stdin ? "stdin" : argv[i]);
+                rc = 1;
+            } else if (st > 0) {
                 rc = 1;
             }
-            (void)fclose(fp);
+            if (!is_stdin) {
+                (void)fclose(fp);
+            }
         }
     }
     if (ferror(stdout) != 0 || fflush(stdout) != 0) {

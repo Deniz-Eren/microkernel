@@ -78,15 +78,19 @@ int test_cut_utility(void) {
         return -1;
     }
 
-    /* 1. The -b option selects byte positions and ranges. */
+    /* 1. The -b option selects byte positions, -m ranges, and blank lists. */
     char *b1[] = {"cut", "-b", "1-3", "/tmp/cut_bytes.txt", NULL};
     char *b2[] = {"cut", "-b", "2,5", "/tmp/cut_bytes.txt", NULL};
     char *b3[] = {"cut", "-b", "6-", "/tmp/cut_bytes.txt", NULL};
     char *b4[] = {"cut", "-b", "1-8", "/tmp/cut_bytes.txt", NULL};
+    char *b5[] = {"cut", "-b", "-3", "/tmp/cut_bytes.txt", NULL};
+    char *b6[] = {"cut", "-b", "1-2  5", "/tmp/cut_bytes.txt", NULL};
     if (expect_run(b1, NULL, 0, "abc\n", "", &r, "-b 1-3") != 0 ||
         expect_run(b2, NULL, 0, "be\n", "", &r, "-b 2,5") != 0 ||
         expect_run(b3, NULL, 0, "fgh\n", "", &r, "-b 6-") != 0 ||
-        expect_run(b4, NULL, 0, "abcdefgh\n", "", &r, "-b 1-8") != 0) {
+        expect_run(b4, NULL, 0, "abcdefgh\n", "", &r, "-b 1-8") != 0 ||
+        expect_run(b5, NULL, 0, "abc\n", "", &r, "-b -3") != 0 ||
+        expect_run(b6, NULL, 0, "abe\n", "", &r, "-b blank list") != 0) {
         return -1;
     }
 
@@ -106,11 +110,15 @@ int test_cut_utility(void) {
     char *f3[] = {"cut", "-f", "2-3", "/tmp/cut_tab.txt", NULL};
     char *f4[] = {"cut", "-f", "4-", "/tmp/cut_tab.txt", NULL};
     char *f5[] = {"cut", "-f", "9", "/tmp/cut_tab.txt", NULL};
+    char *f6[] = {"cut", "-f", "-2", "/tmp/cut_tab.txt", NULL};
+    char *f7[] = {"cut", "-f", "1 3", "/tmp/cut_tab.txt", NULL};
     if (expect_run(f1, NULL, 0, "bb\n", "", &r, "-f 2") != 0 ||
         expect_run(f2, NULL, 0, "a\tccc\n", "", &r, "-f 1,3") != 0 ||
         expect_run(f3, NULL, 0, "bb\tccc\n", "", &r, "-f 2-3") != 0 ||
         expect_run(f4, NULL, 0, "dDDD\n", "", &r, "-f 4-") != 0 ||
-        expect_run(f5, NULL, 0, "\n", "", &r, "-f missing field") != 0) {
+        expect_run(f5, NULL, 0, "\n", "", &r, "-f missing field") != 0 ||
+        expect_run(f6, NULL, 0, "a\tbb\n", "", &r, "-f -2") != 0 ||
+        expect_run(f7, NULL, 0, "a\tccc\n", "", &r, "-f blank list") != 0) {
         return -1;
     }
 
@@ -162,6 +170,34 @@ int test_cut_utility(void) {
         return -1;
     }
 
+    /* 5b. UTF-8 -c, -b -n, and multibyte -d work under LC_ALL=C.UTF-8. */
+    (void)setenv("LC_ALL", "C.UTF-8", 1);
+    char *u1[] = {"cut", "-c", "4", NULL};
+    char *u2[] = {"cut", "-b", "1-4", "-n", NULL};
+    char *u3[] = {"cut", "-b", "1-5", "-n", NULL};
+    char *u4[] = {"cut", "-b", "5-", "-n", NULL};
+    char *u5[] = {"cut", "-d", "\xC3\xA9", "-f", "1,3", NULL};
+    int utf8_ok = (expect_run(u1, "caf\xC3\xA9\n", 0, "\xC3\xA9\n", "", &r,
+                              "utf8 -c 4") == 0 &&
+                   expect_run(u2, "caf\xC3\xA9\n", 0, "caf\n", "", &r,
+                              "utf8 -b 1-4 -n") == 0 &&
+                   expect_run(u3, "caf\xC3\xA9\n", 0, "caf\xC3\xA9\n", "", &r,
+                              "utf8 -b 1-5 -n") == 0 &&
+                   expect_run(u4, "caf\xC3\xA9\n", 0, "\xC3\xA9\n", "", &r,
+                              "utf8 -b 5- -n") == 0 &&
+                   expect_run(u5,
+                              "a\xC3\xA9"
+                              "b\xC3\xA9"
+                              "c\n",
+                              0,
+                              "a\xC3\xA9"
+                              "c\n",
+                              "", &r, "utf8 -d delim") == 0);
+    (void)unsetenv("LC_ALL");
+    if (!utf8_ok) {
+        return -1;
+    }
+
     printf("[OK] cut utility options, operands, and exit status verified\n");
 
     /* 6. Option and range-list errors write the usage and give status 1. */
@@ -207,14 +243,12 @@ int test_cut_utility(void) {
     char *e1[] = {"cut", "-c", "2-4", "/tmp/cut_bytes.txt", NULL};
     (void)setenv("LANG", "C.UTF-8", 1);
     (void)setenv("LC_ALL", "C", 1);
-    (void)setenv("LC_COLLATE", "C", 1);
     (void)setenv("LC_CTYPE", "UTF-8", 1);
     (void)setenv("LC_MESSAGES", "C", 1);
     int env_ok = (run_cut(e1, NULL, &r) == 0 && r.status == 0 &&
                   strcmp(r.out, "bcd\n") == 0 && r.err[0] == '\0');
     (void)unsetenv("LANG");
     (void)unsetenv("LC_ALL");
-    (void)unsetenv("LC_COLLATE");
     (void)unsetenv("LC_CTYPE");
     (void)unsetenv("LC_MESSAGES");
     if (!env_ok) {

@@ -139,6 +139,15 @@ a Changelog](https://keepachangelog.com).
 
 ### Fixed
 
+- Polished POSIX.1-2024 XCU compatibility across `comm`, `cut`, `env`, `expand`,
+  `false`, and `head` (`bin/utils/`, `tests/utilstest/`, and
+  `docs/manual/utilities/`). Updated `comm` to compare with `strcoll()` and use
+  the `[-123]` synopsis, added `-m`, blank-separated lists, UTF-8 `-c`, `-b ...
+  -n`, and multibyte `-d` handling to `cut`, switched `env` to `getopt()` with
+  unknown-option and `setenv()` error reporting, added multi-blank tab lists and
+  UTF-8 column counting to `expand`, aligned `false.md` with the manual
+  template, and fixed `head` multi-file `"-"` headers, `stdout` write-error
+  reporting, and the missing `NULL` sentinel in `test_head.c`.
 - Added `ferror()` input read-error checks and `-l`/`-s` mutual-exclusion
   rejection to `bin/utils/cmp.c`, and added unknown-option, `-l -s`, directory
   error, binary `NUL`, `-- -l -s` filename, and temp fixture cleanup checks in

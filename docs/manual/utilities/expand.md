@@ -29,8 +29,8 @@ Items join with commas, spaces, or tabs and must increase.
 
 ## Environment
 
-`expand` calls `setlocale(LC_ALL, "")` to honor `LANG`, `LC_ALL`, `LC_COLLATE`,
-`LC_CTYPE`, and `LC_MESSAGES`. `expand` defines no message catalogs.
+`expand` calls `setlocale(LC_ALL, "")` to honor `LANG`, `LC_ALL`, `LC_CTYPE`,
+and `LC_MESSAGES`. `expand` defines no message catalogs.
 
 ## Input and Output
 

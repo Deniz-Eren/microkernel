@@ -21,7 +21,7 @@
 
 /* need:: VER_LIBC_0049 */
 
-static const char *k_usage = "comm: usage: comm [-1 | -2 | -3] file1 file2\n";
+static const char *k_usage = "comm: usage: comm [-123] file1 file2\n";
 
 static int run_comm(char *const argv[], const char *input,
                     struct util_run *res) {

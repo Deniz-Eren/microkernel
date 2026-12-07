@@ -9,11 +9,12 @@
  */
 
 #include <locale.h>
-#include <stdio.h>
 #include <stdint.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
+#include <wchar.h>
 
 /* need:: COMP_LIBC_0020 */
 
@@ -41,10 +42,11 @@ static int parse_num(const char **pp, size_t *out) {
     }
     size_t v = 0u;
     while (*p >= '0' && *p <= '9') {
-        if (v > SIZE_MAX / 10u) {
+        size_t digit = (size_t)(*p - '0');
+        if (v > (SIZE_MAX - digit) / 10u) {
             return -1;
         }
-        v = v * 10u + (size_t)(*p - '0');
+        v = v * 10u + digit;
         p++;
     }
     *pp = p;
@@ -52,46 +54,83 @@ static int parse_num(const char **pp, size_t *out) {
     return v > 0u ? 0 : -1;
 }
 
+static int is_blank_ch(char c) {
+    return c == ' ' || c == '\t';
+}
+
 /*
- * parse_ranges() fills g_ranges with the comma-separated list items. Each item
- * is n, n-, or n-m with n and m positive and m not less than n. An open-ended
- * item stores SIZE_MAX as hi. A bad item gives -1.
+ * parse_ranges() fills g_ranges with comma- or blank-separated list items. Each
+ * item is n, n-, -m, or n-m with n and m positive and m not less than n. An
+ * open-ended item stores SIZE_MAX as hi. A bad item gives -1.
  */
 static int parse_ranges(const char *spec) {
     g_nranges = 0u;
     const char *p = spec;
-    while (*p != '\0') {
+    while (is_blank_ch(*p)) {
+        p++;
+    }
+    if (*p == '\0') {
+        return -1;
+    }
+    for (;;) {
         if (g_nranges >= MAX_RANGES) {
             return -1;
         }
-        size_t lo = 0u;
-        if (parse_num(&p, &lo) != 0) {
-            return -1;
-        }
-        size_t hi = lo;
-        int open_end = 0;
+        size_t lo = 1u;
+        size_t hi = SIZE_MAX;
         if (*p == '-') {
             p++;
-            if (*p >= '0' && *p <= '9') {
-                if (parse_num(&p, &hi) != 0 || hi < lo) {
-                    return -1;
+            if (parse_num(&p, &hi) != 0) {
+                return -1;
+            }
+        } else {
+            if (parse_num(&p, &lo) != 0) {
+                return -1;
+            }
+            hi = lo;
+            if (*p == '-') {
+                p++;
+                if (*p >= '0' && *p <= '9') {
+                    if (parse_num(&p, &hi) != 0 || hi < lo) {
+                        return -1;
+                    }
+                } else {
+                    hi = SIZE_MAX;
                 }
-            } else {
-                open_end = 1;
             }
         }
         g_ranges[g_nranges].lo = lo;
-        g_ranges[g_nranges].hi = open_end ? (size_t)-1 : hi;
+        g_ranges[g_nranges].hi = hi;
         g_nranges++;
         if (*p == '\0') {
             break;
         }
-        if (*p != ',') {
+        if (*p == ',') {
+            p++;
+            while (is_blank_ch(*p)) {
+                p++;
+            }
+            if (*p == '\0') {
+                return -1; /* trailing comma */
+            }
+        } else if (is_blank_ch(*p)) {
+            while (is_blank_ch(*p)) {
+                p++;
+            }
+            if (*p == '\0') {
+                break;
+            }
+            if (*p == ',') {
+                p++;
+                while (is_blank_ch(*p)) {
+                    p++;
+                }
+                if (*p == '\0') {
+                    return -1; /* trailing comma */
+                }
+            }
+        } else {
             return -1;
-        }
-        p++;
-        if (*p == '\0') {
-            return -1; /* trailing comma */
         }
     }
     return g_nranges > 0u ? 0 : -1;
@@ -106,8 +145,34 @@ static int is_selected(size_t pos) {
     return 0;
 }
 
+static size_t next_char_len(const char *s, size_t rem, mbstate_t *st) {
+    size_t clen = mbrtowc(NULL, s, rem, st);
+    if (clen == 0u) {
+        return 1u;
+    }
+    if (clen == (size_t)-1 || clen == (size_t)-2) {
+        memset(st, 0, sizeof(*st));
+        return 1u;
+    }
+    return clen;
+}
+
+static int line_has_delim(const char *line, size_t len, const char *delim,
+                          size_t delim_len) {
+    if (delim_len == 1u) {
+        return memchr(line, (unsigned char)delim[0], len) != NULL;
+    }
+    for (size_t i = 0u; i + delim_len <= len; i++) {
+        if (memcmp(line + i, delim, delim_len) == 0) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
 /* cut_stream() cuts one stream and gives 0 on success or -1 on a read error. */
-static int cut_stream(FILE *fp, int mode, char delim, int suppress) {
+static int cut_stream(FILE *fp, int mode, int no_split, const char *delim,
+                      size_t delim_len, int suppress) {
     char *line = NULL;
     size_t cap = 0u;
     ssize_t n;
@@ -118,7 +183,7 @@ static int cut_stream(FILE *fp, int mode, char delim, int suppress) {
             len--;
             had_nl = 1;
         }
-        if (mode == 'b' || mode == 'c') {
+        if (mode == 'b' && !no_split) {
             for (size_t i = 0u; i < len; i++) {
                 if (is_selected(i + 1u)) {
                     (void)putchar((unsigned char)line[i]);
@@ -129,9 +194,27 @@ static int cut_stream(FILE *fp, int mode, char delim, int suppress) {
             }
             continue;
         }
+        if (mode == 'b' || mode == 'c') {
+            mbstate_t st;
+            memset(&st, 0, sizeof(st));
+            size_t pos = 0u;
+            size_t i = 0u;
+            while (i < len) {
+                size_t clen = next_char_len(line + i, len - i, &st);
+                pos++;
+                size_t key = (mode == 'c') ? pos : (i + clen);
+                if (is_selected(key)) {
+                    (void)fwrite(line + i, 1u, clen, stdout);
+                }
+                i += clen;
+            }
+            if (had_nl) {
+                (void)putchar('\n');
+            }
+            continue;
+        }
         /* Field mode (-f). */
-        int has_delim = (memchr(line, delim, len) != NULL);
-        if (!has_delim) {
+        if (!line_has_delim(line, len, delim, delim_len)) {
             if (!suppress) {
                 if (len > 0u) {
                     (void)fwrite(line, 1u, len, stdout);
@@ -145,11 +228,13 @@ static int cut_stream(FILE *fp, int mode, char delim, int suppress) {
         size_t field = 1u;
         size_t start = 0u;
         int printed = 0;
-        for (size_t i = 0u; i <= len; i++) {
-            if (i == len || (unsigned char)line[i] == (unsigned char)delim) {
+        size_t i = 0u;
+        while (i < len) {
+            if (i + delim_len <= len &&
+                memcmp(line + i, delim, delim_len) == 0) {
                 if (is_selected(field)) {
                     if (printed) {
-                        (void)putchar(delim);
+                        (void)fwrite(delim, 1u, delim_len, stdout);
                     }
                     if (i > start) {
                         (void)fwrite(line + start, 1u, i - start, stdout);
@@ -157,7 +242,18 @@ static int cut_stream(FILE *fp, int mode, char delim, int suppress) {
                     printed = 1;
                 }
                 field++;
-                start = i + 1u;
+                i += delim_len;
+                start = i;
+            } else {
+                i++;
+            }
+        }
+        if (is_selected(field)) {
+            if (printed) {
+                (void)fwrite(delim, 1u, delim_len, stdout);
+            }
+            if (len > start) {
+                (void)fwrite(line + start, 1u, len - start, stdout);
             }
         }
         if (had_nl) {
@@ -171,16 +267,17 @@ static int cut_stream(FILE *fp, int mode, char delim, int suppress) {
 /*
  * main() writes selected byte, character, or field ranges from each input line.
  * Exactly one of -b, -c, and -f names a range list. The -d option sets a
- * one-byte delimiter for -f, -s suppresses lines without a delimiter, and -n
- * applies only to -b. A - operand selects stdin. A leading -- ends option
- * processing. Option, list, read, and stdout write errors give status 1, and
- * success gives status 0.
+ * single-character delimiter for -f, -s suppresses lines without a delimiter,
+ * and -n applies only to -b. A - operand selects stdin. A leading -- ends
+ * option processing. Option, list, read, and stdout write errors give status 1,
+ * and success gives status 0.
  */
 int main(int argc, char **argv) {
     (void)setlocale(LC_ALL, "");
     int mode = 0;
     const char *list = NULL;
-    char delim = '\t';
+    char delim_buf[8] = {'\t'};
+    size_t delim_len = 1u;
     int have_n = 0;
     int have_d = 0;
     int have_s = 0;
@@ -198,14 +295,31 @@ int main(int argc, char **argv) {
             mode = opt;
             list = optarg;
             break;
-        case 'd':
+        case 'd': {
             have_d = 1;
-            if (optarg[0] == '\0' || optarg[1] != '\0') {
-                (void)fprintf(stderr, "cut: delimiter must be one byte\n");
+            size_t dlen = strlen(optarg);
+            if (dlen == 0u || dlen > sizeof(delim_buf)) {
+                (void)fprintf(stderr, "cut: delimiter must be one character\n");
                 return 1;
             }
-            delim = optarg[0];
+            mbstate_t st;
+            memset(&st, 0, sizeof(st));
+            size_t clen = mbrtowc(NULL, optarg, dlen, &st);
+            if (clen == (size_t)-1 || clen == (size_t)-2) {
+                if (dlen != 1u) {
+                    (void)fprintf(stderr,
+                                  "cut: delimiter must be one character\n");
+                    return 1;
+                }
+                clen = 1u;
+            } else if (clen != dlen) {
+                (void)fprintf(stderr, "cut: delimiter must be one character\n");
+                return 1;
+            }
+            memcpy(delim_buf, optarg, clen);
+            delim_len = clen;
             break;
+        }
         case 'n':
             have_n = 1;
             break;
@@ -229,7 +343,8 @@ int main(int argc, char **argv) {
     int suppress = have_s;
     int rc = 0;
     if (optind >= argc) {
-        if (cut_stream(stdin, mode, delim, suppress) != 0) {
+        if (cut_stream(stdin, mode, have_n, delim_buf, delim_len, suppress) !=
+            0) {
             perror("stdin");
             rc = 1;
         }
@@ -242,7 +357,8 @@ int main(int argc, char **argv) {
                 rc = 1;
                 continue;
             }
-            if (cut_stream(fp, mode, delim, suppress) != 0) {
+            if (cut_stream(fp, mode, have_n, delim_buf, delim_len, suppress) !=
+                0) {
                 perror(argv[i]);
                 rc = 1;
             }

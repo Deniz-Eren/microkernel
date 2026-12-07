@@ -20,6 +20,9 @@
 
 /* need:: VER_LIBC_0051 */
 
+static const char *k_usage =
+    "env: usage: env [-i] [name=value ...] [utility [argument ...]]\n";
+
 static int run_env(char *const argv[], const char *input,
                    struct util_run *res) {
     return util_run_capture("/bin/env", argv, input, res);
@@ -54,51 +57,63 @@ static int expect_run_out_err(char *const argv[], int want_st,
 int test_env_utility(void) {
     struct util_run r = {0};
 
-    /* 1. The -i option clears the environment and assignments print. */
+    /* 1. The -i option clears an inherited variable and assignments print. */
+    (void)setenv("ENVTEST_DROP", "dropv", 1);
     char *i1[] = {"env", "-i", NULL};
     char *i2[] = {"env", "-i", "FOO=bar", NULL};
     char *i3[] = {"env", "-i", "A=1", "B=2", NULL};
     char *i4[] = {"env", "-i", "A=b=c", NULL};
     char *i5[] = {"env", "-i", "A=", NULL};
     char *i6[] = {"env", "-i", "A=1", "A=2", NULL};
-    if (expect_run(i1, NULL, 0, "", &r, "-i empty") != 0 ||
-        expect_run(i2, NULL, 0, "FOO=bar\n", &r, "-i FOO=bar") != 0 ||
-        expect_run(i3, NULL, 0, "A=1\nB=2\n", &r, "-i two assignments") != 0 ||
-        expect_run(i4, NULL, 0, "A=b=c\n", &r, "-i value with '='") != 0 ||
-        expect_run(i5, NULL, 0, "A=\n", &r, "-i empty value") != 0 ||
-        expect_run(i6, NULL, 0, "A=2\n", &r, "-i last assignment wins") != 0) {
+    int clr_ok =
+        (expect_run(i1, NULL, 0, "", &r, "-i empty") == 0 &&
+         expect_run(i2, NULL, 0, "FOO=bar\n", &r, "-i FOO=bar") == 0 &&
+         expect_run(i3, NULL, 0, "A=1\nB=2\n", &r, "-i two assignments") == 0 &&
+         expect_run(i4, NULL, 0, "A=b=c\n", &r, "-i value with '='") == 0 &&
+         expect_run(i5, NULL, 0, "A=\n", &r, "-i empty value") == 0 &&
+         expect_run(i6, NULL, 0, "A=2\n", &r, "-i last assignment wins") == 0);
+    (void)unsetenv("ENVTEST_DROP");
+    if (!clr_ok) {
         return -1;
     }
 
-    /* 2. Operands modify the inherited environment. */
+    /* 2. Operands modify and overwrite the inherited environment. */
     (void)setenv("ENVTEST_KEEPOLD", "keepv", 1);
+    (void)setenv("ENVTEST_OVER", "first", 1);
     char *m1[] = {"env", "ENVTEST_NEWV=newval", NULL};
-    if (run_env(m1, NULL, &r) != 0 || r.status != 0 ||
-        strstr(r.out, "ENVTEST_KEEPOLD=keepv\n") == NULL ||
-        strstr(r.out, "ENVTEST_NEWV=newval\n") == NULL) {
+    int mod_ok = (run_env(m1, NULL, &r) == 0 && r.status == 0 &&
+                  strstr(r.out, "ENVTEST_KEEPOLD=keepv\n") != NULL &&
+                  strstr(r.out, "ENVTEST_NEWV=newval\n") != NULL);
+    if (!mod_ok) {
         printf("[FAIL] env inherited modify st=%d out='%s'\n", r.status, r.out);
+        (void)unsetenv("ENVTEST_KEEPOLD");
+        (void)unsetenv("ENVTEST_OVER");
         return -1;
     }
-    char *m2[] = {"env", "ENVTEST_NEWV=second", NULL};
-    if (run_env(m2, NULL, &r) != 0 || r.status != 0 ||
-        strstr(r.out, "ENVTEST_NEWV=second\n") == NULL ||
-        strstr(r.out, "ENVTEST_NEWV=newval") != NULL) {
+    char *m2[] = {"env", "ENVTEST_OVER=second", NULL};
+    int ov_ok = (run_env(m2, NULL, &r) == 0 && r.status == 0 &&
+                 strstr(r.out, "ENVTEST_OVER=second\n") != NULL &&
+                 strstr(r.out, "ENVTEST_OVER=first") == NULL);
+    (void)unsetenv("ENVTEST_KEEPOLD");
+    (void)unsetenv("ENVTEST_OVER");
+    if (!ov_ok) {
         printf("[FAIL] env overwrite st=%d out='%s'\n", r.status, r.out);
         return -1;
     }
-    (void)unsetenv("ENVTEST_KEEPOLD");
-    (void)unsetenv("ENVTEST_NEWV");
 
     /* 3. The utility runs with arguments and its status passes through. */
     char *u1[] = {"env", "-i", "/bin/true", NULL};
     char *u2[] = {"env", "-i", "/bin/false", NULL};
     char *u3[] = {"env", "-i", "/bin/echo", "a", "b", NULL};
     char *u4[] = {"env", "-i", "ENVTEST_RUN=hello", "/bin/env", NULL};
+    char *u5[] = {"env", "-i", "/bin/head", "-n", "1", NULL};
     if (expect_run(u1, NULL, 0, "", &r, "utility true") != 0 ||
         expect_run(u2, NULL, 1, "", &r, "utility false status") != 0 ||
         expect_run(u3, NULL, 0, "a b\n", &r, "utility arguments") != 0 ||
         expect_run(u4, NULL, 0, "ENVTEST_RUN=hello\n", &r,
-                   "modified environment reaches utility") != 0) {
+                   "modified environment reaches utility") != 0 ||
+        expect_run(u5, "one\ntwo\n", 0, "one\n", &r,
+                   "utility options preserved") != 0) {
         return -1;
     }
 
@@ -112,24 +127,37 @@ int test_env_utility(void) {
     }
     char *p1[] = {"env", "-i", "PATH=/tmp/env_test_dir", "truely", NULL};
     char *p2[] = {"env", "-i", "truely", NULL};
-    if (expect_run(p1, NULL, 0, "", &r, "PATH operand search") != 0 ||
-        expect_run_out_err(p2, 127, "", "truely: ", &r,
-                           "utility outside default PATH") != 0) {
-        (void)unlink("/tmp/env_test_dir/truely");
-        (void)rmdir("/tmp/env_test_dir");
+    int path_ok =
+        (expect_run(p1, NULL, 0, "", &r, "PATH operand search") == 0 &&
+         expect_run_out_err(p2, 127, "", "truely: ", &r,
+                            "utility outside default PATH") == 0);
+    (void)unlink("/tmp/env_test_dir/truely");
+    (void)rmdir("/tmp/env_test_dir");
+    if (!path_ok) {
         return -1;
     }
 
-    /* 5. -- ends option processing and '-' starts an empty environment. */
+    /* 5. -- ends option processing and '-' clears an inherited variable. */
+    (void)setenv("ENVTEST_DROP", "dropv", 1);
     char *d1[] = {"env", "-i", "--", "A=1", NULL};
     char *d2[] = {"env", "-i", "--", "/bin/true", NULL};
     char *d3[] = {"env", "--", "-i", NULL};
     char *d4[] = {"env", "-", "A=1", NULL};
-    if (expect_run(d1, NULL, 0, "A=1\n", &r, "-- assignment operand") != 0 ||
-        expect_run(d2, NULL, 0, "", &r, "-- utility operand") != 0 ||
-        expect_run_out_err(d3, 127, "", "-i: ", &r, "-- stops -i option") !=
-            0 ||
-        expect_run(d4, NULL, 0, "A=1\n", &r, "'-' empty environment") != 0) {
+    char *d5[] = {"env", "--", "-", NULL};
+    char *d6[] = {"env", "-z", NULL};
+    char *d7[] = {"env", "=bad", NULL};
+    int opt_ok =
+        (expect_run(d1, NULL, 0, "A=1\n", &r, "-- assignment operand") == 0 &&
+         expect_run(d2, NULL, 0, "", &r, "-- utility operand") == 0 &&
+         expect_run_out_err(d3, 127, "", "-i: ", &r, "-- stops -i option") ==
+             0 &&
+         expect_run(d4, NULL, 0, "A=1\n", &r, "'-' empty environment") == 0 &&
+         expect_run_out_err(d5, 127, "", "-: ", &r, "-- stops '-' option") ==
+             0 &&
+         expect_run_out_err(d6, 1, "", k_usage, &r, "bad option") == 0 &&
+         expect_run_out_err(d7, 1, "", "=bad: ", &r, "empty var name") == 0);
+    (void)unsetenv("ENVTEST_DROP");
+    if (!opt_ok) {
         return -1;
     }
 

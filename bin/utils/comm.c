@@ -8,6 +8,7 @@
  *
  */
 
+#include <errno.h>
 #include <locale.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -18,11 +19,11 @@
 
 /* usage() writes the usage diagnostic to stderr. */
 static void usage(void) {
-    (void)fprintf(stderr, "comm: usage: comm [-1 | -2 | -3] file1 file2\n");
+    (void)fprintf(stderr, "comm: usage: comm [-123] file1 file2\n");
 }
 
 /* read_next_line() returns 1 for a line, 0 at EOF, and -1 on a read error. */
-static int read_next_line(FILE *fp, char **buf, size_t *cap, size_t *len_out) {
+static int read_next_line(FILE *fp, char **buf, size_t *cap) {
     ssize_t n = getline(buf, cap, fp);
     if (n < 0) {
         return ferror(fp) ? -1 : 0;
@@ -31,7 +32,6 @@ static int read_next_line(FILE *fp, char **buf, size_t *cap, size_t *len_out) {
     if (len > 0u && (*buf)[len - 1u] == '\n') {
         (*buf)[--len] = '\0';
     }
-    *len_out = len;
     return 1;
 }
 
@@ -102,47 +102,67 @@ int main(int argc, char **argv) {
     char *l2 = NULL;
     size_t c1 = 0u;
     size_t c2 = 0u;
-    size_t n1 = 0u;
-    size_t n2 = 0u;
     int rc = 0;
-    int h1 = read_next_line(f1, &l1, &c1, &n1);
-    int h2 = read_next_line(f2, &l2, &c2, &n2);
-
-    while (h1 == 1 || h2 == 1) {
-        if (h1 < 0 || h2 < 0) {
+    int read_err = 0;
+    const char *err_path = NULL;
+    int h1 = read_next_line(f1, &l1, &c1);
+    int h2 = 0;
+    if (h1 < 0) {
+        read_err = errno;
+        err_path = p1;
+        rc = 2;
+    } else {
+        h2 = read_next_line(f2, &l2, &c2);
+        if (h2 < 0) {
+            read_err = errno;
+            err_path = p2;
             rc = 2;
-            break;
         }
+    }
+
+    while (rc == 0 && (h1 == 1 || h2 == 1)) {
         if (h2 == 0) {
             emit_col(1, l1, s1, s2, s3);
-            h1 = read_next_line(f1, &l1, &c1, &n1);
+            h1 = read_next_line(f1, &l1, &c1);
         } else if (h1 == 0) {
             emit_col(2, l2, s1, s2, s3);
-            h2 = read_next_line(f2, &l2, &c2, &n2);
+            h2 = read_next_line(f2, &l2, &c2);
         } else {
-            int cmp = strcmp(l1, l2);
+            int cmp = strcoll(l1, l2);
             if (cmp < 0) {
                 emit_col(1, l1, s1, s2, s3);
-                h1 = read_next_line(f1, &l1, &c1, &n1);
+                h1 = read_next_line(f1, &l1, &c1);
             } else if (cmp > 0) {
                 emit_col(2, l2, s1, s2, s3);
-                h2 = read_next_line(f2, &l2, &c2, &n2);
+                h2 = read_next_line(f2, &l2, &c2);
             } else {
                 emit_col(3, l1, s1, s2, s3);
-                h1 = read_next_line(f1, &l1, &c1, &n1);
-                h2 = read_next_line(f2, &l2, &c2, &n2);
+                h1 = read_next_line(f1, &l1, &c1);
+                if (h1 < 0) {
+                    read_err = errno;
+                    err_path = p1;
+                    rc = 2;
+                    break;
+                }
+                h2 = read_next_line(f2, &l2, &c2);
             }
+        }
+        if (h1 < 0) {
+            read_err = errno;
+            err_path = p1;
+            rc = 2;
+        } else if (h2 < 0) {
+            read_err = errno;
+            err_path = p2;
+            rc = 2;
         }
     }
 
     free(l1);
     free(l2);
-    if (h1 < 0 || h2 < 0) {
-        rc = 2;
-    }
-    if (ferror(f1) != 0 || ferror(f2) != 0) {
-        perror((ferror(f1) != 0) ? p1 : p2);
-        rc = 2;
+    if (err_path != NULL) {
+        errno = read_err;
+        perror(err_path);
     }
     if (f1 != stdin) {
         (void)fclose(f1);

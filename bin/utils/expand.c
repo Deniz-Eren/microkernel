@@ -14,6 +14,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
+#include <wchar.h>
 
 /* need:: COMP_LIBC_0023 */
 
@@ -35,10 +36,11 @@ static int parse_num(const char **pp, size_t *out) {
     }
     size_t v = 0u;
     while (*p >= '0' && *p <= '9') {
-        if (v > SIZE_MAX / 10u) {
+        size_t digit = (size_t)(*p - '0');
+        if (v > (SIZE_MAX - digit) / 10u) {
             return -1;
         }
-        v = v * 10u + (size_t)(*p - '0');
+        v = v * 10u + digit;
         p++;
     }
     *pp = p;
@@ -46,14 +48,24 @@ static int parse_num(const char **pp, size_t *out) {
     return v > 0u ? 0 : -1;
 }
 
+static int is_blank_ch(char c) {
+    return c == ' ' || c == '\t';
+}
+
 /*
  * parse_tabs() fills g_tabs with the tab stop list. Each item is a positive
  * decimal column and the items must increase. Commas, spaces, and tabs join the
- * items with no leading or trailing separator. A bad list gives -1.
+ * items, and a trailing comma or empty list gives -1.
  */
 static int parse_tabs(const char *spec) {
     g_ntabs = 0u;
     const char *p = spec;
+    while (is_blank_ch(*p)) {
+        p++;
+    }
+    if (*p == '\0') {
+        return -1;
+    }
     for (;;) {
         if (g_ntabs >= MAX_TABS) {
             return -1;
@@ -69,12 +81,32 @@ static int parse_tabs(const char *spec) {
         if (*p == '\0') {
             break;
         }
-        if (*p != ',' && *p != ' ' && *p != '\t') {
+        if (*p == ',') {
+            p++;
+            while (is_blank_ch(*p)) {
+                p++;
+            }
+            if (*p == '\0') {
+                return -1; /* trailing comma */
+            }
+        } else if (is_blank_ch(*p)) {
+            while (is_blank_ch(*p)) {
+                p++;
+            }
+            if (*p == '\0') {
+                break;
+            }
+            if (*p == ',') {
+                p++;
+                while (is_blank_ch(*p)) {
+                    p++;
+                }
+                if (*p == '\0') {
+                    return -1; /* trailing comma */
+                }
+            }
+        } else {
             return -1;
-        }
-        p++;
-        if (*p == '\0') {
-            return -1; /* trailing separator */
         }
     }
     return 0;
@@ -98,28 +130,49 @@ static size_t spaces_for_tab(size_t col) {
 
 /* expand_stream() expands one stream and gives 0 on success or -1 on error. */
 static int expand_stream(FILE *fp) {
-    size_t col = 0u;
-    int ch;
-    while ((ch = fgetc(fp)) != EOF) {
-        if (ch == '\t') {
-            size_t n = spaces_for_tab(col);
-            for (size_t i = 0u; i < n; i++) {
-                (void)putchar(' ');
-            }
-            col += n;
-        } else {
-            (void)putchar(ch);
-            if (ch == '\n') {
+    char *line = NULL;
+    size_t cap = 0u;
+    ssize_t n;
+    while ((n = getline(&line, &cap, fp)) >= 0) {
+        size_t len = (size_t)n;
+        size_t col = 0u;
+        mbstate_t st;
+        memset(&st, 0, sizeof(st));
+        size_t i = 0u;
+        while (i < len) {
+            unsigned char b = (unsigned char)line[i];
+            if (b == '\t') {
+                size_t sp = spaces_for_tab(col);
+                for (size_t k = 0u; k < sp; k++) {
+                    (void)putchar(' ');
+                }
+                col += sp;
+                i++;
+            } else if (b == '\n') {
+                (void)putchar('\n');
                 col = 0u;
-            } else if (ch == '\b') {
+                i++;
+            } else if (b == '\b') {
+                (void)putchar('\b');
                 if (col > 0u) {
                     col--;
                 }
+                i++;
             } else {
+                size_t clen = mbrtowc(NULL, line + i, len - i, &st);
+                if (clen == 0u) {
+                    clen = 1u;
+                } else if (clen == (size_t)-1 || clen == (size_t)-2) {
+                    memset(&st, 0, sizeof(st));
+                    clen = 1u;
+                }
+                (void)fwrite(line + i, 1u, clen, stdout);
                 col++;
+                i += clen;
             }
         }
     }
+    free(line);
     return ferror(fp) ? -1 : 0;
 }
 

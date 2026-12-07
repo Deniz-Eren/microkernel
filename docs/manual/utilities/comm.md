@@ -5,7 +5,7 @@ Compare two sorted files line by line.
 ## Synopsis
 
 ```sh
-comm [-1 | -2 | -3] file1 file2
+comm [-123] file1 file2
 ```
 
 ## Description

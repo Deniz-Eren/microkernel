@@ -40,15 +40,16 @@ When a `PATH` operand is given, `env` uses that value in the search for
 
 `env` does not read `stdin`, input files, or output files. Without a `utility`
 operand, each environment pair goes to `stdout` in the `"%s=%s\n"` format. With
-a `utility` operand, `env` writes nothing to `stdout`. `stderr` carries only the
-`perror()` diagnostic for a utility that fails to execute.
+a `utility` operand, `env` writes nothing to `stdout`. `stderr` carries usage
+diagnostics for bad options and the `perror()` diagnostic for bad assignments or
+a utility that fails to execute.
 
 ## Exit Status
 
 | Value | Meaning |
 | --- | --- |
 | `0` | `env` completed successfully |
-| `1` | A `stdout` write error occurred |
+| `1` | An option, assignment, or `stdout` write error occurred |
 | `126` | `utility` was found but cannot be invoked |
 | `127` | `utility` cannot be found |
 

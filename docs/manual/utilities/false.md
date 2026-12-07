@@ -10,11 +10,12 @@ false
 
 ## Description
 
-`false` performs no action and exits immediately with status `1`.
+`false` performs no action and exits immediately with status `1`. The
+asynchronous events follow the default behavior.
 
 ## Options
 
-Accepts no command-line options in the current build.
+`false` accepts no command-line options.
 
 ## Operands
 
@@ -22,15 +23,18 @@ Accepts no command-line options in the current build.
 
 ## Environment
 
-Uses no custom environment variables in the current build.
+`false` uses no environment variables.
 
 ## Input and Output
 
-Produces no output.
+`false` does not read `stdin`, input files, or output files. It writes nothing
+to `stdout` or `stderr`.
 
 ## Exit Status
 
-Always returns `1`.
+| Value | Meaning |
+| --- | --- |
+| `1` | `false` always exits with a non-zero status |
 
 ## Examples
 

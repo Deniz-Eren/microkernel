@@ -21,7 +21,7 @@ ranges to `stdout`. The asynchronous events follow the default behavior.
 | --- | --- |
 | `-b list` | Select byte positions or ranges |
 | `-c list` | Select character positions or ranges |
-| `-d delim` | Set the one-byte field delimiter for `-f` (default tab) |
+| `-d delim` | Set the single-character field delimiter for `-f` (default tab) |
 | `-f list` | Select field numbers or ranges |
 | `-n` | Apply to `-b` and do not split multi-byte characters |
 | `-s` | Suppress lines without the field delimiter |
@@ -30,13 +30,13 @@ ranges to `stdout`. The asynchronous events follow the default behavior.
 ## Operands
 
 `file` lists input paths. `cut` reads `stdin` when it has no operands, and a `-`
-operand selects `stdin`. A `list` item is `n`, `n-`, or `n-m` with `n` and `m`
-positive and `m` not less than `n`. Items join with commas.
+operand selects `stdin`. A `list` item is `n`, `n-`, `-m`, or `n-m` with `n` and
+`m` positive and `m` not less than `n`. Items join with commas or blanks.
 
 ## Environment
 
-`cut` calls `setlocale(LC_ALL, "")` to honor `LANG`, `LC_ALL`, `LC_COLLATE`,
-`LC_CTYPE`, and `LC_MESSAGES`. `cut` defines no message catalogs.
+`cut` calls `setlocale(LC_ALL, "")` to honor `LANG`, `LC_ALL`, `LC_CTYPE`, and
+`LC_MESSAGES`. `cut` defines no message catalogs.
 
 ## Input and Output
 

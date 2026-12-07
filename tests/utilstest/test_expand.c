@@ -94,20 +94,35 @@ int test_expand_utility(void) {
     /* 3. The -t option accepts a strictly increasing tab stop list. */
     char *l1[] = {"expand", "-t", "2,5", "/tmp/expand_tabs.txt", NULL};
     char *l2[] = {"expand", "-t", "4 8", "/tmp/expand_tabs.txt", NULL};
+    char *l3[] = {"expand", "-t", "4  8", "/tmp/expand_tabs.txt", NULL};
+    char *l4[] = {"expand", "-t", "4, 8", NULL};
     if (expect_run(l1, NULL, 0, "a bb ccc dDDD\n", "", &r, "-t 2,5") != 0 ||
         expect_run(l2, NULL, 0, "a   bb  ccc dDDD\n", "", &r,
-                   "-t space list") != 0) {
+                   "-t space list") != 0 ||
+        expect_run(l3, NULL, 0, "a   bb  ccc dDDD\n", "", &r,
+                   "-t multi-space list") != 0 ||
+        expect_run(l4, "abcd\tX\n", 0, "abcd    X\n", "", &r,
+                   "-t exact stop") != 0) {
         return -1;
     }
 
-    /* 4. The '-' operand, several files, and a backspace run correctly. */
+    /* 4. The '-' operand, several files, backspace, and UTF-8 work. */
     char *s1[] = {"expand", "-t", "4", "/tmp/expand_tabs.txt", "-", NULL};
     char *s2[] = {"expand", "/tmp/expand_empty.txt", NULL};
     if (expect_run(s1, "x\ty\n", 0, "a   bb  ccc dDDD\nx   y\n", "", &r,
                    "'-' operand") != 0 ||
         expect_run(s2, NULL, 0, "", "", &r, "empty file") != 0 ||
         expect_run(s0, "ab\b\t\n", 0, "ab\b       \n", "", &r,
-                   "backspace column") != 0) {
+                   "backspace column") != 0 ||
+        expect_run(s0, "\b\t\n", 0, "\b        \n", "", &r,
+                   "backspace at col 0") != 0) {
+        return -1;
+    }
+    (void)setenv("LC_ALL", "C.UTF-8", 1);
+    int utf8_ok = (expect_run(s0, "caf\xC3\xA9\tX\n", 0, "caf\xC3\xA9    X\n",
+                              "", &r, "utf8 column") == 0);
+    (void)unsetenv("LC_ALL");
+    if (!utf8_ok) {
         return -1;
     }
     (void)mkdir("/tmp/expand_dd", 0755u);
@@ -167,7 +182,6 @@ int test_expand_utility(void) {
     char *e1[] = {"expand", "/tmp/expand_tabs.txt", NULL};
     (void)setenv("LANG", "C.UTF-8", 1);
     (void)setenv("LC_ALL", "C", 1);
-    (void)setenv("LC_COLLATE", "C", 1);
     (void)setenv("LC_CTYPE", "UTF-8", 1);
     (void)setenv("LC_MESSAGES", "C", 1);
     int env_ok = (run_expand(e1, NULL, &r) == 0 && r.status == 0 &&
@@ -175,7 +189,6 @@ int test_expand_utility(void) {
                   r.err[0] == '\0');
     (void)unsetenv("LANG");
     (void)unsetenv("LC_ALL");
-    (void)unsetenv("LC_COLLATE");
     (void)unsetenv("LC_CTYPE");
     (void)unsetenv("LC_MESSAGES");
     if (!env_ok) {

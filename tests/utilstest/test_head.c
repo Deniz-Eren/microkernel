@@ -72,15 +72,28 @@ int test_head_utility(void) {
         write_head_file("/tmp/head_b.txt", "b1\nb2\n") != 0 ||
         write_head_file("/tmp/head_one.txt", "one\n") != 0 ||
         write_head_file("/tmp/head_nn.txt", "a\nbb") != 0 ||
-        write_head_file("/tmp/head_empty.txt", "") != 0) {
+        write_head_file("/tmp/head_empty.txt", "") != 0 ||
+        write_head_file("/tmp/head_12.txt",
+                        "1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n11\n12\n") != 0) {
+        return -1;
+    }
+    int bfd = open("/tmp/head_bin.dat", O_WRONLY | O_CREAT | O_TRUNC, 0644);
+    if (bfd < 0 || write(bfd, "a\0b\0c", 5) != 5 || close(bfd) != 0) {
+        if (bfd >= 0) {
+            (void)close(bfd);
+        }
+        printf("[FAIL] head binary fixture write failed\n");
         return -1;
     }
 
-    /* 1. The default -n 10 copies short files in full on a file and stdin. */
+    /* 1. The default -n 10 truncates at 10 lines and copies short files. */
     char *f1[] = {"head", "/tmp/head_a.txt", NULL};
+    char *f12[] = {"head", "/tmp/head_12.txt", NULL};
     char *s0[] = {"head", NULL};
     if (expect_run(f1, NULL, 0, "line1\nline2\nline3\n", "", &r,
                    "default short file") != 0 ||
+        expect_run(f12, NULL, 0, "1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n", "", &r,
+                   "default 10-line truncation") != 0 ||
         expect_run(s0, "s1\ns2\n", 0, "s1\ns2\n", "", &r, "default stdin") !=
             0) {
         return -1;
@@ -96,14 +109,21 @@ int test_head_utility(void) {
         return -1;
     }
 
-    /* 3. The -c option counts bytes and a large count copies in full. */
+    /* 3. The -c option counts bytes including NULs, and large copies all. */
     char *c1[] = {"head", "-c", "6", "/tmp/head_a.txt", NULL};
     char *c2[] = {"head", "-c", "5", "/tmp/head_a.txt", NULL};
     char *c3[] = {"head", "-c", "99", "/tmp/head_a.txt", NULL};
+    char *c4[] = {"head", "-c", "4", "/tmp/head_bin.dat", NULL};
     if (expect_run(c1, NULL, 0, "line1\n", "", &r, "-c 6") != 0 ||
         expect_run(c2, NULL, 0, "line1", "", &r, "-c 5 mid-line") != 0 ||
         expect_run(c3, NULL, 0, "line1\nline2\nline3\n", "", &r, "-c large") !=
             0) {
+        return -1;
+    }
+    if (run_head(c4, NULL, &r) != 0 || r.status != 0 || r.out_len != 4u ||
+        memcmp(r.out, "a\0b\0", 4u) != 0 || r.err[0] != '\0') {
+        printf("[FAIL] head -c binary NUL st=%d len=%zu\n", r.status,
+               r.out_len);
         return -1;
     }
 
@@ -111,16 +131,21 @@ int test_head_utility(void) {
     char *m1[] = {"head", "/tmp/head_a.txt", "/tmp/head_b.txt", NULL};
     char *m2[] = {"head", "-n", "1", "/tmp/head_b.txt", "-", NULL};
     char *m3[] = {"head", "/tmp/head_empty.txt", "/tmp/head_b.txt", NULL};
+    char *m4[] = {"head", "-n", "1", "-", "/tmp/head_b.txt", NULL};
     if (expect_run(m1, NULL, 0,
                    "==> /tmp/head_a.txt <==\nline1\nline2\nline3\n"
                    "\n==> /tmp/head_b.txt <==\nb1\nb2\n",
                    "", &r, "two file headers") != 0 ||
-        expect_run(m2, "x\ny\n", 0, "==> /tmp/head_b.txt <==\nb1\nx\n", "", &r,
-                   "'-' operand") != 0 ||
+        expect_run(m2, "x\ny\n", 0,
+                   "==> /tmp/head_b.txt <==\nb1\n\n==> - <==\nx\n", "", &r,
+                   "'-' operand second") != 0 ||
         expect_run(m3, NULL, 0,
                    "==> /tmp/head_empty.txt <==\n"
                    "\n==> /tmp/head_b.txt <==\nb1\nb2\n",
-                   "", &r, "empty file header") != 0) {
+                   "", &r, "empty file header") != 0 ||
+        expect_run(m4, "x\ny\n", 0,
+                   "==> - <==\nx\n\n==> /tmp/head_b.txt <==\nb1\n", "", &r,
+                   "'-' operand first") != 0) {
         return -1;
     }
     (void)mkdir("/tmp/head_dd", 0755u);
@@ -151,7 +176,7 @@ int test_head_utility(void) {
 
     /* 5. Option and count errors write the usage and give status 1. */
     char *x0[] = {"head", "-z", "/tmp/head_a.txt", NULL};
-    char *x1[] = {"head", "-n"};
+    char *x1[] = {"head", "-n", NULL};
     char *x2[] = {"head", "-n", "x", "/tmp/head_a.txt", NULL};
     char *x3[] = {"head", "-n", "", "/tmp/head_a.txt", NULL};
     char *x4[] = {"head", "-n", "0", "/tmp/head_a.txt", NULL};
@@ -167,12 +192,21 @@ int test_head_utility(void) {
     char *y1[] = {"head", "/tmp/head_missing.txt", NULL};
     (void)mkdir("/tmp/head_dir", 0755u);
     char *y2[] = {"head", "/tmp/head_dir", NULL};
+    char *y3[] = {"head", "-n", "1", "/tmp/head_missing.txt", "/tmp/head_b.txt",
+                  NULL};
     if (expect_err(y1, NULL, 1, NULL, &r, "missing file") != 0 ||
         expect_err(y2, NULL, 1, NULL, &r, "directory operand") != 0) {
         (void)rmdir("/tmp/head_dir");
         return -1;
     }
     (void)rmdir("/tmp/head_dir");
+    if (run_head(y3, NULL, &r) != 0 || r.status != 1 ||
+        strcmp(r.out, "==> /tmp/head_b.txt <==\nb1\n") != 0 ||
+        r.err[0] == '\0') {
+        printf("[FAIL] head missing-then-valid st=%d out='%s' err='%s'\n",
+               r.status, r.out, r.err);
+        return -1;
+    }
 
     /* 6. The V1_chap08 variables keep the output byte transparent. */
     char *e1[] = {"head", "-n", "1", "/tmp/head_a.txt", NULL};
@@ -234,6 +268,8 @@ int test_head_utility(void) {
     (void)unlink("/tmp/head_one.txt");
     (void)unlink("/tmp/head_nn.txt");
     (void)unlink("/tmp/head_empty.txt");
+    (void)unlink("/tmp/head_12.txt");
+    (void)unlink("/tmp/head_bin.dat");
 
     printf("[OK] head environment, streams, and signal defaults verified\n");
     return 0;
