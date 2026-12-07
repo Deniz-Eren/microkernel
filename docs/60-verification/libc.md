@@ -728,3 +728,17 @@ the `V1_chap08` environment variables, byte-transparent output, the
 closed-stdout write error, and asynchronous signal defaults
 ({need}`SWR_LIBC_0053`).
 ```
+
+```{ver} Test of the POSIX.1-2024 XCU expand utility in QEMU
+:id: VER_LIBC_0052
+:status: active
+:tags: integration
+:verifies: SWR_LIBC_0054
+
+The QEMU test harness starts `utilstest` (`tests/utilstest/test_expand.c`). This
+test does a check of the default 8-column and custom tab stops. It covers the
+`-t` uniform width and stop list, the `stdin` and `-` operands, `--`, and option
+and tablist errors. It also covers the `V1_chap08` environment variables, the
+closed-stdout write error, exit statuses, and asynchronous signal defaults
+({need}`SWR_LIBC_0054`).
+```

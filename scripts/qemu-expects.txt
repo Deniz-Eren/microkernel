@@ -153,6 +153,8 @@ cut utility options, operands, and exit status verified
 cut environment, streams, and signal defaults verified
 env utility options, operands, and exit status verified
 env environment, streams, and signal defaults verified
+expand utility options, operands, and exit status verified
+expand environment, streams, and signal defaults verified
 setpgid, getpgid, setsid, waitpid\(-pgid\), and kill\(-pgid\) verified
 TTY ISIG Ctrl-C SIGINT and tcgetpgrp/tcsetpgrp verified
 Ring 3 core utilities \(mkdir, rm, cp, mv, uname, env, wc, head\) verified
