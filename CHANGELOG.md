@@ -168,6 +168,12 @@ a Changelog](https://keepachangelog.com).
 
 ### Fixed
 
+- Polished `paste`, `tee`, and `uniq` compatibility, tests, and manuals. Fixed
+  `paste -s` so a read error skips the trailing newline, and bounded `uniq -s`
+  `mbrtowc()` skips while advancing one byte on invalid sequences in the `C`
+  locale. Guarded zero-byte `write()` loops in `tee`, fixed `/tmp` cleanup leaks
+  in `test_tee.c` and `test_uniq.c`, strengthened `-f`/`-s` and `SIGINT` test
+  checks, and documented default asynchronous events in `uniq.md`.
 - Fixed `arm64` SMP, VMM, and GIC-400 defects in `kernel/arch/arm64/` and
   `servers/ttyserv/arch/arm64/uart_pl011.c`. Removed the shared `g_user_root`
   state from `vmm_set_cr3()` and `vmm_destroy_user_pml4()`, and removed

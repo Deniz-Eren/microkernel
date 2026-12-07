@@ -173,20 +173,35 @@ int test_uniq_utility(void) {
         goto cleanup;
     }
 
-    /* 13. -s 0 skips nothing, and -s 2 keeps different keys visible. */
+    /* 13. -s 0 skips nothing; -s 2 collapses shared suffixes and keeps diffs.
+     */
     char *s0[] = {"uniq", "-s", "0", NULL};
+    char *s1[] = {"uniq", "-s", "1", NULL};
     char *s2[] = {"uniq", "-s", "2", NULL};
     if (expect_run(s0, "ab\ncd\n", 0, "ab\ncd\n", "", &r, "-s 0") != 0 ||
-        expect_run(s2, "abc\nabd\n", 0, "abc\nabd\n", "", &r, "-s 2") != 0) {
+        expect_run(s2, "axz\nbyz\n", 0, "axz\n", "", &r, "-s 2 collapse") !=
+            0 ||
+        expect_run(s2, "abc\nabd\n", 0, "abc\nabd\n", "", &r, "-s 2 diff") !=
+            0 ||
+        expect_run(s1,
+                   "\xFF"
+                   "a\n\xFE"
+                   "a\n",
+                   0,
+                   "\xFF"
+                   "a\n",
+                   "", &r, "-s 1 raw high byte") != 0) {
         rc = -1;
         goto cleanup;
     }
 
-    /* 14. -f and -s combine, and -s beyond the line skips all. */
+    /* 14. -f keeps trailing blanks; -f 1 -s 1 skips the differing blank. */
     char *fs[] = {"uniq", "-f", "1", "-s", "1", NULL};
     char *s5[] = {"uniq", "-s", "5", NULL};
-    if (expect_run(fs, "1 ab\n2 ab\n", 0, "1 ab\n", "", &r, "-f -s join") !=
-            0 ||
+    if (expect_run(f1, "1 x\n2\tx\n", 0, "1 x\n2\tx\n", "", &r,
+                   "-f 1 keeps post-field blank") != 0 ||
+        expect_run(fs, "1 x\n2\tx\n", 0, "1 x\n", "", &r,
+                   "-f 1 -s 1 skips blank") != 0 ||
         expect_run(s5, "ab\ncd\n", 0, "ab\n", "", &r, "-s over") != 0) {
         rc = -1;
         goto cleanup;
@@ -213,12 +228,14 @@ int test_uniq_utility(void) {
         goto cleanup;
     }
 
-    /* 17. The output_file operand receives the filtered lines. */
+    /* 17. The output_file operand writes a file, and - writes stdout. */
     char *of1[] = {"uniq", "/tmp/uniq_in.txt", "/tmp/uniq_out.txt", NULL};
+    char *of2[] = {"uniq", "/tmp/uniq_in.txt", "-", NULL};
     if (run_uniq(of1, NULL, &r) != 0 || r.status != 0 || r.out[0] != '\0' ||
         r.err[0] != '\0' ||
         read_uniq_file("/tmp/uniq_out.txt", fbuf, sizeof(fbuf)) < 0 ||
-        strcmp(fbuf, "a\nb\n") != 0) {
+        strcmp(fbuf, "a\nb\n") != 0 ||
+        expect_run(of2, NULL, 0, "a\nb\n", "", &r, "dash stdout") != 0) {
         printf("[FAIL] uniq output file st=%d out='%s' err='%s' file='%s'\n",
                r.status, r.out, r.err, fbuf);
         rc = -1;
@@ -314,12 +331,24 @@ int test_uniq_utility(void) {
     int err_p[2] = {-1, -1};
     if (pipe2(in_p, O_CLOEXEC) != 0 || pipe2(err_p, O_CLOEXEC) != 0) {
         printf("[FAIL] uniq stdout-err pipes failed\n");
+        if (in_p[0] >= 0) {
+            (void)close(in_p[0]);
+            (void)close(in_p[1]);
+        }
+        if (err_p[0] >= 0) {
+            (void)close(err_p[0]);
+            (void)close(err_p[1]);
+        }
         rc = -1;
         goto cleanup;
     }
     pid_t cp = fork();
     if (cp < 0) {
         printf("[FAIL] uniq stdout-err fork failed\n");
+        (void)close(in_p[0]);
+        (void)close(in_p[1]);
+        (void)close(err_p[0]);
+        (void)close(err_p[1]);
         rc = -1;
         goto cleanup;
     }
@@ -375,8 +404,6 @@ int test_uniq_utility(void) {
     }
 
     printf("[OK] uniq environment, streams, and signal defaults verified\n");
-
-    return 0;
 
 cleanup:
     (void)unlink("/tmp/uniq_in.txt");

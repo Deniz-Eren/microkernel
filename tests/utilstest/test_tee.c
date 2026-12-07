@@ -56,13 +56,16 @@ static int run_tee_stdin_file(const char *in_path, char *const argv[],
     pid_t pid = fork();
     if (pid < 0) {
         (void)close(in_fd);
+        (void)close(out_p[0]);
+        (void)close(out_p[1]);
+        (void)close(err_p[0]);
+        (void)close(err_p[1]);
         return -1;
     }
     if (pid == 0) {
         (void)dup2(in_fd, STDIN_FILENO);
         (void)dup2(out_p[1], STDOUT_FILENO);
         (void)dup2(err_p[1], STDERR_FILENO);
-        (void)close(in_fd);
         (void)close(in_fd);
         (void)close(out_p[0]);
         (void)close(out_p[1]);
@@ -306,7 +309,7 @@ int test_tee_utility(void) {
         printf("[FAIL] tee dash chdir back failed\n");
         d_ok = 0;
     }
-    (void)unlink("-");
+    (void)unlink("/tmp/tee_dash/-");
     (void)rmdir("/tmp/tee_dash");
     if (!d_ok) {
         printf("[FAIL] tee literal dash operand failed\n");
@@ -341,6 +344,14 @@ int test_tee_utility(void) {
     int out_p[2] = {-1, -1};
     if (pipe2(in_p, O_CLOEXEC) != 0 || pipe2(out_p, O_CLOEXEC) != 0) {
         printf("[FAIL] tee -i pipes failed\n");
+        if (in_p[0] >= 0) {
+            (void)close(in_p[0]);
+            (void)close(in_p[1]);
+        }
+        if (out_p[0] >= 0) {
+            (void)close(out_p[0]);
+            (void)close(out_p[1]);
+        }
         rc = -1;
         goto cleanup;
     }
@@ -348,6 +359,10 @@ int test_tee_utility(void) {
     pid_t sp = fork();
     if (sp < 0) {
         printf("[FAIL] tee -i fork failed\n");
+        (void)close(in_p[0]);
+        (void)close(in_p[1]);
+        (void)close(out_p[0]);
+        (void)close(out_p[1]);
         rc = -1;
         goto cleanup;
     }
@@ -408,6 +423,8 @@ int test_tee_utility(void) {
     pid_t sp2 = fork();
     if (sp2 < 0) {
         printf("[FAIL] tee SIGINT fork failed\n");
+        (void)close(in2_p[0]);
+        (void)close(in2_p[1]);
         rc = -1;
         goto cleanup;
     }
@@ -429,10 +446,10 @@ int test_tee_utility(void) {
         util_nap_ms(10L);
     }
     (void)kill(sp2, SIGINT);
-    (void)close(in2_p[1]);
     int sst2 = 0;
     int die_ok = (sig_seen != 0 && waitpid(sp2, &sst2, 0) == sp2 &&
                   WIFSIGNALED(sst2) && WTERMSIG(sst2) == SIGINT);
+    (void)close(in2_p[1]);
     if (!die_ok) {
         printf("[FAIL] tee default SIGINT seen=%d st=0x%x\n", sig_seen, sst2);
         (void)kill(sp2, SIGKILL);
@@ -458,6 +475,8 @@ int test_tee_utility(void) {
     pid_t cp = fork();
     if (cp < 0) {
         printf("[FAIL] tee stdin-err fork failed\n");
+        (void)close(e_p[0]);
+        (void)close(e_p[1]);
         rc = -1;
         goto cleanup;
     }
@@ -495,12 +514,24 @@ int test_tee_utility(void) {
     int sc_e[2] = {-1, -1};
     if (pipe2(sc_p, O_CLOEXEC) != 0 || pipe2(sc_e, O_CLOEXEC) != 0) {
         printf("[FAIL] tee stdout-err pipes failed\n");
+        if (sc_p[0] >= 0) {
+            (void)close(sc_p[0]);
+            (void)close(sc_p[1]);
+        }
+        if (sc_e[0] >= 0) {
+            (void)close(sc_e[0]);
+            (void)close(sc_e[1]);
+        }
         rc = -1;
         goto cleanup;
     }
     pid_t scp = fork();
     if (scp < 0) {
         printf("[FAIL] tee stdout-err fork failed\n");
+        (void)close(sc_p[0]);
+        (void)close(sc_p[1]);
+        (void)close(sc_e[0]);
+        (void)close(sc_e[1]);
         rc = -1;
         goto cleanup;
     }

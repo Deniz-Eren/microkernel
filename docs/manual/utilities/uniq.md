@@ -17,7 +17,8 @@ Lines that are not adjacent never count as repeats.
 
 The comparison uses the key that remains after `-f fields` and `-s char` skip
 part of the line. The utility compares keys with `strcoll()` in the current
-collating locale. The `-i` option folds letter case during the comparison.
+collating locale. The `-i` option folds letter case during the comparison. The
+asynchronous events follow the default behavior.
 
 ## Options
 
@@ -63,7 +64,7 @@ stream error diagnostics.
 
 | Value | Meaning |
 | --- | --- |
-| `0` | The input was filtered successfully |
+| `0` | `uniq` filtered the input successfully |
 | `1` | An option, operand, file, or stream error occurred |
 
 A missing input file, a directory operand, an unwritable output path, a read

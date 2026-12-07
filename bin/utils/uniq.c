@@ -68,7 +68,8 @@ static const char *skip_fields_key(const char *p, long fields) {
 /*
  * skip_chars_key() returns the key start after chars characters. The function
  * decodes each character with mbrtowc(), so one multibyte character counts as
- * one character. An end of string or an invalid sequence ends the skip.
+ * one character. An invalid or incomplete sequence skips one byte and resets
+ * the shift state so raw high bytes work in the C locale.
  */
 static const char *skip_chars_key(const char *p, long chars) {
     if (chars <= 0L) {
@@ -76,11 +77,19 @@ static const char *skip_chars_key(const char *p, long chars) {
     }
     mbstate_t st;
     memset(&st, 0, sizeof(st));
-    for (long c = 0L; c < chars; c++) {
+    for (long c = 0L; c < chars && *p != '\0'; c++) {
+        size_t rem = strlen(p);
+        if (rem > MB_LEN_MAX) {
+            rem = MB_LEN_MAX;
+        }
         wchar_t wc;
-        size_t n = mbrtowc(&wc, p, MB_LEN_MAX, &st);
-        if (n == 0u || n == (size_t)-1 || n == (size_t)-2) {
+        size_t n = mbrtowc(&wc, p, rem, &st);
+        if (n == 0u) {
             break;
+        }
+        if (n == (size_t)-1 || n == (size_t)-2) {
+            memset(&st, 0, sizeof(st));
+            n = 1u;
         }
         p += n;
     }

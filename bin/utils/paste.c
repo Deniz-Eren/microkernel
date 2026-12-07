@@ -119,12 +119,14 @@ static int paste_serial(FILE **fps, const char **names, int nfiles) {
     for (int i = 0; i < nfiles; i++) {
         size_t di = 0u;
         int have = 0;
+        int read_err = 0;
         for (;;) {
             ssize_t n = getline(&line, &cap, fps[i]);
             if (n < 0) {
                 if (ferror(fps[i]) != 0) {
                     perror(names[i]);
                     rc = -1;
+                    read_err = 1;
                 }
                 break;
             }
@@ -140,7 +142,9 @@ static int paste_serial(FILE **fps, const char **names, int nfiles) {
             }
             have = 1;
         }
-        (void)putchar('\n');
+        if (!read_err) {
+            (void)putchar('\n');
+        }
     }
     free(line);
     return rc;

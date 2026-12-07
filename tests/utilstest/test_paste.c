@@ -254,6 +254,7 @@ int test_paste_utility(void) {
                   NULL};
     (void)mkdir("/tmp/paste_dir", 0755u);
     char *y3[] = {"paste", "/tmp/paste_dir", NULL};
+    char *y4[] = {"paste", "-s", "/tmp/paste_dir", NULL};
     int y_ok = (expect_diag(y1, NULL, 1, "", &r, "missing file") == 0);
     if (y_ok) {
         /* The serial run continues with the good file and reports the error. */
@@ -265,7 +266,8 @@ int test_paste_utility(void) {
         }
     }
     if (y_ok) {
-        y_ok = (expect_diag(y3, NULL, 1, "", &r, "directory operand") == 0);
+        y_ok = (expect_diag(y3, NULL, 1, "", &r, "directory operand") == 0 &&
+                expect_diag(y4, NULL, 1, "", &r, "-s directory operand") == 0);
     }
     (void)rmdir("/tmp/paste_dir");
     if (!y_ok) {

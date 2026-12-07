@@ -40,6 +40,10 @@ static int write_all(int fd, const char *buf, size_t len) {
             }
             return -1;
         }
+        if (w == 0) {
+            errno = EIO;
+            return -1;
+        }
         off += (size_t)w;
     }
     return 0;
