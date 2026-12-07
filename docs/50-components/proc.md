@@ -100,10 +100,15 @@ foreground process-group control. `bin/utils/` gives `mkdir`, `rm`, `cp`, `mv`,
 
 `kernel/core/smp.c`, `kernel/include/kernel/spinlock.h`, and
 `kernel/arch/x86-64/ap_trampoline.S` start secondary CPUs through ACPI `MADT`
-and keep `GS.base` state and wait threads for each CPU. SMP-safe `sched.c`,
-`pmm.c`, `kheap.c`, `vmm.c`, `ipc.c`, `proc.c`, `time.c`, `signal.c`, `intr.c`,
-and `shm.c` lock shared kernel state across cores ({need}`ARC_PROC_0001`,
-{need}`ICD_BOOT_0002`, {need}`SWR_PROC_0009`).
+and keep `GS.base` state and wait threads for each CPU.
+`kernel/arch/arm64/boot.S` and `kernel/arch/arm64/smp.c` release the parked
+`Cortex-A72` cores through the `DTB` spin-table `cpu-release-addr` hold
+addresses. The AP bring-up path initializes `VBAR_EL1`, the banked `GICC`, and
+the banked `CNTP` timer per core. Reschedule and `TLB` shootdown `IPIs` travel
+as `GIC-400` `SGIs` through `GICD_SGIR`. SMP-safe `sched.c`, `pmm.c`, `kheap.c`,
+`vmm.c`, `ipc.c`, `proc.c`, `time.c`, `signal.c`, `intr.c`, and `shm.c` lock
+shared kernel state across cores ({need}`ARC_PROC_0001`, {need}`ICD_BOOT_0002`,
+{need}`SWR_PROC_0009`).
 ```
 
 ```{comp} Process table, sysconf, TTY dimensions, and XCU utilities
@@ -157,7 +162,7 @@ entries ({need}`ARC_PROC_0001`, {need}`SWR_PROC_0013`).
 `kernel/arch/arm64/switch.S` saves `x19` to `x30` and switches the eager
 `NEON/FP` image on every context switch. `kernel/arch/arm64/arch_trapframe.h`
 gives the `EL1` trapframe, the arch-specific `sig_frame_t`, and portable
-accessors. `kernel/arch/arm64/smp.c` addresses the `BSP` `cpu_local` block
-through `TPIDR_EL1`. `kernel/arch/arm64/bringup.c` keeps the `-ENOSYS` coverage
-hooks until the coverage build switch joins ({need}`SWR_PROC_0014`).
+accessors. `kernel/arch/arm64/smp.c` addresses each `cpu_local` block through
+`TPIDR_EL1`. `kernel/arch/arm64/bringup.c` keeps the `-ENOSYS` coverage hooks
+until the coverage build switch joins ({need}`SWR_PROC_0014`).
 ```

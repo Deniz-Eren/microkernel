@@ -22,6 +22,13 @@ a Changelog](https://keepachangelog.com).
 
 ### Added
 
+- Added `arm64` SMP secondary core startup: the `raspi4b` boot releases the
+  three parked `Cortex-A72` cores through the `DTB` spin-table
+  `cpu-release-addr` hold addresses, brings up `VBAR_EL1`, the banked `GICC`,
+  and the banked `CNTP` timer per core, and drives reschedule and `TLB`
+  shootdown `IPIs` as `GIC-400` `SGIs` through `GICD_SGIR`. The `smptest` Ring 3
+  binary and the `proc.smp_cores` CTest now run on the 4-core `arm64` boot
+  (`TSK_0255`).
 - Added the POSIX.1-2024 XCU `head` test suite (`tests/utilstest/test_head.c`)
   with default, `-n`, and `-c` count checks, multiple-file header, operand,
   `--`, environment, stream, and signal checks under `SWR_LIBC_0056` and

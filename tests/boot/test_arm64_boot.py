@@ -18,8 +18,9 @@ publishes its physical window through ``/chosen`` ``linux,initrd-start`` and
 ``linux,initrd-end``, which the kernel DTB parser reads. The bootfs also carries
 the static arm64 ``libc.a`` Ring 3 tests (``heaptest``, ``mathtest``,
 ``simdtest``), which the kernel spawns and waits for after the ``EL0`` test. It
-pipes the PL011 serial output (``-serial stdio``) and matches an ordered list of
-anchored expectations. The expectations cover the boot path, the W^X memory map,
+pipes the PL011 serial output (``-serial stdio``) and matches a list of anchored
+expectations unordered, because the SMP server startup verdicts interleave
+across the four cores. The expectations cover the boot path, the W^X memory map,
 the ``EL1`` scheduler self tests (``sys_sched_yield`` alternation, forced
 preemption switches, the ``CNTP``-driven monotonic clock, and ``NEON/FP`` state
 isolation across context switches), and the ``EL0`` port: the ELF64 loader maps
@@ -81,6 +82,7 @@ EXPECTATIONS = (
     r"\[OK\] arm64 raspi4b GIC timer MMU IPC verified",
     r"\[OK\] arm64 monotonic clock tracks CNTP ticks",
     r"\[sched\] 256-level SMP bitmap scheduler ready \(fpu=528 align=16\)",
+    r"\[OK\] SMP online: 4 CPUs ready",
     r"\[proc\] spawned 'sysproc' pid=1",
     r"\[OK\] arm64 sched_yield alternation verified",
     r"\[OK\] arm64 priority preemption verified",
@@ -319,6 +321,18 @@ def build_test_dtb(out: Path, bootargs: str = "") -> None:
         begin_node("chosen")
         prop(b"bootargs", bootargs.encode() + b"\0")
         end_node()
+    begin_node("cpus")
+    prop(b"#address-cells", struct.pack(">I", 1))
+    prop(b"#size-cells", struct.pack(">I", 0))
+    for hw in range(4):
+        begin_node(f"cpu@{hw}")
+        prop(b"device_type", b"cpu\0")
+        prop(b"reg", struct.pack(">I", hw))
+        prop(b"enable-method", b"spin-table\0")
+        prop(b"cpu-release-addr", struct.pack(">II", 0, 0xD8 + 8 * hw))
+        prop(b"status", b"okay\0")
+        end_node()
+    end_node()
     begin_node("memory@0")
     prop(b"device_type", b"memory\0")
     prop(b"reg", struct.pack(">III", 0, 0, 0x80000000))
@@ -399,7 +413,11 @@ def run_qemu(
     )
     compiled = [] if dump_only else [re.compile(pat) for pat in expectations]
     out: list[str] = []
-    state = {"cursor": 0, "fatal": False, "fail": False}
+    # Unordered match bitmap: under 4-core SMP the server startup verdicts
+    # interleave, so expectation order carries no meaning (the x86-64 runner
+    # matches the same way).
+    matched = [False] * len(compiled)
+    state = {"fatal": False, "fail": False}
     done = threading.Event()
 
     def reader() -> None:
@@ -417,12 +435,13 @@ def run_qemu(
                     return
                 if dump_only:
                     continue
-                idx = state["cursor"]
-                if idx < len(compiled) and compiled[idx].search(line):
-                    state["cursor"] = idx + 1
-                    if state["cursor"] >= len(compiled):
-                        done.set()
-                        return
+                for idx, cre in enumerate(compiled):
+                    if not matched[idx] and cre.search(line):
+                        matched[idx] = True
+                        break
+                if matched and all(matched):
+                    done.set()
+                    return
         except (ValueError, OSError):
             pass
 
@@ -445,15 +464,14 @@ def run_qemu(
 
     thread.join(timeout=2)
     matched_all = (
-        (dump_only or state["cursor"] >= len(compiled))
-        and not state["fatal"]
-        and not state["fail"]
+        (dump_only or all(matched)) and not state["fatal"] and not state["fail"]
     )
+    missing = next((i for i, m in enumerate(matched) if not m), len(compiled))
     return (
         matched_all,
         bool(state["fatal"]),
         bool(state["fail"]),
-        int(state["cursor"]),
+        missing,
         out,
     )
 

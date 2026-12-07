@@ -521,14 +521,15 @@ add_subdirectory(tests/zlibtest)
 add_subdirectory(tests/openssltest)
 add_subdirectory(tests/tztest)
 add_subdirectory(tests/tartest)
-# The virtio block/network/ext2 tests and smptest stay x86-64-gated with their
-# servers (ADR_0024).
+# The virtio block/network/ext2 tests stay x86-64-gated with their servers
+# (ADR_0024). smptest runs on both architectures: x86-64 boots -smp 2 and the
+# arm64 raspi4b boot starts 4 Cortex-A72 cores.
 if(MICROKERNEL_ARCH STREQUAL "x86-64")
 add_subdirectory(tests/blktest)
 add_subdirectory(tests/nettest)
 add_subdirectory(tests/ext2test)
-add_subdirectory(tests/smptest)
 endif()
+add_subdirectory(tests/smptest)
 
 #------------------------------------------------------------------------------
 # boot.tar (ustar archive of Ring 3 servers/apps)
@@ -989,5 +990,29 @@ if(MICROKERNEL_ARCH STREQUAL "arm64" AND NOT MICROKERNEL_COVERAGE)
     set_tests_properties(
         boot.arm64
         PROPERTIES LABELS "boot;arch" TIMEOUT 420
+    )
+    add_test(
+        NAME proc.smp_cores
+        COMMAND
+            "${Python3_EXECUTABLE}"
+            "${CMAKE_SOURCE_DIR}/tests/boot/test_arm64_boot.py"
+            --kernel "${CMAKE_BINARY_DIR}/kernel.elf"
+            --qemu qemu-system-aarch64
+            --expect
+            "\\[microkernel\\] Microkernel \\(arm64, ARM64\\) booting"
+            --expect "\\[OK\\] arm64 PM watchdog armed"
+            --expect
+            "\\[sched\\] 256-level SMP bitmap scheduler ready \\\(fpu=528"
+            --expect "\\[OK\\] SMP online: 4 CPUs ready"
+            --expect "\\[OK\\] SMP SysStats reports 4 online CPUs"
+            --expect "\\[OK\\] SMP multi-core atomic ping-pong"
+            --expect "\\[OK\\] SMP concurrent futex, mutex, condvar, and sem"
+            --expect "\\[OK\\] SMP concurrent PMM, VMM, TLB shootdown, and COW"
+            --expect "\\[OK\\] SMP concurrent IPC and XSAVE/FMA isolation"
+        WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}"
+    )
+    set_tests_properties(
+        proc.smp_cores
+        PROPERTIES LABELS "proc;smp" TIMEOUT 420
     )
 endif()

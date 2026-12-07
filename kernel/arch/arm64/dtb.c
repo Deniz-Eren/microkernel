@@ -34,6 +34,7 @@
 #define DT_MAX_RAM_RANGES 8u
 #define DT_MAX_RESERVED 16u
 #define DT_MAX_USABLE 8u
+#define DT_MAX_CPUS 8u
 #define DT_BOOTARGS_MAX 128u
 
 /* Device tree specification defaults for missing cell properties. */
@@ -60,6 +61,19 @@ static int g_dtb_present;
 static uint64_t g_initrd_start;
 static uint64_t g_initrd_end;
 static char g_bootargs[DT_BOOTARGS_MAX];
+
+/* /cpus spin-table release entries (one per secondary core). */
+static dtb_cpu_t g_cpus[DT_MAX_CPUS];
+static size_t g_cpu_count;
+
+/* Pending /cpus cpu child node while its properties parse. */
+typedef struct {
+    uint32_t hw_id;
+    uint64_t release_addr;
+    int valid;
+} dt_cpu_pending_t;
+
+static dt_cpu_pending_t g_cpu_pending;
 
 static uint32_t fdt_u32(const uint8_t *blob, uint64_t off) {
     return ((uint32_t)blob[off] << 24) | ((uint32_t)blob[off + 1] << 16) |
@@ -228,6 +242,8 @@ static int dtb_walk_structure(const uint8_t *blob, uint32_t off_struct,
     int in_memory = 0;
     int in_rsvmem = 0;
     int in_chosen = 0;
+    int in_cpus = 0;
+    int in_cpu_node = 0;
     uint64_t strings_end = off_strings;
     if (size_strings <= totalsize - off_strings) {
         strings_end = off_strings + (uint64_t)size_strings;
@@ -261,12 +277,30 @@ static int dtb_walk_structure(const uint8_t *blob, uint32_t off_struct,
                 in_rsvmem =
                     dtb_node_name_is(blob, name, end, "reserved-memory");
                 in_chosen = dtb_node_name_is(blob, name, end, "chosen");
+                in_cpus = dtb_node_name_is(blob, name, end, "cpus");
+            } else if (depth == 3 && in_cpus) {
+                /* Start one cpu child node under /cpus. */
+                in_cpu_node = 1;
+                g_cpu_pending.hw_id = 0;
+                g_cpu_pending.release_addr = 0;
+                g_cpu_pending.valid = 1;
             }
         } else if (token == FDT_END_NODE) {
+            if (depth == 3 && in_cpus && in_cpu_node) {
+                in_cpu_node = 0;
+                if (g_cpu_pending.valid && g_cpu_pending.release_addr != 0 &&
+                    g_cpu_count < DT_MAX_CPUS) {
+                    g_cpus[g_cpu_count].hw_id = g_cpu_pending.hw_id & 0xFFu;
+                    g_cpus[g_cpu_count].release_addr =
+                        g_cpu_pending.release_addr;
+                    g_cpu_count++;
+                }
+            }
             if (depth == 2) {
                 in_memory = 0;
                 in_rsvmem = 0;
                 in_chosen = 0;
+                in_cpus = 0;
             }
             if (depth > 0) {
                 depth--;
@@ -294,6 +328,34 @@ static int dtb_walk_structure(const uint8_t *blob, uint32_t off_struct,
                                         "#size-cells") &&
                        val_len == 4) {
                 size_cells = fdt_u32(blob, val);
+            } else if (in_cpus && in_cpu_node && depth == 3) {
+                /* Spin-table cpu node properties (device tree specification:
+                 * reg carries the MPIDR affinity, cpu-release-addr the 64-bit
+                 * hold address, status gates the core). */
+                if (dtb_prop_name_is(blob, name, strings_end, "device_type") &&
+                    (val_len != 4 || blob[val] != 'c' || blob[val + 1] != 'p' ||
+                     blob[val + 2] != 'u' || blob[val + 3] != 0)) {
+                    g_cpu_pending.valid = 0;
+                } else if (dtb_prop_name_is(blob, name, strings_end,
+                                            "cpu-release-addr") &&
+                           (val_len == 4 || val_len == 8)) {
+                    g_cpu_pending.release_addr =
+                        (val_len == 4) ? fdt_u32(blob, val)
+                                       : ((uint64_t)fdt_u32(blob, val) << 32) |
+                                             fdt_u32(blob, val + 4);
+                } else if (dtb_prop_name_is(blob, name, strings_end, "reg") &&
+                           val_len >= 4 && (val_len % 4u) == 0) {
+                    /* The affinity lives in the last reg cell (Aff0 for the
+                     * single-cluster BCM2711 cores). */
+                    g_cpu_pending.hw_id = fdt_u32(blob, val + val_len - 4u);
+                } else if (dtb_prop_name_is(blob, name, strings_end,
+                                            "status") &&
+                           val_len == 9 && blob[val] == 'd' &&
+                           blob[val + 1] == 'i' && blob[val + 2] == 's' &&
+                           blob[val + 3] == 'a') {
+                    /* Only an explicit "disabled" value removes the core. */
+                    g_cpu_pending.valid = 0;
+                }
             } else if (dtb_prop_name_is(blob, name, strings_end, "reg")) {
                 if (in_memory && depth == 2) {
                     dtb_parse_reg(blob, val, val_len, addr_cells, size_cells,
@@ -419,6 +481,11 @@ void arm64_dtb_init(uint64_t dtb_phys) {
 
 int arm64_dtb_present(void) {
     return g_dtb_present;
+}
+
+const dtb_cpu_t *arm64_dtb_cpus(size_t *count) {
+    *count = g_cpu_count;
+    return g_cpus;
 }
 
 const arch_mem_range_t *arch_boot_mem_map(size_t *count) {

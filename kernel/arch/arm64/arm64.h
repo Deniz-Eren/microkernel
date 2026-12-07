@@ -12,6 +12,7 @@
 
 /* need:: COMP_BOOT_0008 COMP_BOOT_0009 COMP_MEM_0006 */
 
+#include <stddef.h>
 #include <stdint.h>
 #include <kernel/trapframe.h>
 
@@ -24,6 +25,11 @@
 /* GIC-400 interrupt IDs used by the arm64 port. */
 #define ARM64_GIC_SPURIOUS_ID 1023u
 #define ARM64_GIC_PPI_CNTP 30u
+
+/* GIC-400 SGI INTIDs for the kernel IPIs (GICV2_ARCH Sec 4.3.15). SGIs 0 to 15
+ * live in GICD bank 0 and stay permanently enabled. */
+#define ARM64_SGI_RESCHED 1u
+#define ARM64_SGI_TLB 2u
 
 /* MAIR_EL1 attribute indices (ARM_ARM D19.2.88). */
 #define ARM64_MAIR_ATTR_DEVICE 0u /* Attr0: Device-nGnRnE (0x00) */
@@ -86,6 +92,25 @@ void arm64_fpu_restore(const uint8_t *area);
 void arm64_dtb_init(uint64_t dtb_phys);
 int arm64_dtb_present(void);
 
+/* dtb.c: one entry per /cpus device_type "cpu" node with a cpu-release-addr
+ * hold address (spin-table release method). hw_id is the MPIDR Aff0 value. */
+typedef struct {
+    uint32_t hw_id;
+    uint64_t release_addr;
+} dtb_cpu_t;
+const dtb_cpu_t *arm64_dtb_cpus(size_t *count);
+
+/* boot.S: secondary core entry; the BSP writes this identity-linked address
+ * into the DTB cpu-release-addr hold address to release a parked core. */
+extern const uint8_t arm64_ap_entry[];
+
+/* smp.c: per-core C entry; boot.S jumps here with the MMU on and x0 = Aff0. */
+void arm64_ap_main(uint64_t hw_id) __attribute__((noreturn));
+
+/* arch.c: per-core EL1 state (VBAR_EL1, FP/SIMD access, EL0 cache maintenance).
+ * arch_cpu_init() and every AP bring-up path call it. */
+void arm64_cpu_percore_init(void);
+
 /* arch.c: recoverable synchronous exception dispatcher. Returns 0 to retry the
  * faulting instruction and 1 to skip it; fatal faults never return. */
 int arm64_sync_handler(const trapframe_t *tf);
@@ -93,6 +118,8 @@ void arm64_lower_sync_handler(trapframe_t *tf);
 
 /* gic.c */
 void arm64_gic_init(void);
+void arm64_gic_init_ap(void);
+void arm64_gic_send_sgi(uint32_t sgi_id, uint32_t filter, uint32_t target_mask);
 void arm64_gic_enable_irq(uint32_t intid);
 void arm64_gic_disable_irq(uint32_t intid);
 uint32_t arm64_gic_ack(void);

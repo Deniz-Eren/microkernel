@@ -92,7 +92,10 @@ atomic counter changes and contention on `futex`, mutexes, condvars, and
 semaphores. It also does a check of parallel `PMM`, `VMM`, COW, and TLB
 shootdowns, and concurrent IPC with isolated `XSAVE` and `FMA` state. CTest
 `proc.smp_cores` (`tests/boot/test_smp_cores.py`) does a test of 4-core `-smp 4`
-boot and operation ({need}`SWR_PROC_0009`).
+boot and operation. On `arm64`, CTest `proc.smp_cores`
+(`tests/boot/test_arm64_boot.py`) does a test of the 4-core `-M raspi4b` boot
+with `smptest` over the `DTB` spin-table start and `GIC-400` `SGI` `IPIs`
+({need}`SWR_PROC_0009`).
 ```
 
 ```{ver} Test of ps, getconf, tty, stty, sysconf, and TTY dimensions in QEMU

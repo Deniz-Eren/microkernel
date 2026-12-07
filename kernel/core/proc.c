@@ -312,10 +312,13 @@ static void proc_format_comm_args(char *comm_dst, char *args_dst,
 }
 
 /* Load one ustar bootfs image into a fresh process with optional argv. */
+static void map_bootfs_readonly(pcb_t *p, uint64_t tar_phys, uint64_t tar_size);
+
 static pcb_t *proc_spawn_from_bootfs_argv(pcb_t *parent, uint64_t tar_phys,
                                           uint64_t tar_size, const char *name,
                                           const char *const *argv, int argc,
                                           uint8_t prio, int precreate_chan,
+                                          uint32_t caps, int map_bootfs,
                                           int *err_out) {
     const void *image = NULL;
     uint64_t image_size = 0;
@@ -352,6 +355,13 @@ static pcb_t *proc_spawn_from_bootfs_argv(pcb_t *parent, uint64_t tar_phys,
                (unsigned long long)ei.entry);
     }
     p->brk = ei.brk;
+    /* Apply capabilities and the bootfs read-only window before thread_create
+     * arms the main thread: sched_ready() can pick the thread on another CPU
+     * immediately, so every spawn-time setup must complete first. */
+    p->caps |= caps;
+    if (map_bootfs) {
+        map_bootfs_readonly(p, tar_phys, tar_size);
+    }
 
     const char *argv_one[1] = {name};
     const char *const *use_argv = (argv && argc > 0) ? argv : argv_one;
@@ -386,7 +396,7 @@ static pcb_t *proc_spawn_from_bootfs(pcb_t *parent, uint64_t tar_phys,
                                      uint8_t prio, int precreate_chan,
                                      int *err_out) {
     return proc_spawn_from_bootfs_argv(parent, tar_phys, tar_size, name, NULL,
-                                       0, prio, precreate_chan, err_out);
+                                       0, prio, precreate_chan, 0, 0, err_out);
 }
 
 static void map_bootfs_readonly(pcb_t *p, uint64_t tar_phys,
@@ -417,7 +427,7 @@ static pcb_t *spawn_image_argv(uint64_t tar_phys, uint64_t tar_size,
                                const char *name, const char *const *argv,
                                int argc, uint8_t prio, int precreate_chan) {
     return proc_spawn_from_bootfs_argv(NULL, tar_phys, tar_size, name, argv,
-                                       argc, prio, precreate_chan, NULL);
+                                       argc, prio, precreate_chan, 0, 0, NULL);
 }
 
 static void fmt_hex_u32(char *buf, uint32_t v) {
@@ -1834,9 +1844,13 @@ pcb_t *proc_spawn_bootfs_argv(const char *name, const char *const *argv,
                             name, argv, argc, prio, 0);
 }
 
-void proc_map_bootfs_readonly(pcb_t *p) {
+pcb_t *proc_spawn_bootfs_ex(const char *name, const char *const *argv, int argc,
+                            uint8_t prio, uint32_t caps, int map_bootfs) {
     if (proc_boot_info_fill() != 0) {
-        return;
+        printk("[proc] no bootfs initrd: '%s' spawn skipped\n", name);
+        return NULL;
     }
-    map_bootfs_readonly(p, g_bootinfo.boot_tar_phys, g_bootinfo.boot_tar_size);
+    return proc_spawn_from_bootfs_argv(NULL, g_bootinfo.boot_tar_phys,
+                                       g_bootinfo.boot_tar_size, name, argv,
+                                       argc, prio, 0, caps, map_bootfs, NULL);
 }

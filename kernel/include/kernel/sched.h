@@ -270,7 +270,13 @@ void proc_spawn_init(void);
 pcb_t *proc_spawn_bootfs(const char *name, uint8_t prio);
 pcb_t *proc_spawn_bootfs_argv(const char *name, const char *const *argv,
                               int argc, uint8_t prio);
-void proc_map_bootfs_readonly(pcb_t *p);
+
+/* Spawn one bootfs image with spawn-time capability bits and an optional bootfs
+ * read-only window. Both apply before the main thread joins the SMP ready
+ * queue, so a live scheduler on another CPU never sees a half-set-up
+ * process. */
+pcb_t *proc_spawn_bootfs_ex(const char *name, const char *const *argv, int argc,
+                            uint8_t prio, uint32_t caps, int map_bootfs);
 
 /* Portable syscall dispatcher; the architecture trap handlers call it with the
  * saved user (or kernel) register frame. */

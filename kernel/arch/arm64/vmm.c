@@ -23,6 +23,7 @@
 #include <kernel/panic.h>
 #include <kernel/pmm.h>
 #include <kernel/printk.h>
+#include <kernel/smp.h>
 #include <kernel/spinlock.h>
 #include <kernel/string.h>
 #include <kernel/vmm.h>
@@ -628,17 +629,45 @@ int vmm_resolve_cow_to(uint64_t pml4_phys, uint64_t vaddr) {
 /* Cross-CPU TLB shootdown and portable VMMap HAL                     */
 /* ------------------------------------------------------------------ */
 
+/* Synchronous cross-CPU TLB shootdown over the GIC-400 TLB SGI. Must be called
+ * with no irqsave spinlocks held and interrupts enabled so peer CPUs can
+ * service concurrent shootdowns. The mapping primitives already use the
+ * broadcast tlbi ...is variants, so the SGI only guarantees that every peer
+ * passed the flush point before the initiator proceeds. */
+static spinlock_t g_tlb_lock = SPINLOCK_INIT;
+static uint64_t g_tlb_pml4;
+static uint64_t g_tlb_va;
+static volatile uint32_t g_tlb_ack;
+
 void vmm_tlb_shootdown(uint64_t pml4_phys, uint64_t vaddr) {
-    /* Single-CPU contract of the portable hook: with one CPU online no peer
-     * needs a shootdown, and every mapping primitive already invalidates the
-     * local TLB with the broadcast tlbi ...is variants. */
-    (void)pml4_phys;
-    (void)vaddr;
+    if (smp_online_cpus() <= 1u) {
+        return;
+    }
+    uint64_t daif;
+    __asm__ volatile("mrs %0, daif" : "=r"(daif) : : "memory");
+    if ((daif & (1u << 7)) != 0u) {
+        /* IRQs masked: peers cannot service the SGI. The local broadcast tlbi
+         * ...is already invalidated the peer TLB entries. */
+        return;
+    }
+    spin_lock(&g_tlb_lock);
+    uint32_t expected = smp_online_cpus() - 1u;
+    if (expected > 0u) {
+        __atomic_store_n(&g_tlb_pml4, pml4_phys, __ATOMIC_RELAXED);
+        __atomic_store_n(&g_tlb_va, vaddr, __ATOMIC_RELAXED);
+        __atomic_store_n(&g_tlb_ack, 0u, __ATOMIC_RELEASE);
+        arch_smp_send_tlb_shootdown_ipi();
+        while (__atomic_load_n(&g_tlb_ack, __ATOMIC_ACQUIRE) < expected) {
+            arch_cpu_relax();
+        }
+    }
+    spin_unlock(&g_tlb_lock);
 }
 
 void vmm_tlb_shootdown_handler(void) {
-    /* The IPI-backed shootdown joins with the IRQ event port; the IS-variant
-     * TLBI operations above already reach every online PE. */
+    /* The initiator's IS-variant TLBI already invalidated this PE's TLB
+     * entries; the SGI handler only acknowledges completion. */
+    __atomic_fetch_add(&g_tlb_ack, 1u, __ATOMIC_ACQ_REL);
 }
 
 /* ------------------------------------------------------------------ */

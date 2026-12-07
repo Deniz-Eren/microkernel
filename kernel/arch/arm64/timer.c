@@ -11,6 +11,7 @@
 /* need:: COMP_BOOT_0009 */
 
 #include <stdint.h>
+#include <kernel/arch.h>
 #include "arm64.h"
 
 /* 1 kHz matches the 1 ms TICK_NS accounting period in kernel/core/time.c and
@@ -39,13 +40,18 @@ void arm64_timer_init(void) {
 }
 
 void arm64_timer_tick(void) {
-    g_timer_ticks++;
     /* Re-arm the down-counter before the EOI drops the level-triggered line.
-     */
+     * CNTP and CVAL are banked, so every core re-arms its own timer. */
     __asm__ volatile("msr cntp_cval_el0, %0"
                      :
                      : "r"(arm64_counter() + g_timer_interval)
                      : "memory");
+    /* Only the BSP advances the global 1 ms tick count and refreshes the PM
+     * watchdog, matching the x86-64 LAPIC tick dispatch. */
+    if (arch_cpu_index() != 0u) {
+        return;
+    }
+    g_timer_ticks++;
     /* Refresh the PM watchdog once per second; the 15 s window catches total
      * hangs while the periodic kick keeps live boots safe. */
     if ((g_timer_ticks % 1000ULL) == 0) {

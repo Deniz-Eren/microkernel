@@ -51,14 +51,15 @@ _Static_assert(sizeof(trapframe_t) % 16 == 0,
 _Static_assert(sizeof(sig_frame_t) % 16 == 0,
                "sig_frame_t must keep 16-byte stack alignment");
 
-/* Last acknowledged interrupt, for the portable arch_irq_eoi() hook. */
-static uint32_t g_active_intid;
+/* Last acknowledged interrupt per CPU, for the portable arch_irq_eoi() hook.
+ * Indexed by arch_cpu_index(); every core acknowledges its own lines. */
+static uint32_t g_active_intid[SMP_MAX_CPUS];
 
 void arch_early_init(void) {
     console_backend_init();
 }
 
-void arch_cpu_init(void) {
+void arm64_cpu_percore_init(void) {
     /* Enable FP/SIMD access before any NEON/FP save or restore runs. */
     uint64_t cpacr;
     __asm__ volatile("mrs %0, cpacr_el1" : "=r"(cpacr));
@@ -74,13 +75,19 @@ void arch_cpu_init(void) {
     __asm__ volatile("msr sctlr_el1, %0" : : "r"(sctlr) : "memory");
     __asm__ volatile("isb" ::: "memory");
 
-    /* Install the EL1 exception vector table and enforce the W^X kernel image
-     * mapping in the TTBR1_EL1 higher half. */
+    /* Install the EL1 exception vector table (2048-byte aligned, ARM_ARM
+     * D1.10.2). VBAR_EL1 is banked, so every core points at the shared table
+     * through this per-core init path. */
     __asm__ volatile("msr vbar_el1, %0"
                      :
                      : "r"((uint64_t)arm64_vectors)
                      : "memory");
     __asm__ volatile("isb" ::: "memory");
+}
+
+void arch_cpu_init(void) {
+    arm64_cpu_percore_init();
+    /* Enforce the W^X kernel image mapping in the TTBR1_EL1 higher half. */
     vmm_init();
 }
 
@@ -157,17 +164,37 @@ void arm64_fatal(const void *frame, uint64_t esr, uint64_t elr, uint64_t far,
 }
 
 void arm64_irq_handler(trapframe_t *tf) {
-    uint32_t intid = arm64_gic_ack();
-    g_active_intid = intid;
+    /* GICC_IAR carries the INTID in bits [9:0] and the SGI source CPU ID in
+     * bits [12:10]; dispatch on the INTID and keep the raw value for the EOI
+     * write (GICV2_ARCH Sec 4.4.4 and Sec 4.4.5). */
+    uint32_t iar = arm64_gic_ack();
+    uint32_t intid = iar & 0x3FFu;
+    uint32_t cpu_idx = arch_cpu_index();
+    if (cpu_idx < SMP_MAX_CPUS) {
+        g_active_intid[cpu_idx] = iar;
+    }
     if (intid == ARM64_GIC_PPI_CNTP) {
         arm64_timer_tick();
-        arm64_gic_eoi(intid);
-        /* Mirror the x86-64 timer dispatch: per-CPU tick account, wall clocks,
-         * and the preemption check for the interrupted thread. */
+        arm64_gic_eoi(iar);
+        /* Mirror the x86-64 timer dispatch: per-CPU tick account, wall clocks
+         * on the BSP only, and the preemption check for the interrupted
+         * thread. */
         cpu_local_t *cpu = smp_current_cpu();
         cpu->ticks++;
-        time_tick();
+        if (cpu->cpu_index == 0u) {
+            time_tick();
+        }
         sched_tick(arch_tf_is_user(tf));
+    } else if (intid == ARM64_SGI_RESCHED) {
+        /* GIC-400 SGI reschedule IPI (GICV2_ARCH Sec 4.3.15): EOI first, then
+         * force a reschedule of a preempted Ring 3 thread. */
+        arm64_gic_eoi(iar);
+        sched_resched_ipi(arch_tf_is_user(tf));
+    } else if (intid == ARM64_SGI_TLB) {
+        /* GIC-400 SGI TLB shootdown IPI: acknowledge the synchronous cross-CPU
+         * flush protocol, then drop the SGI. */
+        vmm_tlb_shootdown_handler();
+        arm64_gic_eoi(iar);
     } else if (intid != ARM64_GIC_SPURIOUS_ID) {
         /* GIC-400 SPIs dispatch through the portable IRQ-to-IPC pulse path. The
          * pulse delivery masks the line (arch_irq_mask_line) and issues the EOI
@@ -177,7 +204,7 @@ void arm64_irq_handler(trapframe_t *tf) {
             /* No Ring 3 slot is attached to this enabled source. Park the line
              * so an unexpected source cannot storm the CPU. */
             arm64_gic_disable_irq(intid);
-            arm64_gic_eoi(intid);
+            arm64_gic_eoi(iar);
         }
     }
     /* Return-to-user boundary for interrupt frames: deliver any pending signal
@@ -206,8 +233,13 @@ void arch_irq_restore(uint64_t flags) {
 }
 
 void arch_irq_eoi(void) {
-    if (g_active_intid != ARM64_GIC_SPURIOUS_ID && g_active_intid != 0u) {
-        arm64_gic_eoi(g_active_intid);
+    uint32_t cpu_idx = arch_cpu_index();
+    if (cpu_idx >= SMP_MAX_CPUS) {
+        return;
+    }
+    uint32_t iar = g_active_intid[cpu_idx];
+    if ((iar & 0x3FFu) != ARM64_GIC_SPURIOUS_ID && iar != 0u) {
+        arm64_gic_eoi(iar);
     }
 }
 
@@ -324,7 +356,16 @@ void arch_fpu_restore_current(const uint8_t *fpu_area) {
 }
 
 void arch_cpu_idle_wait(void) {
-    __asm__ volatile("wfi");
+    /* Unmask IRQs around the wait so a pending reschedule IPI or timer tick can
+     * deliver while the idle thread parks; the AP idle loop enters with DAIF
+     * masked from the boot privilege drop (mirror of x86-64 sti/hlt/cli).
+     */
+    __asm__ volatile("msr daifclr, #2\n"
+                     "wfi\n"
+                     "msr daifset, #2"
+                     :
+                     :
+                     : "memory");
 }
 
 void arch_cpu_halt(void) {

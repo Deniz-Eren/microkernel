@@ -292,7 +292,7 @@ static void preempt_high_thread(uint64_t arg) {
         /* RECEIVE_BLOCKED keeps the tick wake path out: only the low thread may
          * resume this thread, so every round is a real forced switch. */
         sched_block_current(THREAD_RECEIVE_BLOCKED);
-        __atomic_fetch_add(&g_preempt_rounds[0], 1u, __ATOMIC_RELAXED);
+        __atomic_fetch_add(&g_preempt_rounds[0], 1u, __ATOMIC_RELEASE);
     }
     __atomic_fetch_add(&g_preempt_done, 1u, __ATOMIC_ACQ_REL);
     test_thread_exit();
@@ -300,12 +300,24 @@ static void preempt_high_thread(uint64_t arg) {
 
 /* The low-priority waker shares the ready-queue priority of the other test
  * threads: pick_next_locked() serves the highest non-empty level first, so a
- * lower priority would starve behind the rotation. */
+ * lower priority would starve behind the rotation. Under SMP the waker must
+ * wait until the high-priority thread consumed the previous wakeup before it
+ * issues the next one: sched_unblock() of a thread that still runs on another
+ * CPU is a no-op by design, so an unguarded burst of unblocks loses wakeups. */
 static void preempt_low_thread(uint64_t arg) {
     (void)arg;
     for (uint32_t i = 0; i < SCHED_TEST_ROUNDS; i++) {
+        while (__atomic_load_n(&g_preempt_rounds[0], __ATOMIC_ACQUIRE) <= i) {
+            /* sched_unblock() of a thread that still runs on another CPU is a
+             * no-op by design, so only unblock the high-priority thread once it
+             * really sits in THREAD_RECEIVE_BLOCKED. */
+            if (__atomic_load_n(&g_preempt_high->state, __ATOMIC_ACQUIRE) ==
+                THREAD_RECEIVE_BLOCKED) {
+                sched_unblock(g_preempt_high);
+            }
+            sys_sched_yield();
+        }
         __atomic_fetch_add(&g_preempt_rounds[1], 1u, __ATOMIC_RELAXED);
-        sched_unblock(g_preempt_high);
     }
     __atomic_fetch_add(&g_preempt_done, 1u, __ATOMIC_ACQ_REL);
     test_thread_exit();
@@ -482,6 +494,7 @@ static volatile uint32_t g_ipc_cli_done;
 static volatile uint32_t g_futex_waiter_done;
 static volatile uint32_t g_futex_waker_done;
 static volatile uint32_t g_futex_waiter_armed;
+static tcb_t *g_futex_waiter_tcb;
 static volatile uint32_t g_ipc_fail;
 static volatile uint32_t g_futex_fail;
 static volatile uint32_t g_ipc_pi_boost;
@@ -700,6 +713,14 @@ static void futex_waker_thread(uint64_t arg) {
     while (!__atomic_load_n(&g_futex_waiter_armed, __ATOMIC_ACQUIRE)) {
         sys_sched_yield();
     }
+    /* The armed flag only means the waiter is about to call FUTEX_WAIT: under
+     * SMP the waker must wait until the waiter really sits in
+     * THREAD_FUTEX_BLOCKED, or the store and wake race the block entry and the
+     * waiter wakes with -EAGAIN. */
+    while (__atomic_load_n(&g_futex_waiter_tcb->state, __ATOMIC_ACQUIRE) !=
+           THREAD_FUTEX_BLOCKED) {
+        sys_sched_yield();
+    }
     uint32_t nv = 2u;
     if (copy_to_user(IPC_TEST_FUTEX_UVA, &nv, sizeof(nv)) != 4) {
         futex_fail("word store", 0, 4);
@@ -790,31 +811,36 @@ static void ipc_monitor_thread(uint64_t arg) {
     }
     printk("[OK] arm64 sysproc owns PID 1 and channel 1\n");
 
-    /* BCM2711 UART0 (PL011) at 0xFE201000: GIC-400 SPI 121 -> INTID 153. */
+    /* BCM2711 UART0 (PL011) at 0xFE201000: GIC-400 SPI 121 -> INTID 153. The
+     * spawn-time caps and bootfs window land before the main thread joins the
+     * SMP ready queue: an idle AP could otherwise start the server while the
+     * boot CPU is still setting it up. */
     const char *tty_argv[] = {"ttyserv", "-p", "0xFE201000", "-i", "153"};
-    pcb_t *tty = proc_spawn_bootfs_argv("ttyserv", tty_argv, 5, 105);
+    pcb_t *tty =
+        proc_spawn_bootfs_ex("ttyserv", tty_argv, 5, 105, CAP_SYS_INTR, 0);
     if (!tty) {
         printk("!!! system halted arm64 ttyserv spawn failed\n");
         arch_cpu_halt();
     }
-    tty->caps |= CAP_SYS_INTR;
 
     spawn_server("pipeserv");
     spawn_server("sockserv");
-    pcb_t *vfs = spawn_server("vfsserv");
-    if (vfs) {
-        proc_map_bootfs_readonly(vfs);
+    /* The VFS server reads the boot.tar window, so its read-only bootfs map
+     * must exist before its first instruction runs. */
+    if (!proc_spawn_bootfs_ex("vfsserv", NULL, 0, 100, 0, 1)) {
+        printk("!!! system halted arm64 vfsserv spawn failed\n");
+        arch_cpu_halt();
     }
     spawn_server("ipcserv");
 
     /* BCM2711 System Timer match 3 at 0xFE003000: SPI 67 -> INTID 99. */
     const char *rtc_argv[] = {"rtcdrv", "-i", "99"};
-    pcb_t *drv = proc_spawn_bootfs_argv("rtcdrv", rtc_argv, 2, 100);
+    pcb_t *drv =
+        proc_spawn_bootfs_ex("rtcdrv", rtc_argv, 2, 100, CAP_SYS_INTR, 0);
     if (!drv) {
         printk("!!! system halted arm64 rtcdrv spawn failed\n");
         arch_cpu_halt();
     }
-    drv->caps |= CAP_SYS_INTR;
 
     /* Interactive boot mode (init=sh): spawn the command shell on the serial
      * console instead of the Ring 3 verification test sequence. */
@@ -874,6 +900,9 @@ static void ipc_monitor_thread(uint64_t arg) {
     arm64_spawn_and_wait("shtest");
     arm64_spawn_and_wait("utilstest");
     arm64_spawn_and_wait("jobtest");
+    /* Multi-core SMP concurrency (parallelism, futex, PMM/VMM/COW, IPC) over
+     * the 4-core raspi4b boot. */
+    arm64_spawn_and_wait("smptest");
     arm64_spawn_and_wait("stresstest");
     test_thread_exit();
 }
@@ -959,6 +988,9 @@ static void arm64_ipc_self_test_start(void) {
         tcb_t *t = thread_create_embryo(spec[i].proc, spec[i].prio);
         if (!t) {
             panic("arm64 IPC self test: thread_create_embryo failed");
+        }
+        if (spec[i].entry == futex_waiter_thread) {
+            g_futex_waiter_tcb = t;
         }
         arm64_arm_kthread(t, spec[i].entry, 0);
     }
@@ -1048,6 +1080,11 @@ void kmain_arm64(uint64_t dtb_phys) {
      * panicking in kzalloc. */
     if (arm64_dtb_present()) {
         sched_init();
+        /* Release the secondary Cortex-A72 cores once the scheduler FPU
+         * template exists: each AP builds its idle TCB through
+         * sched_init_cpu_idle and parks in sched_ap_enter_idle until
+         * sched_activate() opens the ready queues. */
+        smp_boot_secondary_cpus();
         /* PID 1: the Ring 3 sysproc name server. Spawn it before every other
          * process so it owns (PID 1, channel 1); the priority 110 boot thread
          * creates channel 1 before the priority 100 servers and tests run, and

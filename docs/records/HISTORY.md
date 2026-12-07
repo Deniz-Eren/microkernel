@@ -21,6 +21,23 @@ initial IDs or links.
 :columns: id; title; status; traces as "Traces to"; traces_back as "Traced by"
 ```
 
+### TSK_0255 — Add arm64 SMP secondary core startup and GIC-400 SGI IPIs
+
+```{task} Add arm64 SMP secondary core startup and GIC-400 SGI IPIs
+:id: TSK_0255
+:status: done
+:traces: ADR_0024, WDR_0011, SYS_PROC_0001, SYS_MEM_0001
+
+Release secondary Cortex-A72 cores in `kernel/arch/arm64/` and initialize
+per-core EL1 MMU, `VBAR_EL1`, `GICC`, and Generic Timer state. Add GIC-400 SGI
+IPIs (`GICD_SGIR`) for reschedule and TLB shootdowns over the already-linked
+`kernel/core/smp.c`. Replace the temporary single-CPU `arch_smp_*` stubs in
+`kernel/arch/arm64/smp.c`. Verify `MPIDR_EL1` and `GICD_SGIR` against `ARM_ARM`,
+`GICV2_ARCH`, `GIC400_TRM`, and `BCM2711_PERIPH`. Add 4-core QEMU `-M raspi4b`
+tests (`smptest` and `proc.smp_cores` CTest) ({need}`ADR_0024`,
+{need}`WDR_0011`, {need}`SYS_PROC_0001`, {need}`SYS_MEM_0001`).
+```
+
 ### TSK_0137 — Add `head` and do tests (POSIX.1-2024)
 
 ```{task} Add head and do tests (POSIX.1-2024)
@@ -134,7 +151,6 @@ the exit status for each condition.
 Update `docs/manual/utilities/comm.md` and `docs/manual/utilities/index.md`
 using the standard manual template.
 ```
-
 ### TSK_0099 — Add `cksum` and do tests (POSIX.1-2024)
 
 ```{task} Add cksum and do tests (POSIX.1-2024)

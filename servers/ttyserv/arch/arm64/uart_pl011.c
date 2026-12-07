@@ -137,10 +137,17 @@ int tty_uart_init(uint32_t base, uint32_t irq, int chan) {
 
     /* Enable the RX and receive-timeout interrupts, then verify the GIC-400 SPI
      * -> IPC pulse path with a 1-byte PL011 loopback (LBE routes TXD to RXD
-     * inside the UART). */
+     * inside the UART). Under SMP the other CPUs keep writing console printk
+     * bytes onto the same TX line, so loopback bytes and the marker share the
+     * 16-byte RX FIFO: drain stale bytes first, and after every delivered pulse
+     * re-arm the masked line and send a fresh marker for the next wait.
+     */
     pl011_wr(PL011_IMSC, PL011_IMSC_RXIM | PL011_IMSC_RTIM);
     pl011_wr(PL011_CR,
              PL011_CR_UARTEN | PL011_CR_TXE | PL011_CR_RXE | PL011_CR_LBE);
+    uint8_t discard = 0;
+    while (tty_uart_getc(&discard)) {
+    }
     pl011_wr(PL011_DR, 0x5Au);
 
     int ok = 0;
@@ -156,12 +163,20 @@ int tty_uart_init(uint32_t base, uint32_t irq, int chan) {
                 }
             }
         }
+        if (!ok) {
+            /* The kernel masked the line after the pulse; re-arm it so the next
+             * loopback byte can raise a fresh RX interrupt, drain any
+             * concurrent printk loopback bytes, and send a new marker. */
+            (void)IntrUnmask(irq);
+            while (tty_uart_getc(&discard)) {
+            }
+            pl011_wr(PL011_DR, 0x5Au);
+        }
     }
 
     /* Leave normal operation: no loopback, keep the RX interrupts armed, and
      * drain any loopback or boot printk bytes that landed in the RX FIFO. */
     pl011_wr(PL011_CR, PL011_CR_UARTEN | PL011_CR_TXE | PL011_CR_RXE);
-    uint8_t discard = 0;
     while (tty_uart_getc(&discard)) {
     }
     (void)IntrUnmask(irq);

@@ -11,6 +11,12 @@
  * boot page tables, and enables the MMU with an identity map of the boot
  * region plus a higher-half kernel window at KERNEL_VMA. Execution then
  * continues at kmain_arm64 in the higher half with x0 = DTB physical address.
+ *
+ * Secondary Cortex-A72 cores released through the DTB spin-table
+ * cpu-release-addr hold addresses enter at arm64_ap_entry with the MMU off.
+ * That path repeats the privilege drop, switches to a per-core boot stack in
+ * .boot.bss, enables the MMU on the already-built boot tables, and jumps to
+ * arm64_ap_main in the higher half with x0 = MPIDR Aff0.
  */
 
 .set KERNEL_LMA, 0x80000
@@ -297,6 +303,114 @@ arm64_build_boot_tables:
     ret
 .size arm64_build_boot_tables, . - arm64_build_boot_tables
 
+/*
+ * arm64_ap_entry - secondary core spin-table entry (identity-linked).
+ *
+ * The BSP writes this physical address into the cpu-release-addr hold address
+ * (0xd8 + 8 * Aff0 on the QEMU raspi4b spin-table stub) and issues SEV. The
+ * core arrives with the MMU and caches off, x0..x3 zeroed by the spin stub,
+ * and DAIF unchanged. The path mirrors _start: arm the PM watchdog
+ * (idempotent), drop from EL3 or EL2 to EL1, reset SCTLR_EL1 and the I-cache,
+ * and enable the MMU on the boot tables the BSP already built (they double as
+ * the kernel root after the vmm_init W^X remap). The per-core boot stack comes
+ * from the .boot.bss ap_boot_stacks array indexed by MPIDR Aff0.
+ *
+ * Clobbers x0-x6, x20, x21.
+ */
+.balign 8
+.global arm64_ap_entry
+.type arm64_ap_entry, %function
+arm64_ap_entry:
+    /* Arm the PM hardware watchdog; the write pair is idempotent. */
+    ldr w1, =PM_PASSWORD | PM_WDOG_FULL_TIME
+    ldr x2, =PM_WDOG
+    str w1, [x2]
+    ldr w1, =PM_PASSWORD | PM_RSTC_WRCFG_FULL_RESET
+    ldr x2, =PM_RSTC
+    str w1, [x2]
+    dsb sy
+    /* EL3: select AArch64 for lower ELs, enable EL1 timers, drop to EL1. */
+    mrs x0, CurrentEL
+    cmp x0, #0xc
+    b.ne 21f
+    mov x0, #(1 << 10)              /* SCR_EL3.RW: lower ELs AArch64 */
+    orr x0, x0, #(1 << 0)           /* SCR_EL3.NS: non-secure EL1 */
+    msr scr_el3, x0
+    mov x0, #(1 << 31)              /* HCR_EL2.RW: EL1 is AArch64 */
+    msr hcr_el2, x0
+    mrs x0, cnthctl_el2
+    orr x0, x0, #0x3                /* EL1PCTEN | EL1PCEN */
+    msr cnthctl_el2, x0
+    msr cntvoff_el2, xzr
+    msr cnthp_ctl_el2, xzr          /* disable the EL2 hyp timer */
+    mov x0, #0x3c5                  /* SPSR: EL1h, DAIF masked */
+    msr spsr_el3, x0
+    isb
+    ldr x0, =23f
+    msr elr_el3, x0
+    eret
+21: /* EL2: select AArch64 for EL1 and route the physical timer to EL1. */
+    cmp x0, #0x8
+    b.ne 23f                        /* already at EL1 */
+    mov x0, #(1 << 31)              /* HCR_EL2.RW: EL1 is AArch64 */
+    msr hcr_el2, x0
+    mrs x0, cnthctl_el2
+    orr x0, x0, #0x3                /* EL1PCTEN | EL1PCEN */
+    msr cnthctl_el2, x0
+    msr cntvoff_el2, xzr
+    msr cnthp_ctl_el2, xzr          /* disable the EL2 hyp timer */
+    mov x0, #0x3c5                  /* SPSR: EL1h, DAIF masked */
+    msr spsr_el2, x0
+    isb
+    ldr x0, =23f
+    msr elr_el2, x0
+    eret
+
+23: /* EL1: reset the control registers and the I-cache. */
+    msr sctlr_el1, xzr
+    ic iallu
+    dsb ish
+    isb
+    /* Per-core boot stack: identity alias of the .boot.bss array. */
+    mrs x20, mpidr_el1
+    and x20, x20, #0xFF             /* Aff0 selects the stack slot */
+    ldr x0, =ap_boot_stacks
+    lsl x21, x20, #14               /* 16 KiB per core */
+    add sp, x0, x21
+    add sp, sp, #0x4000
+    /* Turn the MMU on with the BSP-built boot tables; the kernel root is the
+     * same TTBR1 table the BSP already remapped W^X through vmm_init. */
+    dsb ish
+    tlbi vmalle1
+    dsb ish
+    isb
+    ldr x0, =ttbr0_l0
+    ldr x1, =ttbr1_l0
+    ldr x2, =TCR_EL1_BOOT
+    ldr x3, =MAIR_EL1_BOOT
+    msr ttbr0_el1, x0
+    msr ttbr1_el1, x1
+    msr tcr_el1, x2
+    msr mair_el1, x3
+    isb
+    ldr x4, =0x1005
+    msr sctlr_el1, x4
+    isb
+    /* Move sp to the higher-half direct-map alias of the same boot stack.
+     * The identity window lives in the boot TTBR0_EL1 root, which every user
+     * address-space switch replaces; the HHDM alias lives in the shared
+     * TTBR1_EL1 kernel root and survives every TTBR0_EL1 switch. */
+    ldr x1, =0xFFFF800000000000
+    add sp, sp, x1
+    /* Enter the higher-half per-core C entry with x0 = MPIDR Aff0. */
+    mrs x0, mpidr_el1
+    and x0, x0, #0xFF
+    ldr x16, =arm64_ap_main
+    br x16
+24: wfi
+    b 24b
+.size arm64_ap_entry, . - arm64_ap_entry
+
 .section .boot.bss, "aw", @nobits
 .balign 4096
 .global boot_tables_start
@@ -317,3 +431,11 @@ ttbr1_l3_img0:  .space 4096
 ttbr1_l3_img1:  .space 4096
 .global boot_tables_end
 boot_tables_end:
+
+/* Per-core secondary boot stacks (identity alias; one 16 KiB slot per core,
+ * indexed by MPIDR Aff0). The region past the boot tables is never read
+ * before use, so it needs no zero pass. */
+.balign 16
+.global ap_boot_stacks
+ap_boot_stacks:
+    .space 4 * 0x4000

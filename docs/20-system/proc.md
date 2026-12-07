@@ -116,9 +116,10 @@ must control foreground process groups, and Ring 3 must give `mkdir`, `rm`,
 :traces: ADR_0003, ADR_0022, ADR_0024, ADR_0026, ADR_0027
 
 The kernel must start secondary CPUs behind standard HAL functions
-(`INIT`/`SIPI` and `GS.base` on `x86-64`, `PSCI` and `TPIDR_EL1` for new
-`arm64`). Kernel spinlocks for `pmm`, `vmm`, `sched`, `ipc`, and `futex` must
-operate safely across all CPU cores ({need}`SYS_PROC_0001`).
+(`INIT`/`SIPI` and `GS.base` on `x86-64`, `DTB` spin-table release, `TPIDR_EL1`,
+and `GIC-400` `SGI` `IPIs` on `arm64`). Kernel spinlocks for `pmm`, `vmm`,
+`sched`, `ipc`, and `futex` must operate safely across all CPU cores
+({need}`SYS_PROC_0001`).
 ```
 
 ```{swr} Give POSIX.1-2024 ps, sysconf, TTY dimensions, and primary utilities
