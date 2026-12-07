@@ -155,6 +155,8 @@ paste utility options, operands, and exit status verified
 paste environment, streams, and signal defaults verified
 tee utility options, operands, and exit status verified
 tee environment, streams, and signal defaults verified
+uniq utility options, operands, and exit status verified
+uniq environment, streams, and signal defaults verified
 env utility options, operands, and exit status verified
 env environment, streams, and signal defaults verified
 expand utility options, operands, and exit status verified

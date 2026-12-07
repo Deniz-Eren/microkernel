@@ -22,6 +22,14 @@ a Changelog](https://keepachangelog.com).
 
 ### Added
 
+- Added the POSIX.1-2024 XCU `uniq` test suite (`tests/utilstest/test_uniq.c`)
+  with deduplication, `-c`, `-d`, `-u`, `-f fields`, `-s char`, UTF-8 skipping,
+  operand, environment, and signal checks under `SWR_LIBC_0059` and
+  `VER_LIBC_0057`, and upgraded `uniq` toward full interface compatibility with
+  the XCU specification with locale initialization, the standard usage
+  diagnostic, strict option-argument validation, `mbrtowc()` character skips,
+  `strcoll()` key comparison, and read, write, and close error checks
+  (`TSK_0218`).
 - Added the POSIX.1-2024 XCU `tee` test suite (`tests/utilstest/test_tee.c`)
   with operand, `-a`, `-i`, binary, `--`, literal `-`, partial-failure, `stdin`,
   `stdout`, environment, and signal checks under `SWR_LIBC_0058` and

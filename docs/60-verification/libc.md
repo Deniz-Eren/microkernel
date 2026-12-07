@@ -801,3 +801,20 @@ The test also covers option, `stdin`, and `stdout` errors. It also covers the
 `V1_chap08` environment variables and inherited signal dispositions
 ({need}`SWR_LIBC_0058`).
 ```
+
+```{ver} Test of the POSIX.1-2024 XCU uniq utility in QEMU
+:id: VER_LIBC_0057
+:status: active
+:tags: integration
+:verifies: SWR_LIBC_0059
+
+The QEMU test harness starts `utilstest` (`tests/utilstest/test_uniq.c`). This
+test does a check of the default deduplication, `-c` counts, `-d` repeated
+lines, `-u` single lines, and the combined filter modes. It covers `-f fields`
+with leading blanks and over-ranges, `-s char` with `-f` combinations, and UTF-8
+multibyte character skipping. It also covers `stdin`, the `-` operand, `--`, the
+`output_file` operand, and option, file, and closed-stdout errors.
+
+The test also covers the `V1_chap08` environment variables and inherited signal
+dispositions ({need}`SWR_LIBC_0059`).
+```

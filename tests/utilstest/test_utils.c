@@ -2237,6 +2237,9 @@ int main(void) {
     if (test_tee_utility() != 0) {
         return 1;
     }
+    if (test_uniq_utility() != 0) {
+        return 1;
+    }
     if (test_env_utility() != 0) {
         return 1;
     }

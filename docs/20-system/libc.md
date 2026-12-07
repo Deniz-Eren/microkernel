@@ -814,6 +814,22 @@ variables, and continue the copy after a single file error. The exit status must
 be `0` on success and `>0` on any error ({need}`SYS_LIBC_0001`).
 ```
 
+```{swr} Give the POSIX.1-2024 XCU uniq utility
+:id: SWR_LIBC_0059
+:status: active
+:posix: XCU/uniq (BASE)
+:derives: SYS_LIBC_0001
+:traces: BDR_0003
+
+User space must give the isolated Ring 3 `uniq` utility. It must report or
+filter adjacent duplicate lines, with `-c` counts, `-d` repeated lines, and `-u`
+single lines. The `-f fields` and `-s char` options must skip comparison keys
+with `mbrtowc()` character decoding. The comparison must honor `LC_COLLATE`. The
+utility must support the `input_file` and `output_file` operands, `stdin`
+through the `-` operand, and the `V1_chap08` environment variables. The exit
+status must be `0` on success and `>0` on any error ({need}`SYS_LIBC_0001`).
+```
+
 [xbd-13]:
   https://pubs.opengroup.org/onlinepubs/9799919799/basedefs/V1_chap13.html
 [xbd-14]:
