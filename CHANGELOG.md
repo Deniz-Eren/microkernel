@@ -146,6 +146,16 @@ a Changelog](https://keepachangelog.com).
 
 ### Fixed
 
+- Fixed `arm64` SMP, VMM, and GIC-400 defects in `kernel/arch/arm64/` and
+  `servers/ttyserv/arch/arm64/uart_pl011.c`. Removed the shared `g_user_root`
+  state from `vmm_set_cr3()` and `vmm_destroy_user_pml4()`, and removed
+  `g_vmm_lock` from `vmm_set_cr3()`. Updated `vmm_set_cr3()` to run local `tlbi
+  vmalle1` after `TTBR0_EL1` and `isb`, and added `dsb ishst` before `GICD_SGIR`
+  writes. Cleared banked PPI enables and pending bits in `arm64_gic_init_ap()`,
+  and ignored spurious GIC INTIDs `1020..1023`. Masked DAIF in
+  `arch_cpu_halt()`, checked `Aff0` bounds in `arm64_ap_entry`, reset and
+  validated `/cpus` entries in `dtb.c`, and emptied the PL011 RX FIFO before
+  `IntrUnmask()`.
 - Polished POSIX.1-2024 XCU compatibility across `comm`, `cut`, `env`, `expand`,
   `false`, and `head` (`bin/utils/`, `tests/utilstest/`, and
   `docs/manual/utilities/`). Updated `comm` to compare with `strcoll()` and use

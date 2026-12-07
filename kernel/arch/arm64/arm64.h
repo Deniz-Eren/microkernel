@@ -23,6 +23,7 @@
 #define ARM64_PL011_BASE 0xFE201000ULL
 
 /* GIC-400 interrupt IDs used by the arm64 port. */
+#define ARM64_GIC_SPURIOUS_MIN 1020u
 #define ARM64_GIC_SPURIOUS_ID 1023u
 #define ARM64_GIC_PPI_CNTP 30u
 

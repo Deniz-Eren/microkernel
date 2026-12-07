@@ -51,7 +51,6 @@
 
 static spinlock_t g_vmm_lock = SPINLOCK_INIT;
 static uint64_t g_kernel_root;
-static uint64_t g_user_root;
 static uint64_t g_boot_user_root; /* boot TTBR0 root with the device window */
 static uint64_t g_device_l2;      /* shared device-window L2 physical */
 
@@ -391,12 +390,11 @@ static int remap_range(uint64_t vstart, uint64_t vend, uint64_t flags) {
 
 void vmm_init(void) {
     g_kernel_root = root_mask(read_ttbr1());
-    g_user_root = root_mask(read_ttbr0());
-    g_boot_user_root = g_user_root;
+    g_boot_user_root = root_mask(read_ttbr0());
 
     /* Locate the shared device-window L2 from the boot TTBR0 root: the root is
      * L0, so walk L0[0] to the boot L1 first. */
-    uint64_t *l0 = table_at(g_user_root);
+    uint64_t *l0 = table_at(g_boot_user_root);
     uint64_t *l1 = table_at(l0[0] & DESC_ADDR);
     g_device_l2 = l1[DEVICE_L1_INDEX] & DESC_ADDR;
 
@@ -493,7 +491,7 @@ static void free_subtree_locked(uint64_t table_phys, int depth) {
 
 void vmm_destroy_user_pml4(uint64_t pml4_phys) {
     if (pml4_phys == 0 || pml4_phys == g_kernel_root ||
-        pml4_phys == g_user_root) {
+        pml4_phys == g_boot_user_root || pml4_phys == vmm_get_cr3()) {
         return;
     }
     uint64_t irq = spin_lock_irqsave(&g_vmm_lock);
@@ -510,13 +508,14 @@ void vmm_set_cr3(uint64_t root) {
          * of EL1 code. */
         root = g_boot_user_root;
     }
-    uint64_t irq = spin_lock_irqsave(&g_vmm_lock);
-    g_user_root = root;
-    spin_unlock_irqrestore(&g_vmm_lock, irq);
+    /* Synchronize the new TTBR0_EL1 before local TLB invalidation so no
+     * speculative walk against the old root can refill the TLB (ARM_ARM
+     * D5.10.2). Local vmalle1 suffices because only this PE changed roots. */
     __asm__ volatile("dsb ish\n"
                      "msr ttbr0_el1, %0\n"
-                     "tlbi vmalle1is\n"
-                     "dsb ish\n"
+                     "isb\n"
+                     "tlbi vmalle1\n"
+                     "dsb nsh\n"
                      "isb"
                      :
                      : "r"(root)
@@ -635,11 +634,11 @@ int vmm_resolve_cow_to(uint64_t pml4_phys, uint64_t vaddr) {
  * broadcast tlbi ...is variants, so the SGI only guarantees that every peer
  * passed the flush point before the initiator proceeds. */
 static spinlock_t g_tlb_lock = SPINLOCK_INIT;
-static uint64_t g_tlb_pml4;
-static uint64_t g_tlb_va;
 static volatile uint32_t g_tlb_ack;
 
 void vmm_tlb_shootdown(uint64_t pml4_phys, uint64_t vaddr) {
+    (void)pml4_phys;
+    (void)vaddr;
     if (smp_online_cpus() <= 1u) {
         return;
     }
@@ -653,8 +652,6 @@ void vmm_tlb_shootdown(uint64_t pml4_phys, uint64_t vaddr) {
     spin_lock(&g_tlb_lock);
     uint32_t expected = smp_online_cpus() - 1u;
     if (expected > 0u) {
-        __atomic_store_n(&g_tlb_pml4, pml4_phys, __ATOMIC_RELAXED);
-        __atomic_store_n(&g_tlb_va, vaddr, __ATOMIC_RELAXED);
         __atomic_store_n(&g_tlb_ack, 0u, __ATOMIC_RELEASE);
         arch_smp_send_tlb_shootdown_ipi();
         while (__atomic_load_n(&g_tlb_ack, __ATOMIC_ACQUIRE) < expected) {

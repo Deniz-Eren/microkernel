@@ -164,12 +164,11 @@ int tty_uart_init(uint32_t base, uint32_t irq, int chan) {
             }
         }
         if (!ok) {
-            /* The kernel masked the line after the pulse; re-arm it so the next
-             * loopback byte can raise a fresh RX interrupt, drain any
-             * concurrent printk loopback bytes, and send a new marker. */
-            (void)IntrUnmask(irq);
+            /* Drain any concurrent printk loopback bytes before re-arming the
+             * masked IRQ line, then send a fresh marker for the next wait. */
             while (tty_uart_getc(&discard)) {
             }
+            (void)IntrUnmask(irq);
             pl011_wr(PL011_DR, 0x5Au);
         }
     }

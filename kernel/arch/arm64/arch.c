@@ -195,7 +195,7 @@ void arm64_irq_handler(trapframe_t *tf) {
          * flush protocol, then drop the SGI. */
         vmm_tlb_shootdown_handler();
         arm64_gic_eoi(iar);
-    } else if (intid != ARM64_GIC_SPURIOUS_ID) {
+    } else if (intid < ARM64_GIC_SPURIOUS_MIN) {
         /* GIC-400 SPIs dispatch through the portable IRQ-to-IPC pulse path. The
          * pulse delivery masks the line (arch_irq_mask_line) and issues the EOI
          * (arch_irq_eoi); the owning Ring 3 server re-enables the line through
@@ -238,7 +238,7 @@ void arch_irq_eoi(void) {
         return;
     }
     uint32_t iar = g_active_intid[cpu_idx];
-    if ((iar & 0x3FFu) != ARM64_GIC_SPURIOUS_ID && iar != 0u) {
+    if ((iar & 0x3FFu) < ARM64_GIC_SPURIOUS_MIN && iar != 0u) {
         arm64_gic_eoi(iar);
     }
 }
@@ -369,6 +369,7 @@ void arch_cpu_idle_wait(void) {
 }
 
 void arch_cpu_halt(void) {
+    __asm__ volatile("msr daifset, #0xf" ::: "memory");
     for (;;) {
         __asm__ volatile("wfi");
     }

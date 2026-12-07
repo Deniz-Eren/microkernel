@@ -352,7 +352,9 @@ static int dtb_walk_structure(const uint8_t *blob, uint32_t off_struct,
                                             "status") &&
                            val_len == 9 && blob[val] == 'd' &&
                            blob[val + 1] == 'i' && blob[val + 2] == 's' &&
-                           blob[val + 3] == 'a') {
+                           blob[val + 3] == 'a' && blob[val + 4] == 'b' &&
+                           blob[val + 5] == 'l' && blob[val + 6] == 'e' &&
+                           blob[val + 7] == 'd' && blob[val + 8] == 0) {
                     /* Only an explicit "disabled" value removes the core. */
                     g_cpu_pending.valid = 0;
                 }
@@ -440,6 +442,7 @@ static int dtb_parse(const uint8_t *blob, uint64_t *totalsize_out) {
 
 void arm64_dtb_init(uint64_t dtb_phys) {
     g_dtb_present = 0;
+    g_cpu_count = 0;
     g_initrd_start = 0;
     g_initrd_end = 0;
     g_bootargs[0] = '\0';

@@ -63,8 +63,13 @@ void arm64_gic_init(void) {
 }
 
 void arm64_gic_init_ap(void) {
+    /* Clear banked PPI enables and pending state on this core (GICV2_ARCH Sec
+     * 4.3.6 and 4.3.8) so firmware-armed lines do not fire before drivers
+     * unmask them; SGIs 0..15 stay permanently enabled on GIC-400. */
+    arm64_mmio_w32(ARM64_GICD_BASE + GICD_ICENABLER, 0xFFFF0000u);
+    arm64_mmio_w32(ARM64_GICD_BASE + GICD_ICPENDR, ~0u);
     /* Banked SGI and PPI priority registers of this core (GICV2_ARCH Sec
-     * 4.3.10): reset defaults are 0, so program the kernel priority before the
+     * 4.3.11): reset defaults are 0, so program the kernel priority before the
      * interface enables. */
     for (uint32_t i = 0; i < 8u; i++) {
         arm64_mmio_w32(ARM64_GICD_BASE + GICD_IPRIORITYR + 4u * i, 0xA0A0A0A0u);
@@ -79,9 +84,12 @@ void arm64_gic_send_sgi(uint32_t sgi_id, uint32_t filter,
      * CPUTargetList bits [23:16], SGIINTID bits [3:0]. Filter 0b00 sends to the
      * interfaces in CPUTargetList, 0b01 to every interface except the
      * requester. On BCM2711 the interface number equals the core MPIDR Aff0
-     * value, which arch_cpu_hw_id() returns. */
+     * value, which arch_cpu_hw_id() returns. Ensure prior Normal-memory writes
+     * are observable across the Inner Shareable domain before raising the SGI.
+     */
     uint32_t val = ((filter & 0x3u) << 24) | ((target_mask & 0xFFu) << 16) |
                    (sgi_id & 0xFu);
+    __asm__ volatile("dsb ishst" ::: "memory");
     arm64_mmio_w32(ARM64_GICD_BASE + GICD_SGIR, val);
 }
 

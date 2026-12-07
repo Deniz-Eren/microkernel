@@ -374,6 +374,8 @@ arm64_ap_entry:
     /* Per-core boot stack: identity alias of the .boot.bss array. */
     mrs x20, mpidr_el1
     and x20, x20, #0xFF             /* Aff0 selects the stack slot */
+    cmp x20, #4
+    b.hs 24f                        /* park cores past the 4-slot array */
     ldr x0, =ap_boot_stacks
     lsl x21, x20, #14               /* 16 KiB per core */
     add sp, x0, x21
