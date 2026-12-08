@@ -17,6 +17,7 @@
 #include <sys/blk.h>
 #include <sys/intr.h>
 #include <sys/ipc.h>
+#include <time.h>
 
 /* need:: COMP_IPC_0015 */
 
@@ -59,7 +60,8 @@
 #define SDHC_CMD_IDX_CHECK 0x0010u
 #define SDHC_CMD_DATA_PRESENT 0x0020u
 
-/* Transfer mode register bits. */
+/* Transfer mode register bits (SDHCI v3.0 Sec 2.2.5). */
+#define SDHC_TRNS_BLKCNT_EN 0x0002u
 #define SDHC_TRNS_ACMD12 0x0004u
 #define SDHC_TRNS_READ 0x0010u
 #define SDHC_TRNS_MULTI 0x0020u
@@ -85,12 +87,15 @@
 #define SDHC_CAPAB_BASECLK_SHIFT 8u
 #define SDHC_CAPAB_BASECLK_DEFAULT_MHZ 52u
 
-/* Software reset bits. */
+/* Software reset bits (SDHCI v3.0 Sec 2.2.16). */
 #define SDHC_SWRST_ALL 0x01u
+#define SDHC_SWRST_CMD 0x02u
+#define SDHC_SWRST_DAT 0x04u
 #define SDHC_TIMEOUT_MAX 0x0Eu
 
-/* Power control: voltage select 3.3 V (bits [4:1] = 5) and SD bus power. */
-#define SDHC_PWRCON_3V3_ON 0x0Bu
+/* Power control (SDHCI v3.0 Sec 2.2.11): bits [3:1] = 7 (3.3 V) and bit 0 = SD
+ * bus power on -> (7 << 1) | 1 = 0x0F. */
+#define SDHC_PWRCON_3V3_ON 0x0Fu
 
 #define SDHC_BLOCK_LEN 512u
 #define SDHC_BDATA_WORDS (SDHC_BLOCK_LEN / 4u)
@@ -99,7 +104,7 @@
 #define CARD_OCR_VDD_3V3 (1u << 21)
 #define CARD_OCR_BUSY (1u << 31)
 #define CARD_OCR_CCS (1u << 30)
-#define CARD_ACMD41_MAX_TRIES 64u
+#define CARD_ACMD41_MAX_TRIES 100u
 #define CARD_R1_ERROR_MASK 0xFDF9E080u
 
 typedef struct {
@@ -143,14 +148,14 @@ static void wr32(uint32_t off, uint32_t v) {
     *p = v;
 }
 
-/* BCM2711_PERIPH Sec 1.3: order peripheral access with memory barriers at the
- * entry and exit points of the peripheral service code. */
+/* BCM2711_PERIPH Sec 1.3: order peripheral access with full system data
+ * synchronization barriers at peripheral entry and exit points. */
 static void barrier_out(void) {
-    __atomic_thread_fence(__ATOMIC_RELEASE);
+    __asm__ volatile("dsb sy" ::: "memory");
 }
 
 static void barrier_in(void) {
-    __atomic_thread_fence(__ATOMIC_ACQUIRE);
+    __asm__ volatile("dsb sy" ::: "memory");
 }
 
 /* The controller latches event bits that one write-back clear consumes, so
@@ -158,9 +163,24 @@ static void barrier_in(void) {
  * buffer ready event can assert in the same status read. */
 static uint16_t g_status_latch;
 
+/* Reset the CMD and DAT state machines after a transfer error so CMD_INHIBIT
+ * and DATA_INHIBIT cannot stay stuck high (SDHCI v3.0 Sec 3.10.1). */
+static void reset_error_lines(void) {
+    wr8(SDHC_SWRST, (uint8_t)(SDHC_SWRST_CMD | SDHC_SWRST_DAT));
+    for (uint32_t guard = 0; guard < 100000u; guard++) {
+        if ((rd8(SDHC_SWRST) & (SDHC_SWRST_CMD | SDHC_SWRST_DAT)) == 0u) {
+            break;
+        }
+        arch_cpu_relax();
+    }
+}
+
 /* Block on the dedicated IRQ pulse channel until the latched normal status
- * reports one of the wanted bits, an error, or the guard count expires. */
+ * reports one of the wanted bits, an error, or the guard count expires. Unmask
+ * the level-triggered GIC-400 SPI only after draining SDHC_NORINTSTS so a
+ * still-asserted status bit cannot immediately re-trigger SPI 126. */
 static long wait_status(uint16_t want) {
+    int woke = 0;
     for (uint32_t guard = 0; guard < 200000u; guard++) {
         uint16_t nis = rd16(SDHC_NORINTSTS);
         if (nis != 0u) {
@@ -173,6 +193,7 @@ static long wait_status(uint16_t want) {
                 wr16(SDHC_ERRINTSTS, eis);
             }
             g_status_latch = 0u;
+            reset_error_lines();
             barrier_in();
             (void)IntrUnmask(g_emmc.irq_line);
             return -EIO;
@@ -188,30 +209,43 @@ static long wait_status(uint16_t want) {
             (void)IntrUnmask(g_emmc.irq_line);
             return want;
         }
+        if (nis != 0u || woke != 0) {
+            barrier_in();
+            (void)IntrUnmask(g_emmc.irq_line);
+            woke = 0;
+        }
         ipc_pulse_t pulse = {0};
         ipc_recv_info_t info = {0};
         (void)ReceiveMsg(g_emmc.irq_chan, &pulse, sizeof(pulse), &info);
-        (void)IntrUnmask(g_emmc.irq_line);
+        woke = 1;
     }
     g_status_latch = 0u;
+    reset_error_lines();
+    barrier_in();
+    (void)IntrUnmask(g_emmc.irq_line);
     return -ETIMEDOUT;
 }
 
-static void wait_host_idle(void) {
+static int wait_host_idle(void) {
     for (uint32_t guard = 0; guard < 1000000u; guard++) {
         if ((rd32(SDHC_PRNSTS) &
              (SDHC_PRNSTS_CMD_INHIBIT | SDHC_PRNSTS_DATA_INHIBIT)) == 0u) {
-            return;
+            return 0;
         }
         arch_cpu_relax();
     }
+    return -ETIMEDOUT;
 }
 
-/* Issue one command and wait for the command complete pulse. Returns 0 or a
- * negative errno; the 32-bit response (when present) lands in *rsp. */
+/* Issue one command and wait for the command complete pulse (plus transfer
+ * complete for R1b busy responses). Returns 0 or a negative errno; the 32-bit
+ * response (when present) lands in *rsp. */
 static int send_cmd(uint8_t idx, uint32_t arg, uint16_t rsp_type,
                     uint16_t extra_flags, uint32_t *rsp) {
-    wait_host_idle();
+    int idle_rc = wait_host_idle();
+    if (idle_rc != 0) {
+        return idle_rc;
+    }
     barrier_out();
     wr32(SDHC_ARGUMENT, arg);
     wr16(SDHC_CMDREG,
@@ -219,6 +253,12 @@ static int send_cmd(uint8_t idx, uint32_t arg, uint16_t rsp_type,
     long st = wait_status(SDHC_NIS_CMDCMP);
     if (st < 0) {
         return (int)st;
+    }
+    if (rsp_type == SDHC_CMD_RSP_48_BUSY) {
+        st = wait_status(SDHC_NIS_TRSCMP);
+        if (st < 0) {
+            return (int)st;
+        }
     }
     if (rsp != NULL) {
         *rsp = rd32(SDHC_RSPREG0);
@@ -298,6 +338,7 @@ static int probe_window(uint64_t phys) {
     g_emmc.hc_addressing = 0;
     g_emmc.capacity = 0u;
     g_emmc.irq_line = EMMC2_GIC_INTID;
+    g_status_latch = 0u;
 
     /* A card on this bus reports the present state bits before reset; the
      * BCM2711 pending-insert behavior clears them in the QEMU model. */
@@ -306,18 +347,8 @@ static int probe_window(uint64_t phys) {
         return -1;
     }
 
-    g_emmc.irq_chan = (int)CreateChannel();
-    if (g_emmc.irq_chan < 0) {
-        return -1;
-    }
-    if (AttachIntrEvent(g_emmc.irq_line, g_emmc.irq_chan, PULSE_CODE_IRQ,
-                        g_emmc.irq_line) != 0) {
-        return -1;
-    }
-    if (IntrUnmask(g_emmc.irq_line) != 0) {
-        return -1;
-    }
-
+    /* Reset the controller before attaching or unmasking SPI 126 so leftover
+     * firmware status bits cannot fire an interrupt before setup finishes. */
     wr8(SDHC_SWRST, SDHC_SWRST_ALL);
     for (uint32_t guard = 0; guard < 1000000u; guard++) {
         if (rd8(SDHC_SWRST) == 0u) {
@@ -326,6 +357,21 @@ static int probe_window(uint64_t phys) {
         arch_cpu_relax();
     }
     if (rd8(SDHC_SWRST) != 0u) {
+        return -1;
+    }
+
+    if (g_emmc.irq_chan < 0) {
+        int chan = (int)CreateChannel();
+        if (chan < 0) {
+            return -1;
+        }
+        if (AttachIntrEvent(g_emmc.irq_line, chan, PULSE_CODE_IRQ,
+                            g_emmc.irq_line) != 0) {
+            return -1;
+        }
+        g_emmc.irq_chan = chan;
+    }
+    if (IntrUnmask(g_emmc.irq_line) != 0) {
         return -1;
     }
     wr8(SDHC_TIMEOUTCTL, SDHC_TIMEOUT_MAX);
@@ -344,57 +390,59 @@ static int probe_window(uint64_t phys) {
 
     /* Card identification: CMD0, CMD8 voltage check, ACMD41 polling. */
     if (send_cmd(0u, 0u, SDHC_CMD_RSP_NONE, 0u, NULL) != 0) {
-        return -1;
+        goto fail;
     }
     uint32_t rsp = 0u;
     if (send_cmd(8u, 0x1AAu, SDHC_CMD_RSP_48,
                  (uint16_t)(SDHC_CMD_CRC_CHECK | SDHC_CMD_IDX_CHECK),
                  &rsp) != 0) {
-        return -1;
+        goto fail;
     }
-    if ((rsp & 0xFFu) != 0xAAu) {
-        return -1;
+    if ((rsp & 0xFFFu) != 0x1AAu) {
+        goto fail;
     }
     int ready = 0;
     for (uint32_t tries = 0; tries < CARD_ACMD41_MAX_TRIES; tries++) {
         if (send_cmd(55u, 0u, SDHC_CMD_RSP_48,
                      (uint16_t)(SDHC_CMD_CRC_CHECK | SDHC_CMD_IDX_CHECK),
                      NULL) != 0) {
-            return -1;
+            goto fail;
         }
         if (send_cmd(41u, (uint32_t)(CARD_OCR_HCS | CARD_OCR_VDD_3V3),
                      SDHC_CMD_RSP_48, 0u, &rsp) != 0) {
-            return -1;
+            goto fail;
         }
         if ((rsp & CARD_OCR_BUSY) != 0u) {
             ready = 1;
             break;
         }
+        struct timespec delay = {0, 10000000L};
+        (void)nanosleep(&delay, NULL);
     }
     if (ready == 0) {
-        return -1;
+        goto fail;
     }
     g_emmc.hc_addressing = ((rsp & CARD_OCR_CCS) != 0u) ? 1 : 0;
 
     /* CMD2 publishes the CID; CMD3 returns the published RCA. */
     if (send_cmd(2u, 0u, SDHC_CMD_RSP_136, SDHC_CMD_CRC_CHECK, NULL) != 0) {
-        return -1;
+        goto fail;
     }
     if (send_cmd(3u, 0u, SDHC_CMD_RSP_48,
                  (uint16_t)(SDHC_CMD_CRC_CHECK | SDHC_CMD_IDX_CHECK),
                  &rsp) != 0) {
-        return -1;
+        goto fail;
     }
     g_emmc.rca = rsp >> 16;
     if (g_emmc.rca == 0u) {
-        return -1;
+        goto fail;
     }
 
     /* CMD9 reads the CSD for the sector capacity, then CMD7 selects the card
-     * and CMD16 sets the 512-byte block length. */
+     * and CMD16 sets the 512-byte block length for SDSC cards. */
     if (send_cmd(9u, g_emmc.rca << 16, SDHC_CMD_RSP_136, SDHC_CMD_CRC_CHECK,
                  NULL) != 0) {
-        return -1;
+        goto fail;
     }
     uint8_t csd[15];
     csd[0] = (uint8_t)(rd32(SDHC_RSPREG0 + 0x0Cu) >> 16);
@@ -414,40 +462,60 @@ static int probe_window(uint64_t phys) {
     csd[14] = (uint8_t)rd32(SDHC_RSPREG0);
     uint32_t structure = csd_bits(csd, 127u, 126u);
     uint64_t bytes = 0u;
-    if (structure >= 1u) {
-        /* CSD v2/3 (SDHC/SDXC/UHS-II): capacity in 512 KiB units. */
+    if (structure == 1u) {
+        /* CSD v2.0 (SDHC/SDXC): 22-bit C_SIZE [69:48] in 512 KiB units. */
         uint32_t c_size = csd_bits(csd, 69u, 48u);
         bytes = ((uint64_t)c_size + 1u) << 19;
-    } else {
-        /* CSD v1 (SDSC): C_SIZE, C_SIZE_MULT, and READ_BL_LEN. */
+    } else if (structure == 2u) {
+        /* CSD v3.0 (SDUC): 28-bit C_SIZE [75:48] in 512 KiB units. */
+        uint32_t c_size = csd_bits(csd, 75u, 48u);
+        bytes = ((uint64_t)c_size + 1u) << 19;
+    } else if (structure == 0u) {
+        /* CSD v1.0 (SDSC): C_SIZE, C_SIZE_MULT, and READ_BL_LEN. */
         uint32_t c_size = csd_bits(csd, 73u, 62u);
         uint32_t mult = csd_bits(csd, 49u, 47u);
         uint32_t bl_len = csd_bits(csd, 83u, 80u);
         bytes = ((uint64_t)c_size + 1u) << (uint32_t)(mult + 2u + bl_len);
+    } else {
+        /* CSD_STRUCTURE 3 is reserved (also catches an all-ones bus read). */
+        goto fail;
     }
     g_emmc.capacity = bytes / SDHC_BLOCK_LEN;
+    /* Standard 32-bit SDHCI sector arguments address up to 2^32 sectors. */
+    if (g_emmc.capacity > 0x100000000ULL) {
+        g_emmc.capacity = 0x100000000ULL;
+    }
     if (g_emmc.capacity < 64u) {
-        return -1;
+        goto fail;
     }
 
     if (send_cmd(7u, g_emmc.rca << 16, SDHC_CMD_RSP_48_BUSY,
                  (uint16_t)(SDHC_CMD_CRC_CHECK | SDHC_CMD_IDX_CHECK),
                  NULL) != 0) {
-        return -1;
+        goto fail;
     }
-    if (send_cmd(16u, SDHC_BLOCK_LEN, SDHC_CMD_RSP_48,
+    if (g_emmc.hc_addressing == 0 &&
+        send_cmd(16u, SDHC_BLOCK_LEN, SDHC_CMD_RSP_48,
                  (uint16_t)(SDHC_CMD_CRC_CHECK | SDHC_CMD_IDX_CHECK),
                  NULL) != 0) {
-        return -1;
+        goto fail;
     }
     if (set_clock(25000000u) != 0) {
-        return -1;
+        goto fail;
     }
     return 0;
+
+fail:
+    wr32(SDHC_NORINTSIGEN, 0u);
+    wr32(SDHC_NORINTSTSEN, 0u);
+    barrier_out();
+    g_status_latch = 0u;
+    return -1;
 }
 
 int blk_backend_init(void) {
     memset(&g_emmc, 0, sizeof(g_emmc));
+    g_emmc.irq_chan = -1;
 
     /* BCM2711 EMMC2 window first; the Arasan SDHCI window is the fallback that
      * carries the card in the QEMU raspi4b model. Both share SPI 126. */
@@ -534,12 +602,19 @@ int blk_backend_io(int is_write, uint64_t lba, uint32_t count, void *buf) {
                            : (uint8_t)((count > 1u) ? 18u : 17u);
     uint64_t addr =
         g_emmc.hc_addressing != 0 ? lba : (uint64_t)lba * SDHC_BLOCK_LEN;
+    if (addr > 0xFFFFFFFFULL) {
+        return -EINVAL;
+    }
     uint16_t trnmod =
-        (uint16_t)(0x0002u | (is_write ? 0u : SDHC_TRNS_READ) |
-                   (count > 1u ? (uint16_t)(SDHC_TRNS_MULTI | SDHC_TRNS_ACMD12)
+        (uint16_t)((is_write ? 0u : SDHC_TRNS_READ) |
+                   (count > 1u ? (uint16_t)(SDHC_TRNS_BLKCNT_EN |
+                                            SDHC_TRNS_MULTI | SDHC_TRNS_ACMD12)
                                : 0u));
 
-    wait_host_idle();
+    int idle_rc = wait_host_idle();
+    if (idle_rc != 0) {
+        return idle_rc;
+    }
     barrier_out();
     g_status_latch = 0u;
     wr32(SDHC_BLKSIZE, ((uint32_t)count << 16) | SDHC_BLOCK_LEN);
@@ -556,12 +631,14 @@ int blk_backend_io(int is_write, uint64_t lba, uint32_t count, void *buf) {
     }
     uint32_t rsp = rd32(SDHC_RSPREG0);
     if ((rsp & CARD_R1_ERROR_MASK) != 0u) {
+        reset_error_lines();
         return -EIO;
     }
 
     for (uint32_t b = 0; b < count; b++) {
         int rc = pio_block(is_write, g_emmc.bounce + b * SDHC_BLOCK_LEN);
         if (rc != 0) {
+            reset_error_lines();
             return rc;
         }
     }

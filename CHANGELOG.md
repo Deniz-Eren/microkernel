@@ -178,6 +178,13 @@ a Changelog](https://keepachangelog.com).
 
 ### Fixed
 
+- Hardened the `arm64` EMMC2/SDHCI backend
+  (`servers/blkdrv/arch/arm64/emmc2_sdhci.c`) for real BCM2711 hardware.
+  Restored `SDHC_PWRCON_3V3_ON` to `0x0F` (3.3 V), switched peripheral barriers
+  to `dsb sy`, and added `CMD`/`DAT` soft resets after errors. Unmasked SPI 126
+  only after clearing `SDHC_NORINTSTS`, added `CMD7` `TRSCMP` waits, and limited
+  `CMD16` to SDSC cards. Added 10 ms `ACMD41` waits, `CMD8` `0x1AA` checks, CSD
+  v3.0 bounds, `wait_host_idle()` timeouts, and clean fallback IRQ setup.
 - Polished `paste`, `tee`, and `uniq` compatibility, tests, and manuals. Fixed
   `paste -s` so a read error skips the trailing newline, and bounded `uniq -s`
   `mbrtowc()` skips while advancing one byte on invalid sequences in the `C`
