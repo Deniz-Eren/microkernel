@@ -21,6 +21,25 @@ initial IDs or links.
 :columns: id; title; status; traces as "Traces to"; traces_back as "Traced by"
 ```
 
+### TSK_0198 — Add `tail` and do tests (POSIX.1-2024)
+
+```{task} Add tail and do tests (POSIX.1-2024)
+:id: TSK_0198
+:status: done
+:traces: BDR_0003, SYS_LIBC_0001, RDM_0012
+
+Add the `tail` utility for full POSIX.1-2024 (Issue 8) compatibility. Add a test
+suite for the full interface in the specification at
+`https://pubs.opengroup.org/onlinepubs/9799919799/utilities/tail.html`. Include
+each command-line option, operand, and synopsis. Make sure that `stdin`,
+`stdout`, `stderr`, input files, output files, and `V1_chap08` environment
+parameters operate correctly. Do a check of asynchronous signal operation and
+the exit status for each condition.
+
+Update `docs/manual/utilities/tail.md` and `docs/manual/utilities/index.md`
+using the standard manual template.
+```
+
 ### TSK_0193 — Add `split` and do tests (POSIX.1-2024)
 
 ```{task} Add split and do tests (POSIX.1-2024)

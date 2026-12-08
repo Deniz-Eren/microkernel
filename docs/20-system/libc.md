@@ -884,6 +884,26 @@ environment variables. The exit status must be `0` on success and `>0` on any
 error ({need}`SYS_LIBC_0001`).
 ```
 
+```{swr} Give the POSIX.1-2024 XCU tail utility
+:id: SWR_LIBC_0063
+:status: active
+:posix: XCU/tail
+:derives: SYS_LIBC_0001
+:traces: BDR_0003
+
+User space must give the isolated Ring 3 `tail` utility. It must write the final
+lines or bytes of its input. The `-n` option selects a line count and the `-c`
+option selects a byte count. A `+N` count starts at line or byte `N` and the `N`
+and `-N` counts select the last `N` lines or bytes. The default count must be 10
+lines and the last count option must win.
+
+The `-f` option must follow appended data in a regular file or a named FIFO. It
+must ignore `-f` when `stdin` is a pipe with no `file` operand. The utility must
+support one `file` operand and `stdin` through the `-` operand. It must honor
+the `V1_chap08` environment variables. The exit status must be `0` on success
+and `>0` on any error ({need}`SYS_LIBC_0001`).
+```
+
 [xbd-13]:
   https://pubs.opengroup.org/onlinepubs/9799919799/basedefs/V1_chap13.html
 [xbd-14]:

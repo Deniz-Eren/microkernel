@@ -18,6 +18,7 @@
 /* need:: VER_LIBC_0052 VER_LIBC_0053 VER_LIBC_0054 VER_LIBC_0055 */
 /* need:: VER_LIBC_0056 VER_LIBC_0057 VER_LIBC_0058 VER_LIBC_0059 */
 /* need:: VER_LIBC_0060 */
+/* need:: VER_LIBC_0061 */
 
 struct util_run {
     int status;
@@ -49,5 +50,6 @@ int test_head_utility(void);
 int test_unexpand_utility(void);
 int test_wc_utility(void);
 int test_split_utility(void);
+int test_tail_utility(void);
 
 #endif /* TEST_UTILS_H */

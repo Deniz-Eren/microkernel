@@ -22,6 +22,15 @@ a Changelog](https://keepachangelog.com).
 
 ### Added
 
+- Added the POSIX.1-2024 XCU `tail` test suite (`tests/utilstest/test_tail.c`)
+  with default and `-n` and `-c` counts, the `+N`, `N`, and `-N` forms, zero
+  counts, overflow rejection, embedded NUL bytes, operand, follow mode, error,
+  environment, and signal checks under `SWR_LIBC_0063` and `VER_LIBC_0061`, and
+  upgraded `tail` toward full interface compatibility with the XCU specification
+  with locale initialization, the standard usage diagnostic, strict count
+  validation with overflow checks, descriptor-based streaming I/O, `-f` follow
+  mode on regular files and named FIFOs, and read and write error checks
+  (`TSK_0198`).
 - Added the POSIX.1-2024 XCU `split` test suite (`tests/utilstest/test_split.c`)
   with default and `-l` line splits, trailing partial lines, `-b` byte splits
   with the `k` multiplier, embedded NUL bytes, `-a` suffix widths, suffix

@@ -171,6 +171,10 @@ wc utility options, operands, and exit status verified
 wc environment, streams, and signal defaults verified
 split utility options, operands, and exit status verified
 split environment, streams, and signal defaults verified
+tail utility options, counts, and operands verified
+tail options, overrides, and error paths verified
+tail follow mode on files, pipes, and FIFO verified
+tail environment, streams, and signal defaults verified
 setpgid, getpgid, setsid, waitpid\(-pgid\), and kill\(-pgid\) verified
 TTY ISIG Ctrl-C SIGINT and tcgetpgrp/tcsetpgrp verified
 Ring 3 core utilities \(mkdir, rm, cp, mv, uname, env, wc, head\) verified
