@@ -21,6 +21,22 @@ initial IDs or links.
 :columns: id; title; status; traces as "Traces to"; traces_back as "Traced by"
 ```
 
+### TSK_0257 — Add arm64 Ring 3 netserv loopback and QEMU network transport
+
+```{task} Add arm64 Ring 3 netserv loopback and QEMU network transport
+:id: TSK_0257
+:status: done
+:traces: ADR_0024, WDR_0011, SYS_IPC_0001, SYS_LIBC_0001
+
+Build Ring 3 `servers/netserv/` (`/dev/net`) with TCP/IP and loopback for
+`arm64`. Add the `arm64` QEMU network NIC backend (DWC2 `usb-net` on `raspi4b`
+or PCIe `virtio-net` on `virt`) in `servers/netserv/arch/arm64/` for
+host-to-guest TCP. Verify MMIO, DMA, and interrupt setup against
+`BCM2711_PERIPH`, `GIC400_TRM`, and `ARM_ARM`. Add QEMU tests (`nettest` on `-M
+raspi4b` and `ipc.net_hostfwd` CTest) ({need}`ADR_0024`, {need}`WDR_0011`,
+{need}`SYS_IPC_0001`, {need}`SYS_LIBC_0001`).
+```
+
 ### TSK_0206 — Add `tr` and do tests (POSIX.1-2024)
 
 ```{task} Add tr and do tests (POSIX.1-2024)
@@ -115,7 +131,6 @@ the exit status for each condition.
 Update `docs/manual/utilities/wc.md` and `docs/manual/utilities/index.md` using
 the standard manual template.
 ```
-
 ### TSK_0256 — Add arm64 Ring 3 BCM2711 EMMC2/SDHCI blkdrv and ext2 persistence
 
 ```{task} Add arm64 Ring 3 BCM2711 EMMC2/SDHCI blkdrv and ext2 persistence

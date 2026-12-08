@@ -148,6 +148,13 @@ def build_cmd(args):
             "-display", "none",
             "-no-reboot",
         ])
+        # The arm64 boot spawns netserv, so attach the SLIRP-backed usb-net CDC
+        # device on the DWC2 root port (the port=1 claim avoids the virtual hub
+        # that QEMU chains onto single-port USB buses).
+        cmd.extend([
+            "-netdev", "user,id=net0",
+            "-device", "usb-net,port=1,netdev=net0",
+        ])
     if args.blk_img != "none":
         blk_path = Path(args.blk_img)
         if not blk_path.exists():

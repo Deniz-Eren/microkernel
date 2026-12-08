@@ -231,6 +231,8 @@ case "${1:-shell}" in
                 exec qemu-system-aarch64 -M raspi4b \
                     -kernel "${BDIR}/kernel8.img" -dtb "${BDIR}/run.dtb" \
                     -initrd "${BDIR}/boot.tar" \
+                    -netdev user,id=net0 \
+                    -device usb-net,port=1,netdev=net0 \
                     -chardev stdio,id=ser0,mux=on -serial chardev:ser0 \
                     -display none -no-reboot "$@"
             ' -- "$BUILD_DIR" "$@"

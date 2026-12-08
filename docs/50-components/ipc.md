@@ -232,7 +232,7 @@ I/O, `posix_getdents`, `scandir`, `statvfs`, and temporary file helpers.
 `pathchk` ({need}`ICD_IPC_0016`, {need}`SWR_IPC_0012`).
 ```
 
-```{comp} Ring 3 PCI virtio-net driver and TCP/IP server (/dev/net)
+```{comp} Ring 3 NIC driver and TCP/IP server (/dev/net)
 :id: COMP_IPC_0018
 :status: active
 :refines: ARC_IPC_0001, ICD_IPC_0001, ICD_IPC_0002, ICD_IPC_0017
@@ -240,9 +240,13 @@ I/O, `posix_getdents`, `scandir`, `statvfs`, and temporary file helpers.
 
 `servers/netserv/arch/x86-64/virtio_net.c` controls Modern VirtIO 1.0 PCI
 `virtio-net` with MMIO BARs, adjacent DMA RX/TX virtqueues, and IOAPIC IRQ
-pulses. `servers/netserv/net_proto.c` and `servers/netserv/main.c` give
-`/dev/net` with loopback, Ethernet, ARP, IPv4, IPv6, ICMPv4, ICMPv6, UDP, TCP,
-and `poll` ({need}`ICD_IPC_0002`, {need}`ICD_IPC_0017`, {need}`SWR_IPC_0013`).
+pulses. `servers/netserv/arch/arm64/usb_net.c` and
+`servers/netserv/arch/arm64/dwc2_host.c` drive the BCM2711 DWC2 host core at
+`0xFE980000` (GIC-400 SPI 73). They enumerate the QEMU `usb-net` CDC-ECM device
+and frame Ethernet packets over the bulk endpoints.
+`servers/netserv/net_proto.c` and `servers/netserv/main.c` give `/dev/net` with
+loopback, Ethernet, ARP, IPv4, IPv6, ICMPv4, ICMPv6, UDP, TCP, and `poll`
+({need}`ICD_IPC_0002`, {need}`ICD_IPC_0017`, {need}`SWR_IPC_0013`).
 ```
 
 ```{comp} Ring 3 netcat (nc), ping CLI, and host-to-guest network connections

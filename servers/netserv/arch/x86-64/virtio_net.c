@@ -223,7 +223,7 @@ static void post_rx_slot(uint16_t slot) {
     avail->idx = (uint16_t)(avail->idx + 1u);
 }
 
-int virtio_net_init(int irq_chan, uint8_t mac_out[6]) {
+int net_nic_init(int irq_chan, uint8_t mac_out[6]) {
     memset(&g_nic, 0, sizeof(g_nic));
     uint32_t found_bdf = 0xFFFFFFFFu;
     uint8_t found_slot = 0u;
@@ -418,7 +418,7 @@ int virtio_net_init(int irq_chan, uint8_t mac_out[6]) {
     return 0;
 }
 
-int virtio_net_is_ready(void) {
+int net_nic_is_ready(void) {
     return g_nic.ready;
 }
 
@@ -432,7 +432,7 @@ static void drain_tx_used(void) {
     g_nic.tx_last_used = used->idx;
 }
 
-void virtio_net_drain_rx(void) {
+void net_nic_drain_rx(void) {
     if (!g_nic.ready) {
         return;
     }
@@ -478,17 +478,17 @@ void virtio_net_drain_rx(void) {
     }
 }
 
-void virtio_net_handle_irq(uint32_t irq_val) {
+void net_nic_handle_irq(uint32_t irq_val) {
     if (!g_nic.ready) {
         return;
     }
     (void)*g_nic.isr_cfg; /* clear level-triggered PCI INTx */
     g_nic.irq_count++;
     (void)IntrUnmask(irq_val);
-    virtio_net_drain_rx();
+    net_nic_drain_rx();
 }
 
-int virtio_net_tx(const uint8_t *frame, uint32_t len) {
+int net_nic_tx(const uint8_t *frame, uint32_t len) {
     if (!g_nic.ready) {
         return -ENETDOWN;
     }
@@ -533,9 +533,8 @@ int virtio_net_tx(const uint8_t *frame, uint32_t len) {
     return 0;
 }
 
-void virtio_net_get_counters(uint64_t *irqs, uint64_t *rx_pkts,
-                             uint64_t *tx_pkts, uint64_t *rx_bytes,
-                             uint64_t *tx_bytes) {
+void net_nic_get_counters(uint64_t *irqs, uint64_t *rx_pkts, uint64_t *tx_pkts,
+                          uint64_t *rx_bytes, uint64_t *tx_bytes) {
     if (irqs) {
         *irqs = g_nic.irq_count;
     }
@@ -551,4 +550,8 @@ void virtio_net_get_counters(uint64_t *irqs, uint64_t *rx_pkts,
     if (tx_bytes) {
         *tx_bytes = g_nic.tx_bytes;
     }
+}
+
+const char *net_nic_name(void) {
+    return "virtio-net";
 }

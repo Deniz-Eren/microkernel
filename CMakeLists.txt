@@ -483,12 +483,13 @@ add_subdirectory(servers/ipcserv)
 add_subdirectory(servers/rtcdrv)
 add_subdirectory(servers/usbserv)
 add_subdirectory(bin)
-# The virtio-net netserv server and the openssh port stay x86-64-gated until
-# their arm64 port tasks land (ADR_0024). blkdrv builds on both architectures:
-# x86-64 uses the virtio-blk PCI backend and arm64 uses the BCM2711 EMMC2/SDHCI
-# backend.
-if(MICROKERNEL_ARCH STREQUAL "x86-64")
+# netserv builds on both architectures: x86-64 uses the virtio-net PCI backend
+# and arm64 uses the BCM2711 DWC2 usb-net backend. The openssh port stays
+# x86-64-gated until its arm64 port task lands (ADR_0024). blkdrv builds on both
+# architectures: x86-64 uses the virtio-blk PCI backend and arm64 uses the
+# BCM2711 EMMC2/SDHCI backend.
 add_subdirectory(servers/netserv)
+if(MICROKERNEL_ARCH STREQUAL "x86-64")
 include(cmake/openssh.cmake)
 endif()
 add_subdirectory(servers/blkdrv)
@@ -523,13 +524,11 @@ add_subdirectory(tests/zlibtest)
 add_subdirectory(tests/openssltest)
 add_subdirectory(tests/tztest)
 add_subdirectory(tests/tartest)
-# The virtio network test stays x86-64-gated with its server (ADR_0024). The
-# blktest and ext2test storage tests run on both architectures. smptest runs on
-# both architectures: x86-64 boots -smp 2 and the arm64 raspi4b boot starts 4
+# The network test runs on both architectures with its server. The blktest and
+# ext2test storage tests run on both architectures. smptest runs on both
+# architectures: x86-64 boots -smp 2 and the arm64 raspi4b boot starts 4
 # Cortex-A72 cores.
-if(MICROKERNEL_ARCH STREQUAL "x86-64")
 add_subdirectory(tests/nettest)
-endif()
 add_subdirectory(tests/blktest)
 add_subdirectory(tests/ext2test)
 add_subdirectory(tests/smptest)
@@ -980,6 +979,22 @@ if(MICROKERNEL_BUILD_TAR AND MICROKERNEL_BUILD_USERLAND
     )
 endif()
 
+if(MICROKERNEL_ARCH STREQUAL "arm64" AND MICROKERNEL_BUILD_USERLAND
+   AND NOT MICROKERNEL_COVERAGE)
+    add_test(
+        NAME ipc.net_hostfwd_arm64
+        COMMAND
+            "${Python3_EXECUTABLE}"
+            "${CMAKE_SOURCE_DIR}/tests/boot/test_net_hostfwd_arm64.py"
+            --build-dir "${CMAKE_BINARY_DIR}"
+        WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}"
+    )
+    set_tests_properties(
+        ipc.net_hostfwd_arm64
+        PROPERTIES LABELS "ipc;net" TIMEOUT 600
+    )
+endif()
+
 if(MICROKERNEL_ARCH STREQUAL "arm64" AND NOT MICROKERNEL_COVERAGE)
     add_test(
         NAME boot.arm64
@@ -992,7 +1007,7 @@ if(MICROKERNEL_ARCH STREQUAL "arm64" AND NOT MICROKERNEL_COVERAGE)
     )
     set_tests_properties(
         boot.arm64
-        PROPERTIES LABELS "boot;arch" TIMEOUT 420
+        PROPERTIES LABELS "boot;arch" TIMEOUT 900
     )
     add_test(
         NAME proc.smp_cores

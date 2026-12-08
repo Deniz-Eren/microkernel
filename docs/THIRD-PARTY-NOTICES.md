@@ -120,6 +120,15 @@ SOFTWARE.
 * **Source:** [qemu.org](https://www.qemu.org)
 * **License:** `GPL-2.0-or-later`. Used as a test tool at development time.
 
+### libslirp
+* **Function:** User-mode network backend library. The container image builds
+  libslirp (version `4.9.0`) from source and links it into the arm64 QEMU build.
+  The arm64 network transport tests then use SLIRP user networking with
+  `hostfwd`.
+* **Source:**
+  [gitlab.freedesktop.org/slirp/libslirp](https://gitlab.freedesktop.org/slirp)
+* **License:** `BSD-3-Clause`. Used as a test tool at development time.
+
 ### Debian bookworm-slim
 * **Function:** Base image of the build container (`Containerfile`).
 * **Source:** [debian.org](https://www.debian.org)

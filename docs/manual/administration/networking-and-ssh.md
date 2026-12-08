@@ -9,8 +9,11 @@ Network protocols and remote login operate completely in Ring 3 through
 
 - **Loopback (`127.0.0.1`):** Available in all builds for local socket tests and
   inter-service TCP/UDP connections.
-- **`x86-64` QEMU NIC:** Drives the Intel `e1000` PCI Ethernet device over
-  `SYS_VM_MAP_MMIO`, `SYS_DMA_ALLOC`, and `CAP_SYS_INTR`.
+- **`x86-64` QEMU NIC:** Drives the Modern VirtIO 1.0 `virtio-net-pci` Ethernet
+  device over `SYS_VM_MAP_MMIO`, `SYS_DMA_ALLOC`, and `CAP_SYS_INTR`.
+- **`arm64` QEMU NIC:** Drives the QEMU `usb-net` CDC-ECM Ethernet device on the
+  BCM2711 DWC2 host controller (`0xFE980000`, GIC-400 SPI 73) with chapter 9
+  enumeration and bulk endpoint packetization.
 - **Socket routing:** `libc` routes `AF_INET` sockets to `/dev/net` and
   `AF_UNIX` sockets to `sockserv` (`/dev/sock`).
 

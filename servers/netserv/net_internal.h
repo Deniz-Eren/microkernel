@@ -48,15 +48,16 @@ void net_tick_ref_inc(void);
 void net_tick_ref_dec(void);
 void net_reply(uint32_t msgid, const net_rep_t *rep, uint32_t payload_len);
 
-/* virtio_net.c driver API */
-int virtio_net_init(int irq_chan, uint8_t mac_out[6]);
-int virtio_net_is_ready(void);
-void virtio_net_handle_irq(uint32_t irq_val);
-void virtio_net_drain_rx(void);
-int virtio_net_tx(const uint8_t *frame, uint32_t len);
-void virtio_net_get_counters(uint64_t *irqs, uint64_t *rx_pkts,
-                             uint64_t *tx_pkts, uint64_t *rx_bytes,
-                             uint64_t *tx_bytes);
+/* Architecture NIC backend API (arch/x86-64/virtio_net.c and
+ * arch/arm64/usb_net.c) */
+int net_nic_init(int irq_chan, uint8_t mac_out[6]);
+int net_nic_is_ready(void);
+const char *net_nic_name(void);
+void net_nic_handle_irq(uint32_t irq_val);
+void net_nic_drain_rx(void);
+int net_nic_tx(const uint8_t *frame, uint32_t len);
+void net_nic_get_counters(uint64_t *irqs, uint64_t *rx_pkts, uint64_t *tx_pkts,
+                          uint64_t *rx_bytes, uint64_t *tx_bytes);
 
 /* net_proto.c protocol stack API */
 void net_proto_init(int nic_ready, const uint8_t mac[6]);

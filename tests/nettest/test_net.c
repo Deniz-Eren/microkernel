@@ -1,6 +1,6 @@
 /**
  * @file     test_net.c
- * @brief    Ring 3 PCI virtio-net and TCP/IP/loopback end-to-end QEMU test
+ * @brief    Ring 3 NIC and TCP/IP/loopback end-to-end QEMU test
  *
  * @copyright
  * Copyright (c) 2026 Deniz Eren <deniz.eren@outlook.com>
@@ -9,6 +9,10 @@
  */
 
 /* need:: VER_IPC_0011 VER_LIBC_0020 */
+
+#ifndef NETTEST_NIC_NAME
+#define NETTEST_NIC_NAME "virtio-net"
+#endif
 
 #include <arpa/inet.h>
 #include <errno.h>
@@ -829,7 +833,7 @@ int main(void) {
     static net_req_t req;
     static net_rep_t rep;
 
-    /* 1. Verify virtio-net NIC and interface configuration (lo0 + eth0). */
+    /* 1. Verify the NIC and interface configuration (lo0 + eth0). */
     memset(&req, 0, offsetof(net_req_t, data));
     req.op = NET_OP_INFO;
     if (net_call(conn, &req, 0u, &rep, 0u) != 0 || !rep.u.info.nic_present ||
@@ -843,8 +847,8 @@ int main(void) {
     }
     uint64_t irq_before = rep.u.info.irq_count;
 
-    /* 2. Real PCI virtio-net hardware ARP + ICMPv4 Echo against SLIRP gateway
-     *    10.0.2.2, verifying TX/RX virtqueues and IOAPIC IRQ pulses. */
+    /* 2. Real NIC hardware ARP + ICMPv4 Echo against the SLIRP gateway
+     *    10.0.2.2, verifying TX/RX activity and IRQ pulses. */
     memset(&req, 0, offsetof(net_req_t, data));
     req.op = NET_OP_ARP_RESOLVE;
     req.addr = make_v4(10u, 0u, 2u, 2u, 0u);
@@ -876,7 +880,8 @@ int main(void) {
     if (net_call(conn, &req, 0u, &rep, 0u) != 0 ||
         rep.u.info.irq_count <= irq_before || rep.u.info.rx_packets < 2u ||
         rep.u.info.tx_packets < 2u) {
-        printf("[FAIL] nettest: expected virtio-net IRQ/RX/TX activity "
+        printf("[FAIL] nettest: expected " NETTEST_NIC_NAME
+               " IRQ/RX/TX activity "
                "(irqs=%llu rx=%llu tx=%llu)\n",
                (unsigned long long)rep.u.info.irq_count,
                (unsigned long long)rep.u.info.rx_packets,
@@ -884,7 +889,8 @@ int main(void) {
         (void)CloseConnection(conn);
         return 1;
     }
-    printf("[OK] nettest virtio-net ARP and ICMPv4 ping to 10.0.2.2 verified "
+    printf("[OK] nettest " NETTEST_NIC_NAME
+           " ARP and ICMPv4 ping to 10.0.2.2 verified "
            "(gw=%02x:%02x:%02x:%02x:%02x:%02x rtt=%ums irqs=%llu)\n",
            gw_mac[0], gw_mac[1], gw_mac[2], gw_mac[3], gw_mac[4], gw_mac[5],
            gw_rtt, (unsigned long long)rep.u.info.irq_count);

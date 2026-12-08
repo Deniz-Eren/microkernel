@@ -851,6 +851,14 @@ static void ipc_monitor_thread(uint64_t arg) {
         arch_cpu_halt();
     }
 
+    /* BCM2711 DWC2 window at 0xFE980000: GIC-400 SPI 73 -> INTID 105. The Ring
+     * 3 CDC-ECM usb-net driver and TCP/IP server registers /dev/net. */
+    pcb_t *net = proc_spawn_bootfs_ex("netserv", NULL, 0, 101, CAP_SYS_INTR, 0);
+    if (!net) {
+        printk("!!! system halted arm64 netserv spawn failed\n");
+        arch_cpu_halt();
+    }
+
     /* Interactive boot mode (init=sh): spawn the command shell on the serial
      * console instead of the Ring 3 verification test sequence. */
     if (kstrstr(arch_boot_cmdline(), "init=sh") != NULL) {
@@ -916,6 +924,8 @@ static void ipc_monitor_thread(uint64_t arg) {
      * plus the writable ext2 /mnt filesystem persistence test. */
     arm64_spawn_and_wait("blktest");
     arm64_spawn_and_wait("ext2test");
+    /* Ring 3 CDC-ECM usb-net NIC and TCP/IP/loopback network test. */
+    arm64_spawn_and_wait("nettest");
     arm64_spawn_and_wait("stresstest");
     test_thread_exit();
 }

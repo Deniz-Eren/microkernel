@@ -43,7 +43,9 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 # Debian bookworm ships QEMU 7.2, which has no `-M raspi4b` machine (added in
 # QEMU 9.0, with BCM2711 System Timer GIC routing, PCIe, and GENET added in
 # QEMU 11.2). Build a minimal upstream QEMU aarch64-softmmu (TCG only) for the
-# ARM64 boot tests; qemu-system-x86_64 stays the Debian package.
+# ARM64 boot tests; qemu-system-x86_64 stays the Debian package. Build libslirp
+# from source first so the ARM64 QEMU supports SLIRP user networking with
+# hostfwd for the arm64 network transport tests.
 RUN set -eux; \
     curl -fsSL -o /tmp/py312.tar.gz \
         https://github.com/astral-sh/python-build-standalone/releases/download/20261201/cpython-3.12.16%2B20261201-x86_64-unknown-linux-gnu-install_only.tar.gz; \
@@ -52,15 +54,27 @@ RUN set -eux; \
     curl -fsSL -o /tmp/qemu.tar.xz https://download.qemu.org/qemu-11.2.0-rc2.tar.xz; \
     echo "2f242d8d7da9732b5c807653b3793e25dfba8863211d9aa1c0775fc4e0831178  /tmp/qemu.tar.xz" | sha256sum -c -; \
     tar -C /tmp -xJf /tmp/qemu.tar.xz; \
+    curl -fsSL -o /tmp/libslirp.tar.gz \
+        https://gitlab.freedesktop.org/slirp/libslirp/-/archive/v4.9.0/libslirp-v4.9.0.tar.gz; \
+    echo "e744a32767668fe80e3cb3bd75d10d501f981e98c26a1f318154a97e99cdac22  /tmp/libslirp.tar.gz" \
+        | sha256sum -c -; \
+    tar -C /tmp -xzf /tmp/libslirp.tar.gz; \
+    cd /tmp/libslirp-v4.9.0; \
+    meson setup build -Dprefix=/usr/local --buildtype=release \
+        --default-library static; \
+    ninja -C build; \
+    ninja -C build install; \
     cd /tmp/qemu-11.2.0-rc2; \
     sed -i 's/static const struct {/const struct {/g' \
         hw/arm/fsl-imx8mm.c hw/arm/fsl-imx8mp.c; \
-    ./configure --python=/tmp/python/bin/python3 \
+    PKG_CONFIG_PATH=/usr/local/lib64/pkgconfig ./configure \
+        --python=/tmp/python/bin/python3 \
         --target-list=aarch64-softmmu --without-default-features \
-        --prefix=/usr/local; \
+        --enable-slirp --prefix=/usr/local; \
     make -j"$(nproc)"; \
     make install; \
-    cd /; rm -rf /tmp/qemu-11.2.0-rc2 /tmp/qemu.tar.xz /tmp/python /tmp/py312.tar.gz; \
+    cd /; rm -rf /tmp/qemu-11.2.0-rc2 /tmp/qemu.tar.xz /tmp/python \
+        /tmp/py312.tar.gz /tmp/libslirp-v4.9.0 /tmp/libslirp.tar.gz; \
     qemu-system-aarch64 --version | head -1 > /dev/null
 
 # Ensure unversioned llvm and clang tool symlinks exist (Debian ships versioned names)

@@ -337,7 +337,7 @@ static int eth_tx(const uint8_t dst_mac[6], uint16_t ethertype,
         memset(frame + flen, 0, 60u - flen);
         flen = 60u;
     }
-    return virtio_net_tx(frame, flen);
+    return net_nic_tx(frame, flen);
 }
 
 static const uint8_t *arp_lookup(const uint8_t ip4[4]) {
@@ -1566,9 +1566,8 @@ static void handle_info(uint32_t msgid) {
     net_info_t *info = &rep.u.info;
     info->nic_present = g_nic_ready ? 1u : 0u;
     info->if_count = g_nic_ready ? 2u : 1u;
-    virtio_net_get_counters(&info->irq_count, &info->rx_packets,
-                            &info->tx_packets, &info->rx_bytes,
-                            &info->tx_bytes);
+    net_nic_get_counters(&info->irq_count, &info->rx_packets, &info->tx_packets,
+                         &info->rx_bytes, &info->tx_bytes);
 
     /* Interface 0: lo0 */
     net_if_info_t *lo = &info->ifs[0];
@@ -1626,8 +1625,8 @@ static void handle_stats(uint32_t msgid) {
         st->arp_entries += g_arp[i].valid;
     }
     st->nic_present = g_nic_ready ? 1u : 0u;
-    virtio_net_get_counters(&st->irq_count, &st->rx_packets, &st->tx_packets,
-                            NULL, NULL);
+    net_nic_get_counters(&st->irq_count, &st->rx_packets, &st->tx_packets, NULL,
+                         NULL);
     net_reply(msgid, &rep, 0u);
 }
 

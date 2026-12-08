@@ -129,6 +129,15 @@ EXPECTATIONS = (
     r"shutdown verified",
     r"\[OK\] usb descriptors, EP0 enumeration, CDC, ring buffers, and DWC2 "
     r"core verified",
+    # Ring 3 CDC-ECM usb-net NIC and TCP/IP/loopback network server.
+    r"\[OK\] netserv usb-net ready: addr=",
+    r"\[OK\] netserv registered /dev/net \(nic=usb-net\)",
+    r"\[OK\] nettest usb-net ARP and ICMPv4 ping to 10\.0\.2\.2 verified",
+    r"\[OK\] nettest loopback ICMPv4 \(127\.0\.0\.1\) and ICMPv6 \(::1\) echo "
+    r"verified",
+    r"\[OK\] nettest IPv4 and IPv6 UDP bind/send/recv/poll verified",
+    r"\[OK\] nettest IPv4 and IPv6 TCP handshake, data, FIN, and RST "
+    r"verified",
     # Shared sysroot port libraries load through the dynamic loader stage:
     # libz.so.1 and the OpenSSL libssl.so.3/libcrypto.so.3 pair.
     r"\[OK\] zlib 1\.3\.1 sysroot libz\.so\.1 dynamic compress, "
@@ -421,6 +430,7 @@ def run_qemu(
     fail_on_fail: bool = False,
     dump_only: bool = False,
     blk_img: Path | None = None,
+    extra_args: list[str] | None = None,
 ) -> tuple[bool, bool, bool, int, list[str]]:
     """Run QEMU until expectations match, a fault hits, or timeout expires.
 
@@ -446,6 +456,8 @@ def run_qemu(
         # The raspi4b model wires -drive if=sd to the BCM2711 SD card slot
         # served by the EMMC/EMMC2 SDHCI windows.
         cmd.extend(["-drive", f"file={blk_img},if=sd,format=raw"])
+    if extra_args:
+        cmd.extend(extra_args)
     proc = subprocess.Popen(
         cmd,
         stdout=subprocess.PIPE,
@@ -525,7 +537,7 @@ def main() -> int:
     ap.add_argument("--boot-tar", default="build/arm64/boot.tar")
     ap.add_argument("--qemu", default="qemu-system-aarch64")
     ap.add_argument("--objcopy", default="llvm-objcopy")
-    ap.add_argument("--timeout", type=float, default=300.0)
+    ap.add_argument("--timeout", type=float, default=600.0)
     ap.add_argument(
         "-v",
         "--verbose",
@@ -568,6 +580,13 @@ def main() -> int:
         help="SD card image for the EMMC2/SDHCI blkdrv backend"
         " ('none' boots without a disk).",
     )
+    ap.add_argument(
+        "--qemu-arg",
+        action="append",
+        default=[],
+        dest="qemu_args",
+        help="Extra QEMU command-line argument (repeatable).",
+    )
     args, _ = ap.parse_known_args()
 
     if args.write_dtb:
@@ -602,6 +621,16 @@ def main() -> int:
     dump_only = args.dump > 0.0
     timeout = args.dump if dump_only else args.timeout
     expectations = tuple(args.expect) if args.expect else EXPECTATIONS
+    # The netserv arm64 backend enumerates the QEMU usb-net CDC device on the
+    # DWC2 root port; every boot test attaches one SLIRP-backed instance. The
+    # explicit port=1 claim keeps QEMU from chaining a virtual hub behind the
+    # single root port, matching the direct root-port wiring of real hardware.
+    qemu_args = [
+        "-netdev",
+        "user,id=net0",
+        "-device",
+        "usb-net,port=1,netdev=net0",
+    ] + args.qemu_args
     blk_img = None
     if args.blk_img != "none":
         blk_path = Path(args.blk_img)
@@ -619,6 +648,7 @@ def main() -> int:
         fail_on_fail=args.fail_on_fail,
         dump_only=dump_only,
         blk_img=blk_img,
+        extra_args=qemu_args,
     )
     joined = "".join(lines)
     if fatal or _FATAL.search(joined):

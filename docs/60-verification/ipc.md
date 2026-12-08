@@ -154,18 +154,20 @@ CTest compatibility gates 1 to 3 do a check of `<sys/statvfs.h>`, Base symbol
 rules, and async-signal-safety ({need}`SWR_IPC_0012`).
 ```
 
-```{ver} Test of Ring 3 PCI virtio-net driver and TCP, IP, and loopback server
+```{ver} Test of Ring 3 NIC driver and TCP, IP, and loopback server
 :id: VER_IPC_0011
 :status: active
 :tags: integration
 :verifies: SWR_IPC_0013
 
-The QEMU test harness `tests/test_runner.py` boots with `virtio-net-pci` on
-`-netdev user` and starts `netserv` and `nettest` (`tests/nettest/test_net.c`).
-These tests do a check of hardware ARP and ICMPv4 echo to SLIRP gateway
-`10.0.2.2` with IOAPIC IRQ pulses. They also do a check of loopback ICMPv4 and
-ICMPv6, IPv4 and IPv6 UDP, and TCP handshake, data, `FIN`, `RST`, and resource
-release ({need}`SWR_IPC_0013`).
+The QEMU test harness `tests/test_runner.py` boots x86-64 with `virtio-net-pci`
+on `-netdev user` and starts `netserv` and `nettest`
+(`tests/nettest/test_net.c`). The arm64 boot test
+(`tests/boot/test_arm64_boot.py`) boots `-M raspi4b` with the QEMU `usb-net` CDC
+device on the DWC2 root port and runs the same `nettest`. These tests do a check
+of hardware ARP and ICMPv4 echo to SLIRP gateway `10.0.2.2` with IRQ pulses.
+They also do a check of loopback ICMPv4 and ICMPv6, IPv4 and IPv6 UDP, and TCP
+handshake, data, `FIN`, `RST`, and resource release ({need}`SWR_IPC_0013`).
 ```
 
 ```{ver} Test of host-to-guest TCP forward, netserv streams, nc, and ping
@@ -174,11 +176,13 @@ release ({need}`SWR_IPC_0013`).
 :tags: integration
 :verifies: SWR_IPC_0014
 
-CTest `ipc.net_hostfwd` (`tests/boot/test_net_hostfwd.py`) boots Microkernel
-with QEMU SLIRP `hostfwd` and sends a multi-segment TCP stream from a host
-Python client to `/boot/nc -l` on PCI `virtio-net`. `shtest`
-(`tests/shtest/test_sh.c`) does a check of `/boot/ping` (`127.0.0.1` and
-`10.0.2.2`) and `/boot/nc` loopback TCP sessions ({need}`SWR_IPC_0014`).
+CTest `ipc.net_hostfwd` (`tests/boot/test_net_hostfwd.py`) boots x86-64
+Microkernel with QEMU SLIRP `hostfwd`. It sends a multi-segment TCP stream from
+a host Python client to `/boot/nc -l` on PCI `virtio-net`. CTest
+`ipc.net_hostfwd_arm64` (`tests/boot/test_net_hostfwd_arm64.py`) boots `-M
+raspi4b` and sends the same stream over the CDC-ECM `usb-net` bulk endpoints.
+`shtest` (`tests/shtest/test_sh.c`) does a check of `/boot/ping` (`127.0.0.1`
+and `10.0.2.2`) and `/boot/nc` loopback TCP sessions ({need}`SWR_IPC_0014`).
 ```
 
 ```{ver} Test of Ring 3 PTYs, virtual character devices, and SCM_RIGHTS

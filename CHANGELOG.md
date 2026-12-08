@@ -22,6 +22,24 @@ a Changelog](https://keepachangelog.com).
 
 ### Added
 
+- Added the `arm64` Ring 3 CDC-ECM `usb-net` network backend for `netserv`
+  (`servers/netserv/arch/arm64/usb_net.c` and
+  `servers/netserv/arch/arm64/dwc2_host.c`): the new DWC2 host-mode core drives
+  the BCM2711 DWC2 controller at `0xFE980000` over `CAP_SYS_INTR` MMIO with
+  `SYS_DMA_ALLOC` channel buffers and the GIC-400 SPI 73 (`INTID 105`) pulse
+  channel, enumerates the QEMU `usb-net` CDC Ethernet device with chapter 9
+  requests, and moves frames over the bulk endpoints with zero-length packet
+  framing under `ADR_0062` and `COMP_IPC_0018` (`TSK_0257`).
+- Added the `arm64` QEMU network tests: the `raspi4b` boot test now attaches a
+  SLIRP-backed `usb-net` on the DWC2 root port and runs `nettest` with real ARP
+  and ICMPv4 exchanges against `10.0.2.2` plus loopback, UDP, and TCP verdicts,
+  and the new `ipc.net_hostfwd_arm64` CTest
+  (`tests/boot/test_net_hostfwd_arm64.py`) sends a multi-segment host-to-guest
+  TCP stream to `/boot/nc` over the bulk endpoints under `VER_IPC_0011` and
+  `VER_IPC_0012` (`TSK_0257`).
+- Added a source-built libslirp `4.9.0` static library to the dev container
+  image and linked it into the arm64 QEMU build so the `raspi4b` network tests
+  can use SLIRP user networking with `hostfwd` (`TSK_0257`).
 - Added the POSIX.1-2024 XCU `tr` test suite (`tests/utilstest/test_tr.c`) with
   all four synopses, escape sequences, character classes, equivalence classes,
   the `string2` repeat notations, the `-d`, `-s`, and `-ds` modes, the `-c` and

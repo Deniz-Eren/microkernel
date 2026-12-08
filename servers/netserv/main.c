@@ -104,7 +104,7 @@ int main(void) {
     }
 
     uint8_t mac[6] = {0x52u, 0x54u, 0x00u, 0x12u, 0x34u, 0x56u};
-    int nic_ready = (virtio_net_init(svc_chan, mac) == 0);
+    int nic_ready = (net_nic_init(svc_chan, mac) == 0);
     net_proto_init(nic_ready, mac);
 
     g_self_conn = (int)OpenConnection((uint32_t)getpid(), (uint32_t)svc_chan);
@@ -115,7 +115,7 @@ int main(void) {
         return 1;
     }
     printf("[OK] netserv registered /dev/net (nic=%s)\n",
-           nic_ready ? "virtio-net" : "loopback-only");
+           nic_ready ? net_nic_name() : "loopback-only");
 
     static net_req_t req;
     ipc_recv_info_t info = {0};
@@ -130,9 +130,9 @@ int main(void) {
             ipc_pulse_t pulse = {0};
             memcpy(&pulse, &req, sizeof(pulse));
             if (pulse.code == PULSE_CODE_IRQ) {
-                virtio_net_handle_irq(pulse.value);
+                net_nic_handle_irq(pulse.value);
             } else if (pulse.code == PULSE_CODE_NET_TICK) {
-                virtio_net_drain_rx();
+                net_nic_drain_rx();
                 net_on_tick(net_now_mono_ns());
             } else if (pulse.code == PULSE_CODE_FD_CLOSE) {
                 net_handle_fd_close(pulse.value);

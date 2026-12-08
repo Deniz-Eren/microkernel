@@ -326,12 +326,13 @@ with foreground `Ctrl-C` job control:
   checksum files with `diff`, `cmp`, `comm`, `patch`, `pax`, `file`, `strings`,
   `tsort`, and `cksum`. Encode and decode files with `uuencode` and `uudecode`.
 - **Connect through TCP/IP and OpenSSH:** Operate `ping` and `nc` (`-l`, `-k`,
-  `-e`, `-u`) through Ring 3 `netserv` (`virtio-net`). Interactive `init=sh`
-  boot starts `/boot/sshd-setup` to prepare `/mnt/etc/ssh` and make Ed25519,
-  ECDSA, and RSA host keys with `/boot/ssh-keygen`. It then starts OpenSSH
-  Portable `/boot/sshd` (linked with sysroot OpenSSL `3.0.15` and `zlib 1.3.1`)
-  on TCP port 22 for RSA, ECDSA, Ed25519, compressed (`zlib@openssh.com`),
-  password, and PTY logins.
+  `-e`, `-u`) through Ring 3 `netserv` (PCI `virtio-net` on x86-64, BCM2711 DWC2
+  CDC-ECM `usb-net` on arm64). Interactive `init=sh` boot starts
+  `/boot/sshd-setup` to prepare `/mnt/etc/ssh` and make Ed25519, ECDSA, and RSA
+  host keys with `/boot/ssh-keygen`. It then starts OpenSSH Portable
+  `/boot/sshd` (linked with sysroot OpenSSL `3.0.15` and `zlib 1.3.1`) on TCP
+  port 22 for RSA, ECDSA, Ed25519, compressed (`zlib@openssh.com`), password,
+  and PTY logins.
 - **Examine and control processes, clocks, credentials, and terminals:** Show
   active processes with `ps` and examine identity with `id` and `logname`. Set
   priority with `nice` and `renice`, and control execution with `sleep`, `time`,
@@ -420,9 +421,9 @@ isolated Ring 3 OS services external to the kernel:
 - Make privileged hardware drivers (`CAP_SYS_INTR`) with IOAPIC IRQ-to-IPC
   pulses, port I/O, MMIO maps, DMA buffers, and PCI configuration access (as in
   `rtcdrv`, `ttyserv`, `blkdrv`, and `netserv`).
-- Use `/dev/net` (`netserv`) for PCI `virtio-net` Ethernet, ARP, and IPv4
-  traffic. It also gives dual-stack IPv4/IPv6 loopback, ICMP, UDP, and TCP
-  sockets.
+- Use `/dev/net` (`netserv`) for NIC Ethernet, ARP, and IPv4 traffic (PCI
+  `virtio-net` on x86-64, BCM2711 DWC2 CDC-ECM `usb-net` on arm64). It also
+  gives dual-stack IPv4/IPv6 loopback, ICMP, UDP, and TCP sockets.
 
 ### Accurate inventory and next plans
 
