@@ -22,6 +22,14 @@ a Changelog](https://keepachangelog.com).
 
 ### Added
 
+- Added the POSIX.1-2024 XCU `wc` test suite (`tests/utilstest/test_wc.c`) with
+  default, `-l`, `-w`, `-c`, and `-m` reports, combined options, empty and NUL
+  binary input, UTF-8 character counts, chunk-boundary decoding, operand, error,
+  environment, and signal checks under `SWR_LIBC_0061` and `VER_LIBC_0059`, and
+  upgraded `wc` toward full interface compatibility with the XCU specification
+  with locale initialization, the standard usage diagnostic, the `-m` character
+  count option with `mbrtowc()` decoding, the `total` row, and read and write
+  error checks (`TSK_0228`).
 - Added the POSIX.1-2024 XCU `unexpand` test suite
   (`tests/utilstest/test_unexpand.c`) with leading-only default conversion, `-a`
   all-blanks conversion, `-t` stop lists, single-space preservation, backspace,

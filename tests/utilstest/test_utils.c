@@ -2255,5 +2255,8 @@ int main(void) {
     if (test_unexpand_utility() != 0) {
         return 1;
     }
+    if (test_wc_utility() != 0) {
+        return 1;
+    }
     return 0;
 }

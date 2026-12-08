@@ -837,3 +837,22 @@ tablist, file, directory, and closed-stdout errors. It also covers the
 `V1_chap08` environment variables and inherited signal dispositions
 ({need}`SWR_LIBC_0060`).
 ```
+
+```{ver} Test of the POSIX.1-2024 XCU wc utility in QEMU
+:id: VER_LIBC_0059
+:status: active
+:tags: integration
+:verifies: SWR_LIBC_0061
+
+The QEMU test harness starts `utilstest` (`tests/utilstest/test_wc.c`). This
+test does a check of the default three-count report and the single-count `-l`,
+`-w`, `-c`, and `-m` reports with combined options. It covers the empty file,
+the missing final newline, all white space types, and embedded NUL bytes in
+binary input. It also covers UTF-8 character and byte counts. One check sends a
+multibyte sequence across a `fread()` chunk boundary.
+
+The test also covers `stdin`, the `-` operand, `--`, the `total` row, unknown
+option, `-c` with `-m`, missing file, directory operand, and closed-stdout
+errors. It also covers the `V1_chap08` environment variables and inherited
+signal dispositions ({need}`SWR_LIBC_0061`).
+```

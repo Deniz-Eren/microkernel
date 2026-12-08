@@ -5,44 +5,64 @@ Count lines, words, and bytes in files.
 ## Synopsis
 
 ```sh
-wc [-l] [-w] [-c] [file...]
+wc [-c|-m] [-l] [-w] [file...]
 ```
 
 ## Description
 
-`wc` counts newline characters (`-l`), whitespace-separated words (`-w`), and
-bytes (`-c`) for each input file or `stdin`.
+`wc` reports line, word, and byte or character counts for each input and for
+`stdin`. A line ends with a newline character. A word is a non-empty string that
+white space separates. The asynchronous events follow the default behavior. When
+the command has no option, `wc` prints all three counts. Each option selects one
+count.
 
 ## Options
 
 | Option | Behavior |
 | --- | --- |
 | `-c` | Print byte counts |
-| `-l` | Print newline counts |
+| `-m` | Print character counts under the current locale |
+| `-l` | Print line counts |
 | `-w` | Print word counts |
+| `--` | End option processing |
+
+The `-c` and `-m` options exclude each other.
 
 ## Operands
 
-`file` lists input paths (defaults to `stdin`).
+`file` lists input paths. `wc` reads `stdin` when it has no operands, and a `-`
+operand selects `stdin`. The utility prints a `total` row when it has more than
+one operand.
 
 ## Environment
 
-Uses no custom environment variables in the current build.
+`wc` calls `setlocale(LC_ALL, "")` to honor `LANG`, `LC_ALL`, `LC_CTYPE`, and
+`LC_MESSAGES`. The `-m` option decodes characters with `LC_CTYPE`. `wc` defines
+no message catalogs.
 
 ## Input and Output
 
-Writes counts per file (plus a `total` row for multiple files) to `stdout`.
+`wc` reads only the input files and `stdin`. It writes no output files. `stdout`
+carries the counts, and `stderr` carries the usage diagnostic for bad options
+and the `perror()` diagnostic for files that cannot be opened or read. The
+utility continues with the next input after a file error.
 
 ## Exit Status
 
-`0` on success. Non-zero if an input file cannot be opened.
+| Value | Meaning |
+| --- | --- |
+| `0` | All input was processed successfully |
+| `1` | An option, input, or `stdout` error occurred |
 
 ## Examples
 
 ```sh
-wc -l /etc/ld.so.conf
+wc -l /tmp/a.txt
 wc /tmp/a.txt /tmp/b.txt
 ```
+
+The first example prints only line counts. The second example prints all three
+counts for each file and the `total` row.
 
 ## See Also
 

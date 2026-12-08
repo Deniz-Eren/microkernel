@@ -846,6 +846,25 @@ become a tab. The `-` operand selects `stdin` and the utility must honor the
 `>0` on any error ({need}`SYS_LIBC_0001`).
 ```
 
+```{swr} Give the POSIX.1-2024 XCU wc utility
+:id: SWR_LIBC_0061
+:status: active
+:posix: XCU/wc (BASE)
+:derives: SYS_LIBC_0001
+:traces: BDR_0003
+
+User space must give the isolated Ring 3 `wc` utility. It must count lines,
+whitespace-separated words, and bytes or characters for each input. The `-l`,
+`-w`, and `-c` options each select one count. The `-m` option selects locale
+character counts with `mbrtowc()` decoding. The `-c` and `-m` options must
+exclude each other.
+
+The utility must print a `total` row for multiple operands and support `stdin`
+through the `-` operand. It must continue after a single input error and honor
+the `V1_chap08` environment variables. The exit status must be `0` on success
+and `>0` on any error ({need}`SYS_LIBC_0001`).
+```
+
 [xbd-13]:
   https://pubs.opengroup.org/onlinepubs/9799919799/basedefs/V1_chap13.html
 [xbd-14]:

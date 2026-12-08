@@ -2412,25 +2412,6 @@ Update `docs/manual/utilities/builtins/wait.md` and
 `docs/manual/utilities/builtins/index.md` using the standard manual template.
 ```
 
-### TSK_0228 — Add `wc` and do tests (POSIX.1-2024)
-
-```{task} Add wc and do tests (POSIX.1-2024)
-:id: TSK_0228
-:status: open
-:traces: BDR_0003, SYS_LIBC_0001, RDM_0012
-
-Add the `wc` utility for full POSIX.1-2024 (Issue 8) compatibility. Add a test
-suite for the full interface in the specification at
-`https://pubs.opengroup.org/onlinepubs/9799919799/utilities/wc.html`. Include
-each command-line option, operand, and synopsis. Make sure that `stdin`,
-`stdout`, `stderr`, input files, output files, and `V1_chap08` environment
-parameters operate correctly. Do a check of asynchronous signal operation and
-the exit status for each condition.
-
-Update `docs/manual/utilities/wc.md` and `docs/manual/utilities/index.md` using
-the standard manual template.
-```
-
 ### TSK_0230 — Add `who` and do tests (POSIX.1-2024)
 
 ```{task} Add who and do tests (POSIX.1-2024)

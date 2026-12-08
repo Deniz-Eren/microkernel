@@ -268,6 +268,8 @@ EXPECTATIONS = (
     r"\[OK\] head environment, streams, and signal defaults verified",
     r"\[OK\] unexpand utility options, operands, and exit status verified",
     r"\[OK\] unexpand environment, streams, and signal defaults verified",
+    r"\[OK\] wc utility options, operands, and exit status verified",
+    r"\[OK\] wc environment, streams, and signal defaults verified",
     r"\[OK\] setpgid, getpgid, setsid, waitpid\(-pgid\), and kill\(-pgid\)",
     r"\[OK\] TTY ISIG Ctrl-C SIGINT and tcgetpgrp/tcsetpgrp verified",
     r"\[OK\] Ring 3 core utilities \(mkdir, rm, cp, mv, uname, env, wc, "
