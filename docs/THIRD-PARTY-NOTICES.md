@@ -129,6 +129,13 @@ SOFTWARE.
   [gitlab.freedesktop.org/slirp/libslirp](https://gitlab.freedesktop.org/slirp)
 * **License:** `BSD-3-Clause`. Used as a test tool at development time.
 
+### Lean 4 (4.36.0)
+* **Function:** Theorem prover and Lake build tool used for offline formal
+  specifications, design models, and proofs in `formal/` (`Containerfile`
+  downloads `lean-4.36.0-linux.tar.zst`, SHA-256
+  `2b7ab1ed8b92d2e6abfaf41344823b510064dbc9c0260cac73eb496ab2dea6eb`).
+* **Source:** [lean-lang.org][lean4-src]
+* **License:** Apache-2.0. Used as a verification tool at development time.
 ### Debian bookworm-slim
 * **Function:** Base image of the build container (`Containerfile`).
 * **Source:** [debian.org](https://www.debian.org)
@@ -266,3 +273,4 @@ THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 [tzdata-src]:
   https://data.iana.org/time-zones/releases/tzdata2025b.tar.gz
 [libarchive-src]: https://libarchive.org/downloads/libarchive-3.8.2.tar.gz
+[lean4-src]: https://github.com/leanprover/lean4/releases/tag/v4.36.0

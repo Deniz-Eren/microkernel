@@ -12,9 +12,9 @@ description: >-
 controls)
 
 The image contains Clang, LLD, LLVM `compiler-rt` `aarch64` bare-metal builtins
-(`libclang_rt.builtins-aarch64.a`), CMake, Ninja, the GRUB tools, xorriso,
-mtools, QEMU, and Python 3. Podman mounts the project directory at `/workspace`
-in the container.
+(`libclang_rt.builtins-aarch64.a`), CMake, Ninja, and Lean 4 (`v4.36.0` with
+`lake`). It also contains GRUB tools, xorriso, mtools, QEMU, and Python 3.
+Podman mounts the project directory at `/workspace` in the container.
 
 ## Initial Configuration
 
@@ -34,9 +34,10 @@ in the container.
 | `./scripts/env.sh configure [args]` | Configure `build/<arch>/` |
 | `./scripts/env.sh build [args]` | Configure if needed and build |
 | `./scripts/env.sh build-code [args]` | Fast C/ISO build (skips Sphinx) |
-| `./scripts/env.sh docs [args]` | Build Sphinx docs in `build/docs/` |
+| `./scripts/env.sh formal [args]` | Build `formal/` into `build/formal/` |
+| `./scripts/env.sh docs [args]` | Build `formal/` and `build/docs/` |
 | `./scripts/env.sh lint [paths]` | Run `clang-tidy` on `build/<arch>/` |
-| `./scripts/env.sh ctest [args]` | Run CTest on `build/<arch>/` (`--docs`) |
+| `./scripts/env.sh ctest [args]` | Run CTest (`--formal`/`--docs`/`arch`) |
 | `./scripts/env.sh test [args]` | Start QEMU ([cmake](../cmake/SKILL.md)) |
 | `./scripts/env.sh test-fast '<re>'` | Fast QEMU test (`--fail-on-fail`) |
 | `./scripts/env.sh coverage` | LLVM coverage for `x86-64` or `--arch arm64` |

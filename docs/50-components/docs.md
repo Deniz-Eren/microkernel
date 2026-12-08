@@ -52,3 +52,18 @@ base64 frames through `arch_console_write()` with `-DMICROKERNEL_COVERAGE=ON`.
 `llvm-cov` to make HTML, LCOV, and text reports ({need}`ICD_DOCS_0002`,
 {need}`ARC_DOCS_0001`).
 ```
+
+```{comp} Out-of-source Lean 4 formal build and external needs exporter
+:id: COMP_DOCS_0005
+:status: active
+:refines: ARC_DOCS_0001, ICD_DOCS_0001
+:satisfies: SWR_DOCS_0008
+
+`formal/CMakeLists.txt` stages a symlinked Lake workspace inside `build/formal/`
+and compiles `Specs`, `Models`, `Proofs`, and `export-needs` offline.
+`formal/Tools/ExportNeeds.lean` emits `build/formal/needs.json` for
+`needs_external_needs` in `config/sphinx/conf.py`.
+`config/sphinx/needs_model.py` and `config/sphinx/need_tag_check.py` scan
+`.lean` files, `*Proof.lean` proof files, and in-code `SWR_` markers
+({need}`ICD_DOCS_0001`, {need}`ARC_DOCS_0001`).
+```

@@ -113,8 +113,13 @@ to `ON` so clean container builds create `build/docs/venv` automatically when
 Sphinx is absent:
 
 ```bash
+./scripts/env.sh formal
+./scripts/env.sh ctest --formal
 ./scripts/env.sh docs
 ./scripts/env.sh ctest --test-dir build/docs --output-on-failure
 ```
 
-The rules and model layout are in [docs/README.md](../../README.md).
+`formal/CMakeLists.txt` stages a symlinked Lake workspace inside
+`build/formal/lake-ws/` and emits `build/formal/needs.json` for Sphinx-Needs
+external ingestion. The rules and model layout are in
+[docs/README.md](../../README.md).

@@ -184,7 +184,8 @@ def _check_tags_on_build_finished(
             elif prefix not in CODE_ALLOWED_PREFIXES:
                 LOGGER.warning(
                     "need_tag_check: %s: ID '%s' is not permitted in code "
-                    "(only ARC_, ICD_, COMP_, and VER_ in tests are allowed)",
+                    "(only ARC_, ICD_, COMP_, SWR_, and VER_ in tests are "
+                    "allowed)",
                     loc,
                     item_id,
                 )

@@ -21,6 +21,28 @@ initial IDs or links.
 :columns: id; title; status; traces as "Traces to"; traces_back as "Traced by"
 ```
 
+### TSK_0269 — Wire Lean 4 toolchain, build/formal, and hybrid SWR traceability
+
+```{task} Wire Lean 4 toolchain, build/formal, and hybrid SWR traceability
+---
+id: TSK_0269
+status: done
+traces: >
+  RDM_0014, WDR_0017, ADR_0063, SYS_DOCS_0001, SWR_DOCS_0001, SWR_DOCS_0002
+---
+
+Install a pinned Lean 4 release in `Containerfile` with `sha256sum` verification
+so `lake` runs offline inside `./scripts/env.sh`. Create the minimal top-level
+`formal/` scaffold (`CMakeLists.txt`, `lakefile.toml`, `lean-toolchain`,
+`Specs/`, `Models/`, `Proofs/`, `Tools/ExportNeeds.lean`) building strictly
+out-of-source into `build/formal/` with zero external Lean packages. Wire
+`build/formal/` into `./scripts/env.sh`, `./scripts/build-agent.sh`, and `docs/`
+(`needs_external_needs`). Add `formal` to `ver_method_tags` in
+`.docs-traceability-setup.yml`. Add `.lean` markers and `SWR_` code tags in
+`config/sphinx/needs_model.py`, update `CNV_0001`, and test in
+`tests/traceability/` ({need}`WDR_0017`, {need}`ADR_0063`).
+```
+
 ### TSK_0268 — Document formal verification methodology and governance
 
 ```{task} Document formal verification methodology and governance

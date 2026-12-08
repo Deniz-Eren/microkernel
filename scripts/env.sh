@@ -11,8 +11,8 @@
 # Microkernel Podman environment wrapper.
 #
 # Usage: ./scripts/env.sh [--arch x86-64|arm64]
-#                         <configure|build|build-code|docs|lint|ctest|test|
-#                          test-fast|run|coverage|clean|next-ids|task|
+#                         <configure|build|build-code|formal|docs|lint|ctest|
+#                          test|test-fast|run|coverage|clean|next-ids|task|
 #                          libc-exports|session-model|check-text|check-ste|
 #                          check-fast|check-commit-msg|shell|cmd...>
 set -euo pipefail
@@ -119,9 +119,21 @@ case "${1:-shell}" in
             crun cmake --build "$BUILD_DIR" --target kernel.elf "$@"
         fi
         ;;
+    formal)
+        shift
+        ensure_image
+        if [ ! -f "$ROOT/build/formal/build.ninja" ]; then
+            crun cmake -S formal -B build/formal -G Ninja
+        fi
+        crun cmake --build build/formal "$@"
+        ;;
     docs)
         shift
         ensure_image
+        if [ ! -f "$ROOT/build/formal/build.ninja" ]; then
+            crun cmake -S formal -B build/formal -G Ninja
+        fi
+        crun cmake --build build/formal
         if [ ! -f "$ROOT/build/docs/build.ninja" ]; then
             crun cmake -S docs -B build/docs -G Ninja -DDOCS_AUTO_INSTALL=ON
         fi
@@ -157,6 +169,9 @@ case "${1:-shell}" in
         if [ "${1:-}" = "--docs" ]; then
             shift
             crun ctest --test-dir build/docs --output-on-failure "$@"
+        elif [ "${1:-}" = "--formal" ]; then
+            shift
+            crun ctest --test-dir build/formal --output-on-failure "$@"
         elif [ "${1:-}" = "--test-dir" ]; then
             crun ctest "$@"
         else
@@ -754,6 +769,10 @@ PY
             ensure_image
             crun ctest --test-dir build/x86-64 --output-on-failure \
                 -R "$FAST_RE" || rc=1
+        fi
+        if [ -f "$ROOT/build/formal/CTestTestfile.cmake" ]; then
+            ensure_image
+            crun ctest --test-dir build/formal --output-on-failure || rc=1
         fi
         if [ -f "$ROOT/build/docs/CTestTestfile.cmake" ]; then
             ensure_image

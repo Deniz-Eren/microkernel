@@ -9,7 +9,7 @@
 
 """Unit tests for `tools/traceability/check_needs_audit.py`."""
 
-# need:: VER_DOCS_0002
+# need:: VER_DOCS_0002 VER_DOCS_0010
 
 from __future__ import annotations
 
@@ -126,6 +126,29 @@ class CheckNeedsAuditTests(unittest.TestCase):
         self.assertTrue(
             any("unexpectedly nested" in m for _, _, m in findings)
         )
+
+    def test_formal_ver_and_external_swr_pass_audit(self) -> None:
+        model = _make_valid_model()
+        model["SWR_PROC_0001"]["derives_back"] = ["SWR_PROC_0002"]
+        model["SWR_PROC_0002"] = {
+            "type": "swr",
+            "status": "active",
+            "docname": "",
+            "lineno": 1,
+            "tags": [],
+            "is_external": True,
+            "derives": ["SWR_PROC_0001"],
+            "verifies_back": ["VER_PROC_0003"],
+        }
+        model["VER_PROC_0003"] = {
+            "type": "ver",
+            "status": "active",
+            "docname": "60-verification/proc",
+            "lineno": 25,
+            "tags": ["formal"],
+            "verifies": ["SWR_PROC_0002"],
+        }
+        self.assertEqual(audit_needs(model), [])
 
 
 if __name__ == "__main__":

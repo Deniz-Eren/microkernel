@@ -110,3 +110,18 @@ options and environment variables match each utility C source file. CTest
 `docs.manual` builds the standalone HTML manual with Sphinx `-W`
 ({need}`SWR_DOCS_0007`).
 ```
+
+```{ver} Test of Lean 4 formal workspace build and hybrid SWR traceability rules
+:id: VER_DOCS_0010
+:status: active
+:tags: unit
+:verifies: SWR_DOCS_0008
+
+CTest targets in `build/formal/` (`formal.build`, `formal.needs`,
+`formal.no_sorry`, and `formal.source_clean`) run `lake build` and
+`formal/Tools/check_formal.py`. Unit tests in
+`tests/traceability/test_tag_scan.py` and
+`tests/traceability/test_check_needs_audit.py` verify `.lean` markers,
+`*Proof.lean` proof file detection, in-code `SWR_` tags, and `formal` method
+tags ({need}`SWR_DOCS_0008`).
+```

@@ -189,7 +189,8 @@ if [ "${MICROKERNEL_PRECOMMIT_FULL:-0}" != "1" ]; then
            [ -n "$stamp_head" ] && [ "$cur_head" = "$stamp_head" ] &&
            [ -n "$stamp_ts" ] && [ "$now_ts" -ge "$stamp_ts" ] &&
            [ $((now_ts - stamp_ts)) -le "$max_age" ] &&
-           [ -d build/x86-64 ] && [ -d build/arm64 ] && [ -d build/docs ]; then
+           [ -d build/x86-64 ] && [ -d build/arm64 ] &&
+           [ -d build/formal ] && [ -d build/docs ]; then
             echo "==> pre-commit: CTest verified by build-agent.sh" \
                 "(tree ${staged_tree:0:12}); skipping duplicate run"
             skip_ctest=1
@@ -198,10 +199,11 @@ if [ "${MICROKERNEL_PRECOMMIT_FULL:-0}" != "1" ]; then
 fi
 
 if [ "$skip_ctest" -eq 0 ]; then
-    echo "==> pre-commit: CTest suite (x86-64, arm64, and docs)"
+    echo "==> pre-commit: CTest suite (x86-64, arm64, formal, and docs)"
     rm -rf build/docs/doctrees
     ./scripts/env.sh ctest --test-dir build/x86-64 --output-on-failure
     ./scripts/env.sh ctest --test-dir build/arm64 --output-on-failure
+    ./scripts/env.sh ctest --formal
     ./scripts/env.sh ctest --test-dir build/docs --output-on-failure
 fi
 

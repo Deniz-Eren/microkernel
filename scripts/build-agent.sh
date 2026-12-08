@@ -99,6 +99,14 @@ if ! "$ENV" --arch arm64 build > "$ARM_BUILD_LOG" 2>&1; then
     exit 1
 fi
 
+echo "==> build (formal)"
+FORMAL_BUILD_LOG="$(mktemp)"
+if ! "$ENV" formal > "$FORMAL_BUILD_LOG" 2>&1; then
+    echo "BUILD: FAIL (formal build step; log: $FORMAL_BUILD_LOG)"
+    tail -30 "$FORMAL_BUILD_LOG"
+    exit 1
+fi
+
 echo "==> build (docs)"
 rm -rf build/docs/doctrees
 DOCS_BUILD_LOG="$(mktemp)"
@@ -153,6 +161,15 @@ if ! "$ENV" ctest --test-dir build/arm64 --output-on-failure \
     exit 1
 fi
 grep -E 'tests passed|Total Test time' "$CTEST_ARM_LOG" || true
+
+echo "==> ctest (formal)"
+CTEST_FORMAL_LOG="$(mktemp)"
+if ! "$ENV" ctest --formal > "$CTEST_FORMAL_LOG" 2>&1; then
+    echo "BUILD: FAIL (formal ctest step; log: $CTEST_FORMAL_LOG)"
+    tail -30 "$CTEST_FORMAL_LOG"
+    exit 1
+fi
+grep -E 'tests passed|Total Test time' "$CTEST_FORMAL_LOG" || true
 
 echo "==> ctest (docs)"
 CTEST_DOCS_LOG="$(mktemp)"

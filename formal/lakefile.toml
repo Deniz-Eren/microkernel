@@ -1,0 +1,21 @@
+# Copyright (c) 2026 Deniz Eren <deniz.eren@outlook.com>
+# SPDX-License-Identifier: MIT
+
+name = "microkernel-formal"
+defaultTargets = ["Specs", "Models", "Proofs", "export-needs"]
+
+[leanOptions]
+warningAsError = true
+
+[[lean_lib]]
+name = "Specs"
+
+[[lean_lib]]
+name = "Models"
+
+[[lean_lib]]
+name = "Proofs"
+
+[[lean_exe]]
+name = "export-needs"
+root = "Tools.ExportNeeds"

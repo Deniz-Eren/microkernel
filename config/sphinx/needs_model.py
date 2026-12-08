@@ -284,10 +284,10 @@ INACTIVE_STATUSES: tuple[str, ...] = (
 )
 
 INFORMATIONAL_TAG = "informational"
-CODE_ALLOWED_PREFIXES = frozenset({"ARC", "ICD", "COMP"})
+CODE_ALLOWED_PREFIXES = frozenset({"ARC", "ICD", "COMP", "SWR"})
 TEST_ALLOWED_PREFIXES = frozenset({"VER"})
 CODE_FORBIDDEN_PREFIXES = frozenset(
-    {"SYS", "SWR", "ADR", "BDR", "WDR", "CNV", "TSK", "RDM"}
+    {"SYS", "ADR", "BDR", "WDR", "CNV", "TSK", "RDM"}
 )
 
 COMMENT_MARKERS: dict[str, tuple[str, ...]] = {
@@ -323,6 +323,7 @@ COMMENT_MARKERS: dict[str, tuple[str, ...]] = {
     ".sql": ("--",),
     ".lua": ("--",),
     ".hs": ("--",),
+    ".lean": ("--",),
     ".vhd": ("--",),
     ".vhdl": ("--",),
     ".adb": ("--",),

@@ -103,3 +103,18 @@ must include these 9 headings in order: `Synopsis`, `Description`, `Options`,
 for `.` and `colon.md` for `:`), and every page must appear in its section
 `index.md` ({need}`SYS_DOCS_0001`).
 ```
+
+```{swr} Build Lean 4 formal workspace out of source and ingest external SWRs
+:id: SWR_DOCS_0008
+:status: active
+:derives: SYS_DOCS_0001
+:traces: WDR_0017, ADR_0063
+
+The container image must install a pinned Lean 4 release with `sha256sum`
+verification. CMake must build `formal/` strictly into `build/formal/` with no
+`.lake/` or generated files in `formal/`. `ExportNeeds.lean` must emit
+`build/formal/needs.json`, and Sphinx must load it through
+`needs_external_needs`. The traceability model must accept `.lean` markers,
+in-code `SWR_` tags, `*Proof.lean` proof files, and the `formal` verification
+method tag ({need}`SYS_DOCS_0001`, {need}`WDR_0017`, {need}`ADR_0063`).
+```

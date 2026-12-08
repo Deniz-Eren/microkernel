@@ -32,10 +32,12 @@ model:
     - integration
     - network
     - analysis
+    - formal
   test_file_patterns:
     - "test_*"
     - "*_test.*"
     - "check_*"
+    - "*Proof.lean"
   code_tag_exclude:
     # Legal attribution notice and agent runtime definitions/skills. They are
     # not Sphinx-Needs pages; the Sphinx build and the tag scan skip them.

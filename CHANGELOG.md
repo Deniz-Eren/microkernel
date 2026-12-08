@@ -31,6 +31,14 @@ a Changelog](https://keepachangelog.com).
 
 ### Added
 
+- Added the pinned Lean 4 (`v4.36.0`) toolchain to `Containerfile` and created
+  the top-level `formal/` workspace (`Specs/`, `Models/`, `Proofs/`, `Tools/`,
+  and `CMakeLists.txt`). CMake builds `formal/` out of source into
+  `build/formal/` with a symlinked Lake workspace. Wired `build/formal/` into
+  `scripts/env.sh`, `scripts/build-agent.sh`, `scripts/hooks/pre-commit`, and
+  Sphinx `needs_external_needs`. Added `.lean` markers, `*Proof.lean` proof-file
+  checks, in-code `SWR_` tags, and the `formal` method tag under
+  `SWR_DOCS_0008`, `COMP_DOCS_0005`, and `VER_DOCS_0010` (`TSK_0269`).
 - Added the formal verification methodology, governance records, and roadmap for
   building a provable `microkernel` implementation: high-level overview in
   `docs/00-overview/formal-verification.md`, detailed workflow specification in

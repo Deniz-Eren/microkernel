@@ -11,9 +11,11 @@
 
 from __future__ import annotations
 
+import os
 import shutil
 import sys
 from pathlib import Path
+from typing import Any
 
 CONF_DIR = Path(__file__).resolve().parent
 if str(CONF_DIR) not in sys.path:
@@ -29,6 +31,7 @@ from needs_model import (  # noqa: E402
     NEEDS_ID_REGEX,
     NEEDS_LINKS,
     NEEDS_TYPES,
+    REPO_ROOT,
     VER_METHOD_TAGS,
 )
 
@@ -87,6 +90,28 @@ needs_fields = {
     },
 }
 needs_role_need_template = "{{ id }}"
+needs_builder_filter = ""
+
+_formal_needs_env = os.environ.get("MICROKERNEL_FORMAL_NEEDS_JSON", "")
+_formal_needs_path = (
+    Path(_formal_needs_env)
+    if _formal_needs_env
+    else REPO_ROOT / "build" / "formal" / "needs.json"
+)
+needs_external_needs: list[dict[str, Any]] = []
+if _formal_needs_path.is_file():
+    needs_external_needs.append(
+        {
+            "base_url": (
+                str(CONFIG["project"].get("repo_url", "")).rstrip("/")
+                or "https://microkernel.local"
+            ),
+            "json_path": str(_formal_needs_path),
+            "id_prefix": "",
+            "version": "1.0",
+            "css_class": "formal_need",
+        }
+    )
 
 _inactive_repr = repr(list(INACTIVE_STATUSES))
 _active_guard = f"status not in {_inactive_repr}"

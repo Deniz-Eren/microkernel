@@ -122,5 +122,22 @@ RUN set -eux; \
         | grep -q '__addtf3'; \
     rm -rf /tmp/compiler-rt-14.0.6.src /tmp/crt-build /tmp/compiler-rt.tar.xz
 
+# Install pinned Lean 4 toolchain (matching formal/lean-toolchain) for offline
+# formal/ builds into build/formal/ (ADR_0063, WDR_0017).
+RUN set -eux; \
+    apt-get update && apt-get install -y --no-install-recommends zstd \
+        && rm -rf /var/lib/apt/lists/*; \
+    curl -fsSL -o /tmp/lean4.tar.zst \
+        https://github.com/leanprover/lean4/releases/download/v4.36.0/lean-4.36.0-linux.tar.zst; \
+    echo "2b7ab1ed8b92d2e6abfaf41344823b510064dbc9c0260cac73eb496ab2dea6eb  /tmp/lean4.tar.zst" \
+        | sha256sum -c -; \
+    mkdir -p /opt/lean; \
+    tar --zstd --strip-components=1 -C /opt/lean -xf /tmp/lean4.tar.zst; \
+    rm -f /tmp/lean4.tar.zst; \
+    /opt/lean/bin/lean --version; \
+    /opt/lean/bin/lake --version
+
+ENV PATH="/opt/lean/bin:${PATH}"
+
 WORKDIR /workspace
 CMD ["/bin/bash"]

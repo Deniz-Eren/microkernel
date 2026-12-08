@@ -13,6 +13,9 @@ you know the core layout rules.
   `microkernel_add_user_dynamic_executable`.
 - `cmake/zlib.cmake`, `cmake/openssl.cmake`, and `cmake/openssh.cmake` compile
   out-of-tree ports for the Ring 3 sysroot.
+- `formal/CMakeLists.txt` builds the Lean 4 `Specs`, `Models`, `Proofs`, and
+  `export-needs` targets strictly out of source into `build/formal/`, emitting
+  `build/formal/needs.json` for Sphinx-Needs (`WDR_0017`, `ADR_0062`).
 - Key build outputs stay in symmetric `build/<arch>/` trees (`build/x86-64/` and
   `build/arm64/`):
   - Kernel ELF: `build/x86-64/kernel.elf` and `build/arm64/kernel.elf`

@@ -31,11 +31,12 @@ coverage views.
 
 - Put comment markers `need:: <ID> [<ID> ...]` near the related code or in the
   module comment block (not in the file header block).
-- Code files refer only to `ARC_`, `ICD_`, or `COMP_` IDs.
-- Test files refer to `VER_` IDs. Each test file must have a minimum of one
-  `VER_` ID.
-- Do not put `SYS_`, `SWR_`, `ADR_`, `BDR_`, `WDR_`, `CNV_`, `TSK_`, or `RDM_`
-  IDs in source code.
+- Code files refer to `ARC_`, `ICD_`, `COMP_`, or fine-grained `SWR_` IDs
+  (`WDR_0017`, `CNV_0001`).
+- Test files and `*Proof.lean` proof files refer to `VER_` IDs. Each test or
+  proof file must have a minimum of one `VER_` ID.
+- Do not put `SYS_`, `ADR_`, `BDR_`, `WDR_`, `CNV_`, `TSK_`, or `RDM_` IDs in
+  source code.
 
 ## Install Dependencies
 
