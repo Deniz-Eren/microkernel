@@ -21,6 +21,23 @@ initial IDs or links.
 :columns: id; title; status; traces as "Traces to"; traces_back as "Traced by"
 ```
 
+### TSK_0268 — Document formal verification methodology and governance
+
+```{task} Document formal verification methodology and governance
+:id: TSK_0268
+:status: done
+:traces: RDM_0014, WDR_0017, ADR_0063, SYS_DOCS_0001, SYS_BOOT_0001
+
+Document the big-picture and detailed formal verification methodology before any
+Lean 4 or C code changes start. Add `docs/00-overview/formal-verification.md`
+with the goal, four verification layers, and vertical Mermaid diagrams. Add
+`docs/60-verification/formal-verification.md` with the `formal/` layout, `.tsv`
+audits, hybrid `SWR_` traceability, QEMU differential tests, and LLVM IR
+lifting. Record `WDR_0017` and `ADR_0063`. Update `docs/20-system/boot.md`,
+`CONVENTIONS.md`, `ROADMAP.md`, and `TASKS.md` ({need}`WDR_0017`,
+{need}`ADR_0063`).
+```
+
 ### TSK_0236 — Harden the ttyserv line discipline for raw-mode timing
 
 ```{task} Harden the ttyserv line discipline for raw-mode timing
@@ -336,7 +353,6 @@ host-to-guest TCP. Verify MMIO, DMA, and interrupt setup against
 raspi4b` and `ipc.net_hostfwd` CTest) ({need}`ADR_0024`, {need}`WDR_0011`,
 {need}`SYS_IPC_0001`, {need}`SYS_LIBC_0001`).
 ```
-
 ### TSK_0206 — Add `tr` and do tests (POSIX.1-2024)
 
 ```{task} Add tr and do tests (POSIX.1-2024)

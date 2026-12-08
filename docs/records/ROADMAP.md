@@ -119,3 +119,30 @@ four-step manual exit gate, then run bare-metal driver development (VideoCore
 Mailbox HDMI framebuffer, PCIe root complex, and VL805 xHCI) through the
 four-step workflow ({need}`WDR_0011`, {need}`ADR_0024`).
 ```
+
+### RDM_0014 — Provable microkernel with Lean 4, QEMU, and LLVM IR proofs
+
+```{roadmap} Provable microkernel with Lean 4, QEMU, and LLVM IR proofs
+---
+id: RDM_0014
+status: open
+traces: >
+  WDR_0017, ADR_0063, BDR_0003, SYS_DOCS_0001, SYS_BOOT_0001, SYS_MEM_0001,
+  SYS_PROC_0001, SYS_IPC_0001, SYS_LIBC_0001
+---
+
+Build a provable implementation of `microkernel` through a top-level `formal/`
+workspace built out-of-source into `build/formal/`. Derive minimal, clean Lean 4
+specifications from the canonical hardware and POSIX.1-2024 reference skills
+(`arm64-bcm2711-hw`, `posix-issue8-os-dev`, `usb-device-host`) and audit
+constants against their `.tsv` manifests. Maintain independent Lean 4 design
+models and C17 implementations with zero-`sorry` refinement proofs in Lean 4.
+
+Use hybrid traceability with top-level Markdown `SWR_` anchors and fine-grained
+Lean-exported `SWR_` tags in `.lean` and `.c` files. Verify runtime behavior
+with Lean-generated test vectors in unmodified QEMU, and close the compiler gap
+with a fail-closed LLVM IR lifter. Start with `kernel/arch/arm64/watchdog.c` as
+Pilot 1. Expand across `arm64` drivers, Ring 0 core, and Ring 3 servers. Also
+cover user space targeting compatibility with interfaces from POSIX.1-2024
+({need}`WDR_0017`, {need}`ADR_0063`, {need}`BDR_0003`).
+```

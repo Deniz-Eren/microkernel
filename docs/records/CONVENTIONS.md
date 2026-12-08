@@ -27,14 +27,17 @@ Each convention shows below a `### CNV_<SUFFIX> — Title` title followed by one
 ```{con} In-code traceability markers
 :id: CNV_0001
 :status: active
-:traces: ADR_0001, WDR_0002
+:traces: ADR_0001, WDR_0002, WDR_0017
 
 Put standalone `need:: <ID>` comments near code or in module docstrings,
 external to the Doxygen header. Tag headers with `ICD_`, source modules with
-`COMP_`, and tests with `VER_`. Do not put `SYS_` or `SWR_` IDs in code. Do not
-refer to temporary `TSK_` or `RDM_` IDs in source code or comments. All active
-`ICD_`, `COMP_`, and automatic `VER_` items must have a `need::` marker. Name
-new POSIX C tests `test_*.c`.
+`COMP_`, and tests with `VER_`. Under {need}`WDR_0017`, fine-grained `SWR_` tags
+from `formal/Specs/` can also appear directly in `.lean` and `.c` files once the
+formal traceability scanner is active.
+
+Do not put `SYS_` IDs in code. Do not refer to temporary `TSK_` or `RDM_` IDs in
+source code or comments. All active `ICD_`, `COMP_`, and automatic `VER_` items
+must have a `need::` marker. Name new POSIX C tests `test_*.c`.
 ```
 
 ### CNV_0002 — Source Text and STE Conventions

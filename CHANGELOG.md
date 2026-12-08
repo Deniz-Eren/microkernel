@@ -31,6 +31,14 @@ a Changelog](https://keepachangelog.com).
 
 ### Added
 
+- Added the formal verification methodology, governance records, and roadmap for
+  building a provable `microkernel` implementation: high-level overview in
+  `docs/00-overview/formal-verification.md`, detailed workflow specification in
+  `docs/60-verification/formal-verification.md`, workflow decision `WDR_0017`,
+  architecture decision `ADR_0063`, hybrid `SWR_` traceability notes in
+  `CNV_0001` and `SWR_BOOT_0007`, roadmap item `RDM_0014`, and follow-on tasks
+  for the Lean 4 toolchain, `kernel/arch/arm64/watchdog.c` Pilot 1, and
+  fail-closed LLVM IR lifting (`TSK_0268`).
 - Added the POSIX.1-2024 `wcwidth` and `wcswidth` interfaces in `<wchar.h>` with
   sorted Unicode range tables and binary search in `libc/src/wcwidth.c` for
   UTF-8 column widths of combining marks, format characters, narrow printable

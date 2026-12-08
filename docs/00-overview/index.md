@@ -9,6 +9,7 @@ decision records for `microkernel`.
 
 context
 codebase-map
+formal-verification
 glossary
 wdr/index
 ```
