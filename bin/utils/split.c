@@ -18,9 +18,10 @@
 
 /* need:: COMP_LIBC_0023 */
 
-#define SPLIT_MAX_SUFFIX 16
+#define SPLIT_MAX_SUFFIX NAME_MAX
 #define SPLIT_DEF_SUFFIX_LEN 2
 #define SPLIT_DEF_LINE_COUNT 1000UL
+#define SPLIT_PATH_BUF 4096u
 
 /* usage() writes the usage diagnostic to stderr. */
 static void usage(void) {
@@ -209,7 +210,7 @@ int main(int argc, char **argv) {
     }
 
     FILE *out = NULL;
-    char path[512] = "";
+    char path[SPLIT_PATH_BUF] = "";
     unsigned long idx = 0ul;
     unsigned long cnt = 0ul;
     int rc = 0;

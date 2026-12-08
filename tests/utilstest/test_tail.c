@@ -152,9 +152,9 @@ static int test_tail_defaults_and_counts(void) {
         expect_run(n8, NULL, 0, "", &r, "-n -0") != 0) {
         return -1;
     }
-    char *nb[] = {"tail", "-n", "1", "/tmp/tail_bin.dat", NULL};
-    if (run_tail(nb, NULL, &r) != 0 || r.status != 0 || r.out_len != 2u ||
-        memcmp(r.out, "d\n", 2u) != 0 || r.err[0] != '\0') {
+    char *nb[] = {"tail", "-n", "2", "/tmp/tail_bin.dat", NULL};
+    if (run_tail(nb, NULL, &r) != 0 || r.status != 0 || r.out_len != 8u ||
+        memcmp(r.out, "a\0b\0c\nd\n", 8u) != 0 || r.err[0] != '\0') {
         printf("[FAIL] tail -n binary st=%d len=%zu\n", r.status, r.out_len);
         return -1;
     }
@@ -185,6 +185,57 @@ static int test_tail_defaults_and_counts(void) {
         return -1;
     }
 
+    /* Multi-chunk (>4096 B) -c +5 must not drop bytes from later chunks. */
+    static char big_in[5000];
+    for (size_t i = 0u; i < sizeof(big_in); i++) {
+        big_in[i] = (char)('a' + (i % 26u));
+    }
+    int lfd = open("/tmp/tail_big.dat", O_WRONLY | O_CREAT | O_TRUNC, 0644u);
+    ssize_t lw = (lfd >= 0) ? write(lfd, big_in, sizeof(big_in)) : -1;
+    int lrc = (lfd >= 0) ? close(lfd) : -1;
+    if (lw != (ssize_t)sizeof(big_in) || lrc != 0) {
+        printf("[FAIL] tail big fixture write failed\n");
+        return -1;
+    }
+    int bp[2] = {-1, -1};
+    if (pipe2(bp, O_CLOEXEC) != 0) {
+        printf("[FAIL] tail big pipe2 failed\n");
+        return -1;
+    }
+    pid_t bpid = fork();
+    if (bpid < 0) {
+        (void)close(bp[0]);
+        (void)close(bp[1]);
+        printf("[FAIL] tail big fork failed\n");
+        return -1;
+    }
+    if (bpid == 0) {
+        (void)dup2(bp[1], STDOUT_FILENO);
+        (void)close(bp[0]);
+        (void)close(bp[1]);
+        char *const bargv[] = {"tail", "-c", "+5", "/tmp/tail_big.dat", NULL};
+        (void)execv("/bin/tail", bargv);
+        _exit(127);
+    }
+    (void)close(bp[1]);
+    static char big_out[5120];
+    size_t blen = 0u;
+    while (blen < sizeof(big_out)) {
+        ssize_t got = read(bp[0], big_out + blen, sizeof(big_out) - blen);
+        if (got <= 0) {
+            break;
+        }
+        blen += (size_t)got;
+    }
+    (void)close(bp[0]);
+    int bst = 0;
+    (void)waitpid(bpid, &bst, 0);
+    if (!WIFEXITED(bst) || WEXITSTATUS(bst) != 0 || blen != 4996u ||
+        memcmp(big_out, big_in + 4u, 4996u) != 0) {
+        printf("[FAIL] tail -c +5 multi-chunk st=0x%x len=%zu\n", bst, blen);
+        return -1;
+    }
+
     printf("[OK] tail utility options, counts, and operands verified\n");
     return 0;
 }
@@ -192,17 +243,17 @@ static int test_tail_defaults_and_counts(void) {
 static int test_tail_options_and_errors(void) {
     struct util_run r = {0};
 
-    if (write_tail_file("/tmp/tail_o.txt", "1\n2\n3\n") != 0) {
+    if (write_tail_file("/tmp/tail_o.txt", "ab\nxyz\n") != 0) {
         return -1;
     }
 
     /* 4. The last -c or -n option wins and repeats take the last value. */
     char *o1[] = {"tail", "-c", "2", "-n", "1", "/tmp/tail_o.txt", NULL};
     char *o2[] = {"tail", "-n", "1", "-c", "2", "/tmp/tail_o.txt", NULL};
-    char *o3[] = {"tail", "-n", "3", "-n", "1", "/tmp/tail_o.txt", NULL};
-    if (expect_run(o1, NULL, 0, "3\n", &r, "-c then -n") != 0 ||
-        expect_run(o2, NULL, 0, "3\n", &r, "-n then -c") != 0 ||
-        expect_run(o3, NULL, 0, "3\n", &r, "repeated -n") != 0) {
+    char *o3[] = {"tail", "-n", "2", "-n", "1", "/tmp/tail_o.txt", NULL};
+    if (expect_run(o1, NULL, 0, "xyz\n", &r, "-c then -n") != 0 ||
+        expect_run(o2, NULL, 0, "z\n", &r, "-n then -c") != 0 ||
+        expect_run(o3, NULL, 0, "xyz\n", &r, "repeated -n") != 0) {
         return -1;
     }
 
@@ -314,6 +365,18 @@ static int test_tail_follow(void) {
         int out_p[2] = {-1, -1};
         int err_p[2] = {-1, -1};
         if (pipe2(out_p, O_CLOEXEC) != 0 || pipe2(err_p, O_CLOEXEC) != 0) {
+            if (out_p[0] >= 0) {
+                (void)close(out_p[0]);
+            }
+            if (out_p[1] >= 0) {
+                (void)close(out_p[1]);
+            }
+            if (err_p[0] >= 0) {
+                (void)close(err_p[0]);
+            }
+            if (err_p[1] >= 0) {
+                (void)close(err_p[1]);
+            }
             printf("[FAIL] tail follow pipe2 failed\n");
             return -1;
         }
@@ -366,6 +429,10 @@ static int test_tail_follow(void) {
         int sig_ok = (n1 == 4 && strncmp(buf1, "one\n", 4) == 0 && n2 == 4 &&
                       strncmp(buf2, "two\n", 4) == 0 && WIFSIGNALED(st) &&
                       WTERMSIG(st) == sig);
+        struct sigaction dfl = {0};
+        dfl.sa_handler = SIG_DFL;
+        sigemptyset(&dfl.sa_mask);
+        (void)sigaction(SIGALRM, &dfl, NULL);
         if (!sig_ok) {
             printf("[FAIL] tail -f regfile sig=%d n1=%ld n2=%ld st=0x%x "
                    "b1='%s' b2='%s'\n",
@@ -378,6 +445,18 @@ static int test_tail_follow(void) {
     int in_p[2] = {-1, -1};
     int out_p[2] = {-1, -1};
     if (pipe2(in_p, O_CLOEXEC) != 0 || pipe2(out_p, O_CLOEXEC) != 0) {
+        if (in_p[0] >= 0) {
+            (void)close(in_p[0]);
+        }
+        if (in_p[1] >= 0) {
+            (void)close(in_p[1]);
+        }
+        if (out_p[0] >= 0) {
+            (void)close(out_p[0]);
+        }
+        if (out_p[1] >= 0) {
+            (void)close(out_p[1]);
+        }
         printf("[FAIL] tail pipe-stdin pipe2 failed\n");
         return -1;
     }
@@ -405,6 +484,10 @@ static int test_tail_follow(void) {
     (void)close(out_p[1]);
     (void)write(in_p[1], "p1\n", 3u);
     (void)close(in_p[1]);
+    struct sigaction sa_pipe = {0};
+    sa_pipe.sa_handler = tail_watchdog;
+    sigemptyset(&sa_pipe.sa_mask);
+    (void)sigaction(SIGALRM, &sa_pipe, NULL);
     g_kill_pid = pid;
     (void)alarm(10);
     char pbuf[32] = {0};
@@ -413,6 +496,10 @@ static int test_tail_follow(void) {
     (void)waitpid(pid, &pst, 0);
     (void)alarm(0);
     g_kill_pid = -1;
+    struct sigaction dfl_pipe = {0};
+    dfl_pipe.sa_handler = SIG_DFL;
+    sigemptyset(&dfl_pipe.sa_mask);
+    (void)sigaction(SIGALRM, &dfl_pipe, NULL);
     (void)close(out_p[0]);
     if (pn != 3 || strncmp(pbuf, "p1\n", 3) != 0 || !WIFEXITED(pst) ||
         WEXITSTATUS(pst) != 0) {
@@ -463,8 +550,11 @@ static int test_tail_follow(void) {
     }
     pid_t fpid = fork();
     if (fpid < 0) {
+        (void)kill(wpid, SIGKILL);
+        (void)waitpid(wpid, NULL, 0);
         (void)close(fout_p[0]);
         (void)close(fout_p[1]);
+        (void)unlink("/tmp/tail_fifo");
         printf("[FAIL] tail fifo reader fork failed\n");
         return -1;
     }
@@ -477,6 +567,10 @@ static int test_tail_follow(void) {
         _exit(127);
     }
     (void)close(fout_p[1]);
+    struct sigaction sa_fifo = {0};
+    sa_fifo.sa_handler = tail_watchdog;
+    sigemptyset(&sa_fifo.sa_mask);
+    (void)sigaction(SIGALRM, &sa_fifo, NULL);
     g_kill_pid = fpid;
     (void)alarm(10);
     char fbuf1[32] = {0};
@@ -490,6 +584,10 @@ static int test_tail_follow(void) {
     (void)waitpid(wpid, &wst2, 0);
     (void)alarm(0);
     g_kill_pid = -1;
+    struct sigaction dfl_fifo = {0};
+    dfl_fifo.sa_handler = SIG_DFL;
+    sigemptyset(&dfl_fifo.sa_mask);
+    (void)sigaction(SIGALRM, &dfl_fifo, NULL);
     (void)close(fout_p[0]);
     (void)unlink("/tmp/tail_fifo");
     int fifo_ok = (g1 == 3 && strncmp(fbuf1, "f1\n", 3) == 0 && g2 == 3 &&
@@ -526,31 +624,36 @@ static int test_tail_environment(void) {
         return -1;
     }
 
-    (void)unlink("/tmp/tail_a.txt");
-    (void)unlink("/tmp/tail_12.txt");
-    (void)unlink("/tmp/tail_empty.txt");
-    (void)unlink("/tmp/tail_nn.txt");
-    (void)unlink("/tmp/tail_bin.dat");
-    (void)unlink("/tmp/tail_o.txt");
-    (void)unlink("/tmp/tail_f.txt");
-    (void)unlink("/tmp/tail_e.txt");
-
     printf("[OK] tail environment, streams, and signal defaults verified\n");
     return 0;
 }
 
 int test_tail_utility(void) {
+    int rc = -1;
     if (test_tail_defaults_and_counts() != 0) {
-        return -1;
+        goto cleanup;
     }
     if (test_tail_options_and_errors() != 0) {
-        return -1;
+        goto cleanup;
     }
     if (test_tail_follow() != 0) {
-        return -1;
+        goto cleanup;
     }
     if (test_tail_environment() != 0) {
-        return -1;
+        goto cleanup;
     }
-    return 0;
+    rc = 0;
+
+cleanup:
+    (void)unlink("/tmp/tail_a.txt");
+    (void)unlink("/tmp/tail_12.txt");
+    (void)unlink("/tmp/tail_empty.txt");
+    (void)unlink("/tmp/tail_nn.txt");
+    (void)unlink("/tmp/tail_bin.dat");
+    (void)unlink("/tmp/tail_big.dat");
+    (void)unlink("/tmp/tail_o.txt");
+    (void)unlink("/tmp/tail_f.txt");
+    (void)unlink("/tmp/tail_e.txt");
+    (void)unlink("/tmp/tail_fifo");
+    return rc;
 }

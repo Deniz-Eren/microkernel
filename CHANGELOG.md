@@ -219,6 +219,14 @@ a Changelog](https://keepachangelog.com).
 
 ### Fixed
 
+- Polished POSIX.1-2024 XCU compatibility, tests, and manuals for `unexpand`,
+  `wc`, `split`, `tail`, and `tr`. Reset `skip` in `tail -c +N` multi-chunk
+  reads, rejected `tr -ds` with one operand, and aligned `tr` case classes by
+  expanded offset. Handled `[c*00]` fillers and allocation guards in `tr`,
+  coalesced mixed space-and-tab runs in `unexpand`, and carried incomplete UTF-8
+  bytes across `wc` chunks. Raised `split -a` to `NAME_MAX`, added `perror()` on
+  `stdout` errors in `unexpand` and `wc`, and added falsifiable regression
+  tests.
 - Hardened the `arm64` EMMC2/SDHCI backend
   (`servers/blkdrv/arch/arm64/emmc2_sdhci.c`) for real BCM2711 hardware.
   Restored `SDHC_PWRCON_3V3_ON` to `0x0F` (3.3 V), switched peripheral barriers

@@ -178,34 +178,53 @@ static void unexpand_line(const char *s, size_t len, int convert_all) {
                 continue;
             }
             size_t pos = col;
-            size_t k = i;
-            while (k < j) {
-                if (s[k] == '\t') {
-                    (void)putchar('\t');
-                    pos = tab_advance(pos);
-                    k++;
-                    continue;
-                }
-                size_t m = k;
-                while (m < j && s[m] == ' ') {
-                    m++;
-                }
-                if (m == j && m - k >= 2u) {
-                    while (pos < e) {
-                        size_t ns = 0u;
-                        if (!next_stop(pos, &ns) || ns > e) {
-                            break;
+            size_t cur = col;
+            size_t pending_spaces = 0u;
+            for (size_t k = i; k < j; k++) {
+                if (s[k] == ' ') {
+                    cur++;
+                    pending_spaces++;
+                    size_t ns = 0u;
+                    if (pending_spaces >= 2u && next_stop(pos, &ns) &&
+                        ns == cur) {
+                        (void)putchar('\t');
+                        pos = cur;
+                        pending_spaces = 0u;
+                    }
+                } else {
+                    size_t target = tab_advance(cur);
+                    size_t ns = 0u;
+                    if (next_stop(pos, &ns) && ns <= target) {
+                        while (next_stop(pos, &ns) && ns <= target) {
+                            (void)putchar('\t');
+                            pos = ns;
+                        }
+                        while (pos < target) {
+                            (void)putchar(' ');
+                            pos++;
+                        }
+                    } else {
+                        while (pos < cur) {
+                            (void)putchar(' ');
+                            pos++;
                         }
                         (void)putchar('\t');
-                        pos = ns;
+                        pos = target;
                     }
+                    cur = target;
+                    pending_spaces = 0u;
                 }
-                size_t target = (m == j) ? e : pos + (m - k);
-                while (pos < target) {
-                    (void)putchar(' ');
-                    pos++;
+            }
+            if (pending_spaces >= 2u) {
+                size_t ns = 0u;
+                while (next_stop(pos, &ns) && ns <= cur) {
+                    (void)putchar('\t');
+                    pos = ns;
                 }
-                k = m;
+            }
+            while (pos < cur) {
+                (void)putchar(' ');
+                pos++;
             }
             col = e;
             i = j;
@@ -307,6 +326,7 @@ int main(int argc, char **argv) {
         }
     }
     if (ferror(stdout) != 0 || fflush(stdout) != 0) {
+        perror("stdout");
         rc = 1;
     }
     return rc;

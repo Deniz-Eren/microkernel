@@ -133,9 +133,17 @@ int test_unexpand_utility(void) {
         goto cleanup;
     }
 
-    /* 6. Existing tabs pass through unchanged past the last stop. */
+    /* 6. Mixed space+tab runs coalesce, and tabs past the last stop stay. */
     char *k1[] = {"unexpand", "-t", "4,8", NULL};
-    if (expect_run(k1, "abcdefgh\t \tX\n", 0, "abcdefgh\t \tX\n", "", &r,
+    if (expect_run(s0, "    \tfoo\n", 0, "\tfoo\n", "", &r,
+                   "4 spaces then tab") != 0 ||
+        expect_run(s0, "        \tfoo\n", 0, "\t\tfoo\n", "", &r,
+                   "8 spaces then tab") != 0 ||
+        expect_run(s0, " \tfoo\n", 0, "\tfoo\n", "", &r,
+                   "single space then tab") != 0 ||
+        expect_run(t2, "a  \t  b\n", 0, "a\t  b\n", "", &r,
+                   "-t 4 mixed inner run") != 0 ||
+        expect_run(k1, "abcdefgh\t \tX\n", 0, "abcdefgh\t \tX\n", "", &r,
                    "tab past last stop") != 0) {
         goto cleanup;
     }

@@ -33,51 +33,58 @@ static void usage(void) {
 /*
  * count_stream() counts lines, words, bytes, and characters on one stream. It
  * counts a line at each '\n' byte and a word between whitespace runs. It
- * decodes characters with mbrtowc() and one persistent mbstate_t, counts an
- * embedded NUL byte as one character, and counts each invalid byte as one
- * character. A single-byte locale decodes bytes one by one, so iswspace()
- * matches the single-byte whitespace classification. An incomplete sequence at
- * a chunk boundary stays in the mbstate_t until the next chunk completes it. It
- * gives 0 on success and -1 on a read error.
+ * decodes characters with mbrtowc() while carrying trailing incomplete bytes
+ * across fread() chunks so an invalid lead byte at a chunk boundary never
+ * swallows the next valid byte. Embedded NUL and invalid bytes each count as
+ * one character. It gives 0 on success and -1 on a read error.
  */
 static int count_stream(FILE *fp, struct wc_counts *cnt) {
-    unsigned char buf[BUFSIZ];
-    mbstate_t st;
-    memset(&st, 0, sizeof st);
+    unsigned char buf[16u + BUFSIZ];
+    size_t carry = 0u;
     int in_word = 0;
-    int pending = 0; /* an incomplete sequence sits in the shift state */
     unsigned long lines = 0;
     unsigned long words = 0;
     unsigned long bytes = 0;
     unsigned long chars = 0;
     for (;;) {
-        size_t got = fread(buf, 1, sizeof buf, fp);
+        size_t got = fread(buf + carry, 1, BUFSIZ, fp);
         bytes += got;
         if (got == 0) {
-            if (pending != 0) {
-                chars++; /* an incomplete sequence at EOF is one character */
+            for (size_t k = 0; k < carry; k++) {
+                chars++;
+                if (!in_word) {
+                    in_word = 1;
+                    words++;
+                }
             }
             break;
         }
+        size_t avail = carry + got;
+        carry = 0u;
         size_t i = 0;
-        while (i < got) {
+        while (i < avail) {
+            mbstate_t st;
+            memset(&st, 0, sizeof st);
             wchar_t wc;
-            size_t r = mbrtowc(&wc, (const char *)(buf + i), got - i, &st);
+            size_t r = mbrtowc(&wc, (const char *)(buf + i), avail - i, &st);
             int valid;
             size_t adv;
-            pending = 0;
             if (r == 0) {
                 adv = 1;
                 wc = L'\0';
                 valid = 1; /* an embedded NUL byte is one character */
             } else if (r == (size_t)-1) {
-                memset(&st, 0, sizeof st);
                 adv = 1;
                 valid = 0; /* one invalid byte counts as one character */
             } else if (r == (size_t)-2) {
-                /* the shift state consumed the rest of this chunk */
-                pending = 1;
-                break;
+                size_t rem = avail - i;
+                if (rem < 16u) {
+                    memmove(buf, buf + i, rem);
+                    carry = rem;
+                    break;
+                }
+                adv = 1;
+                valid = 0;
             } else {
                 adv = r;
                 valid = 1;
@@ -209,6 +216,7 @@ int main(int argc, char **argv) {
         }
     }
     if (ferror(stdout) != 0 || fflush(stdout) != 0) {
+        perror("stdout");
         rc = 1;
     }
     return rc;

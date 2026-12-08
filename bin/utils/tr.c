@@ -32,8 +32,9 @@ typedef struct {
 } byte_vec_t;
 
 typedef struct {
-    int kind; /* 0 = character class, 1 = equivalence class */
-    int idx;  /* class index, or -1 for equivalence classes */
+    int kind;   /* 0 = character class, 1 = equivalence class */
+    int idx;    /* class index, or -1 for equivalence classes */
+    size_t pos; /* expanded start offset in the set */
 } set_tok_t;
 
 typedef struct {
@@ -50,6 +51,10 @@ static int bv_reserve(byte_vec_t *v, size_t need) {
     }
     size_t ncap = (v->cap == 0u) ? 64u : v->cap;
     while (ncap < need) {
+        if (ncap > SIZE_MAX / 2u) {
+            ncap = need;
+            break;
+        }
         ncap *= 2u;
     }
     uint8_t *nd = (uint8_t *)realloc(v->data, ncap);
@@ -75,6 +80,10 @@ static int tok_push(tok_list_t *t, set_tok_t item) {
         return 0;
     }
     if (t->len >= t->cap) {
+        if (t->cap > SIZE_MAX / (2u * sizeof(*t->items))) {
+            g_err = "out of memory";
+            return -1;
+        }
         size_t ncap = (t->cap == 0u) ? 8u : (t->cap * 2u);
         set_tok_t *ni = (set_tok_t *)realloc(t->items, ncap * sizeof(*ni));
         if (!ni) {
@@ -237,10 +246,11 @@ static int expand_set(const char *spec, byte_vec_t *v, size_t target_len,
                         g_err = "character class not allowed in string2";
                         return -1;
                     }
+                    size_t start_pos = v->len;
                     if (append_class(v, idx) != 0) {
                         return -1;
                     }
-                    if (tok_push(toks, (set_tok_t){0, idx}) != 0) {
+                    if (tok_push(toks, (set_tok_t){0, idx, start_pos}) != 0) {
                         return -1;
                     }
                     p = end + 2;
@@ -265,10 +275,11 @@ static int expand_set(const char *spec, byte_vec_t *v, size_t target_len,
                         g_err = "equivalence class not allowed in string2";
                         return -1;
                     }
+                    size_t start_pos = v->len;
                     if (bv_push(v, ec) != 0) {
                         return -1;
                     }
-                    if (tok_push(toks, (set_tok_t){1, -1}) != 0) {
+                    if (tok_push(toks, (set_tok_t){1, -1, start_pos}) != 0) {
                         return -1;
                     }
                     p = q + 2;
@@ -287,7 +298,7 @@ static int expand_set(const char *spec, byte_vec_t *v, size_t target_len,
                 }
                 if (*q == '*') {
                     q++;
-                    if (*q == ']' || (*q == '0' && q[1] == ']')) {
+                    if (*q == ']') {
                         if (filler_seen) {
                             g_err = "only one repeat filler is allowed";
                             return -1;
@@ -295,7 +306,7 @@ static int expand_set(const char *spec, byte_vec_t *v, size_t target_len,
                         filler_seen = 1;
                         fill_char = xch;
                         fill_pos = v->len;
-                        p = q + 1u + ((*q == ']') ? 0u : 1u);
+                        p = q + 1u;
                         continue;
                     }
                     int base = (*q == '0') ? 8 : 10;
@@ -322,9 +333,19 @@ static int expand_set(const char *spec, byte_vec_t *v, size_t target_len,
                         g_err = "invalid repeat notation";
                         return -1;
                     }
-                    for (size_t k = 0u; k < rep; k++) {
-                        if (bv_push(v, xch) != 0) {
+                    if (rep == 0u) {
+                        if (filler_seen) {
+                            g_err = "only one repeat filler is allowed";
                             return -1;
+                        }
+                        filler_seen = 1;
+                        fill_char = xch;
+                        fill_pos = v->len;
+                    } else {
+                        for (size_t k = 0u; k < rep; k++) {
+                            if (bv_push(v, xch) != 0) {
+                                return -1;
+                            }
                         }
                     }
                     p = s + 1;
@@ -364,6 +385,13 @@ static int expand_set(const char *spec, byte_vec_t *v, size_t target_len,
                 v->len - fill_pos);
         memset(v->data + fill_pos, fill_char, pad);
         v->len += pad;
+        if (toks != NULL) {
+            for (size_t i = 0u; i < toks->len; i++) {
+                if (toks->items[i].pos >= fill_pos) {
+                    toks->items[i].pos += pad;
+                }
+            }
+        }
     }
     return 0;
 }
@@ -397,8 +425,8 @@ int main(int argc, char **argv) {
     int trans = (!opt_d && rem == 2);
     int set_err = 0;
     if (rem < 1 || (opt_d && !opt_s && rem != 1) ||
-        (!opt_d && !opt_s && rem != 2) ||
-        ((opt_d || opt_s) && (rem < 1 || rem > 2))) {
+        (opt_d && opt_s && rem != 2) || (!opt_d && !opt_s && rem != 2) ||
+        (!opt_d && opt_s && (rem < 1 || rem > 2))) {
         (void)fprintf(stderr, "tr: invalid operand count\n");
         return 1;
     }
@@ -437,11 +465,22 @@ int main(int argc, char **argv) {
                 goto done;
             }
             for (size_t i = 0u; i < t2.len; i++) {
-                int want = (i < t1.len && t1.items[i].idx == TR_CLASS_LOWER)
-                               ? TR_CLASS_UPPER
-                               : TR_CLASS_LOWER;
-                if (i >= t1.len || t1.items[i].kind != 0 ||
-                    t2.items[i].idx != want) {
+                if (opt_c) {
+                    g_err = "case class not allowed with -c or -C";
+                    set_err = 1;
+                    goto done;
+                }
+                int want = (t2.items[i].idx == TR_CLASS_LOWER) ? TR_CLASS_UPPER
+                                                               : TR_CLASS_LOWER;
+                int matched = 0;
+                for (size_t j = 0u; j < t1.len; j++) {
+                    if (t1.items[j].kind == 0 && t1.items[j].idx == want &&
+                        t1.items[j].pos == t2.items[i].pos) {
+                        matched = 1;
+                        break;
+                    }
+                }
+                if (!matched) {
                     g_err = "case class not aligned with string1";
                     set_err = 1;
                     goto done;

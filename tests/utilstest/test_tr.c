@@ -204,6 +204,7 @@ static int test_tr_translate_escapes_classes(void) {
     char *c10[] = {"tr", "[:graph:]", "x", NULL};
     char *c11[] = {"tr", "[:print:]", "x", NULL};
     char *c12[] = {"tr", "[=a=]", "X", NULL};
+    char *c13[] = {"tr", "[:lower:][:upper:]", "a-z[:lower:]", NULL};
     if (expect_tr(c1, "abc123", 0, "ABC123", 0, "lower to upper") != 0 ||
         expect_tr(c2, "a1b2", 0, "a#b#", 0, "digit") != 0 ||
         expect_tr(c3, " a\tb\n", 0, "_a_b_", 0, "space") != 0 ||
@@ -215,7 +216,8 @@ static int test_tr_translate_escapes_classes(void) {
         expect_tr(c9, "a\n\tb", 0, "a..b", 0, "cntrl") != 0 ||
         expect_tr(c10, "a \n", 0, "x \n", 0, "graph") != 0 ||
         expect_tr(c11, "a\n ", 0, "x\nx", 0, "print") != 0 ||
-        expect_tr(c12, "ab", 0, "Xb", 0, "equivalence") != 0) {
+        expect_tr(c12, "ab", 0, "Xb", 0, "equivalence") != 0 ||
+        expect_tr(c13, "aB", 0, "ab", 0, "aligned second class") != 0) {
         return -1;
     }
 
@@ -230,6 +232,7 @@ static int test_tr_repeats_delete_squeeze(void) {
     char *r3[] = {"tr", "a-c", "[\\n*2]y", NULL};
     char *r4[] = {"tr", "a-e", "[x*]z", NULL};
     char *r5[] = {"tr", "a-e", "[x*0]z", NULL};
+    char *r5b[] = {"tr", "a-e", "[x*00]z", NULL};
     char *r6[] = {"tr", "[a*3]", "x", NULL};
     if (expect_tr(r1, "abc", 0, "xyy", 0, "[x*1] repeat") != 0 ||
         expect_tr(r2, "abcdefghijk", 0, "xxxxxxxxqqq", 0, "octal [x*010]") !=
@@ -237,6 +240,8 @@ static int test_tr_repeats_delete_squeeze(void) {
         expect_tr(r3, "abc", 0, "\n\ny", 0, "escaped [\\n*2]") != 0 ||
         expect_tr(r4, "abcde", 0, "xxxxz", 0, "[x*] with suffix") != 0 ||
         expect_tr(r5, "abcde", 0, "xxxxz", 0, "[x*0] with suffix") != 0 ||
+        expect_tr(r5b, "abcde", 0, "xxxxz", 0, "[x*00] octal zero filler") !=
+            0 ||
         expect_tr(r6, "*3", 0, "xx", 0, "string1 repeat literal") != 0) {
         return -1;
     }
@@ -284,15 +289,10 @@ static int test_tr_closed_stdout(void) {
         _exit(127);
     }
     (void)close(in_p[0]);
-    ssize_t w = write(in_p[1], "abc", 3u);
+    (void)write(in_p[1], "abc", 3u);
     (void)close(in_p[1]);
-    if (w != 3) {
-        printf("[FAIL] tr closed-stdout input write failed\n");
-        return -1;
-    }
     int st = 0;
-    (void)waitpid(pid, &st, 0);
-    if (!WIFEXITED(st) || WEXITSTATUS(st) != 1) {
+    if (waitpid(pid, &st, 0) != pid || !WIFEXITED(st) || WEXITSTATUS(st) != 1) {
         printf("[FAIL] tr closed-stdout status st=0x%x\n", st);
         return -1;
     }
@@ -347,14 +347,29 @@ static int test_tr_complement_errors(void) {
     char *x13[] = {"tr", "a", "", NULL};
     char *x14[] = {"tr", "a", "\\400", NULL};
     char *x15[] = {"tr", "a", "[x*268435457]", NULL};
-    char *const *bad[] = {x1, x2,  x3,  x4,  x5,  x6,  x7, x8,
-                          x9, x10, x11, x12, x13, x14, x15};
-    static const char *bad_what[] = {
-        "bad option",        "no operands",        "one operand",
-        "three operands",    "-d two operands",    "descending range",
-        "unknown class",     "class in string2",   "same case classes",
-        "missing case pair", "bad repeat count",   "duplicate filler",
-        "empty string2",     "octal out of range", "repeat count overflow"};
+    char *x16[] = {"tr", "-ds", "a", NULL};
+    char *x17[] = {"tr", "x[:lower:]", "[:upper:]", NULL};
+    char *x18[] = {"tr", "-c", "[:lower:]", "[:upper:]", NULL};
+    char *const *bad[] = {x1,  x2,  x3,  x4,  x5,  x6,  x7,  x8,  x9,
+                          x10, x11, x12, x13, x14, x15, x16, x17, x18};
+    static const char *bad_what[] = {"bad option",
+                                     "no operands",
+                                     "one operand",
+                                     "three operands",
+                                     "-d two operands",
+                                     "descending range",
+                                     "unknown class",
+                                     "class in string2",
+                                     "same case classes",
+                                     "missing case pair",
+                                     "bad repeat count",
+                                     "duplicate filler",
+                                     "empty string2",
+                                     "octal out of range",
+                                     "repeat count overflow",
+                                     "-ds one operand",
+                                     "misaligned case class offset",
+                                     "-c with case class in string2"};
     for (size_t i = 0u; i < sizeof(bad) / sizeof(bad[0]); i++) {
         if (expect_tr((char *const *)bad[i], NULL, 1, "", 1, bad_what[i]) !=
             0) {

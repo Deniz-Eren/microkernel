@@ -180,6 +180,7 @@ static int stream_from_start(int fd, int byte_mode, size_t count) {
                 copying = (skip == 0u);
             } else {
                 off = skip;
+                skip = 0u;
                 copying = 1;
             }
         } else {

@@ -100,7 +100,16 @@ int test_wc_utility(void) {
     chunk[511] = '\xC3';
     chunk[512] = '\xA9';
     chunk[513] = '\n';
-    if (write_wc_bin_file("/tmp/wc_chunk.txt", chunk, sizeof(chunk)) != 0) {
+    char bad_chunk[515];
+    memset(bad_chunk, 'a', 511u);
+    bad_chunk[511] = '\xE4';
+    bad_chunk[512] = '\n';
+    bad_chunk[513] = 'b';
+    bad_chunk[514] = '\n';
+    if (write_wc_bin_file("/tmp/wc_chunk.txt", chunk, sizeof(chunk)) != 0 ||
+        write_wc_bin_file("/tmp/wc_badchunk.txt", bad_chunk,
+                          sizeof(bad_chunk)) != 0 ||
+        write_wc_bin_file("/tmp/wc_trunceof.txt", "\xC3", 1u) != 0) {
         goto cleanup;
     }
 
@@ -193,14 +202,21 @@ int test_wc_utility(void) {
         goto cleanup;
     }
 
-    /* 8. A multibyte sequence split across fread() chunks decodes once. */
+    /* 8. Chunk-boundary valid, invalid, and EOF-truncated UTF-8 decode. */
     (void)setenv("LC_ALL", "C.UTF-8", 1);
     char *k1[] = {"wc", "/tmp/wc_chunk.txt", NULL};
     char *k2[] = {"wc", "-m", "/tmp/wc_chunk.txt", NULL};
-    int chunk_ok = (expect_run(k1, NULL, 0, "1 1 514 /tmp/wc_chunk.txt\n", "",
-                               &r, "chunk default") == 0 &&
-                    expect_run(k2, NULL, 0, "513 /tmp/wc_chunk.txt\n", "", &r,
-                               "chunk -m") == 0);
+    char *k3[] = {"wc", "-lwm", "/tmp/wc_badchunk.txt", NULL};
+    char *k4[] = {"wc", "-lwm", "/tmp/wc_trunceof.txt", NULL};
+    int chunk_ok =
+        (expect_run(k1, NULL, 0, "1 1 514 /tmp/wc_chunk.txt\n", "", &r,
+                    "chunk default") == 0 &&
+         expect_run(k2, NULL, 0, "513 /tmp/wc_chunk.txt\n", "", &r,
+                    "chunk -m") == 0 &&
+         expect_run(k3, NULL, 0, "2 2 515 /tmp/wc_badchunk.txt\n", "", &r,
+                    "bad lead before newline across chunk") == 0 &&
+         expect_run(k4, NULL, 0, "0 1 1 /tmp/wc_trunceof.txt\n", "", &r,
+                    "truncated UTF-8 at EOF") == 0);
     (void)unsetenv("LC_ALL");
     if (!chunk_ok) {
         goto cleanup;
@@ -348,6 +364,8 @@ cleanup:
     (void)unlink("/tmp/wc_u8m.txt");
     (void)unlink("/tmp/wc_nul.bin");
     (void)unlink("/tmp/wc_chunk.txt");
+    (void)unlink("/tmp/wc_badchunk.txt");
+    (void)unlink("/tmp/wc_trunceof.txt");
     if (in_dd) {
         (void)chdir(saved_cwd);
     }

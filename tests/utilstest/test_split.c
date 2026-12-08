@@ -251,12 +251,15 @@ int test_split_utility(void) {
         goto cleanup;
     }
 
-    /* 5. -a 1 and -a 3 set the suffix width. */
+    /* 5. -a 1, -a 3, -a 17, -b 1m, and NAME_MAX prefix check work. */
     if (sweep_split_work(1) != 0) {
         goto cleanup;
     }
     char *w1[] = {"split", "-a", "1", "-l", "1", "in_a.txt", "w1", NULL};
     char *w3[] = {"split", "-a", "3", "-l", "1", "in_a.txt", "w3", NULL};
+    char *w17[] = {"split", "-a", "17", "-l", "1", "in_a.txt", "p", NULL};
+    char *m1[] = {"split", "-b", "1m", "in_2k.bin", "mb", NULL};
+    char *nm[] = {"split", "-a", "255", "in_a.txt", "xx", NULL};
     if (expect_ok(w1, NULL, &r, "-a 1") != 0 ||
         expect_chunk("w1a", "a\n", 2u) != 0 ||
         expect_chunk("w1b", "b\n", 2u) != 0 ||
@@ -264,7 +267,12 @@ int test_split_utility(void) {
         expect_ok(w3, NULL, &r, "-a 3") != 0 ||
         expect_chunk("w3aaa", "a\n", 2u) != 0 ||
         expect_chunk("w3aab", "b\n", 2u) != 0 ||
-        expect_chunk("w3aac", "c\n", 2u) != 0 || expect_absent("w3aad") != 0) {
+        expect_chunk("w3aac", "c\n", 2u) != 0 || expect_absent("w3aad") != 0 ||
+        expect_ok(w17, NULL, &r, "-a 17") != 0 ||
+        expect_chunk("paaaaaaaaaaaaaaaaa", "a\n", 2u) != 0 ||
+        expect_ok(m1, NULL, &r, "-b 1m") != 0 ||
+        expect_chunk("mbaa", bin2k, 2048u) != 0 || expect_absent("mbab") != 0 ||
+        expect_err_diag(nm, NULL, &r, "NAME_MAX prefix overflow") != 0) {
         goto cleanup;
     }
 

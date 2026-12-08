@@ -6,7 +6,7 @@ Translate, squeeze, or delete characters from standard input.
 
 ```sh
 tr [-c | -C] [-s] string1 string2
-tr -s [-c | -C] string1 [string2]
+tr -s [-c | -C] string1
 tr -d [-c | -C] string1
 tr -ds [-c | -C] string1 string2
 ```
