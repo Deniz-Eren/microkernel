@@ -856,3 +856,21 @@ option, `-c` with `-m`, missing file, directory operand, and closed-stdout
 errors. It also covers the `V1_chap08` environment variables and inherited
 signal dispositions ({need}`SWR_LIBC_0061`).
 ```
+
+```{ver} Test of the POSIX.1-2024 XCU split utility in QEMU
+:id: VER_LIBC_0060
+:status: active
+:tags: integration
+:verifies: SWR_LIBC_0062
+
+The QEMU test harness starts `utilstest` (`tests/utilstest/test_split.c`). This
+test does a check of the default 1000-line split and the `-l` line split with a
+trailing partial line. It covers the `-b` byte split with exact sizes, the `k`
+multiplier, and embedded NUL bytes. It also covers the `-a` suffix widths and
+suffix exhaustion with status `1`.
+
+The test also covers empty input, `stdin`, the `-` operand, `--`, custom
+prefixes, option, operand, missing file, directory, and write errors. It also
+covers the `V1_chap08` environment variables and inherited signal dispositions
+({need}`SWR_LIBC_0062`).
+```

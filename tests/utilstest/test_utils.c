@@ -2258,5 +2258,8 @@ int main(void) {
     if (test_wc_utility() != 0) {
         return 1;
     }
+    if (test_split_utility() != 0) {
+        return 1;
+    }
     return 0;
 }

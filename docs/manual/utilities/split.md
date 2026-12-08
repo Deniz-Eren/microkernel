@@ -1,47 +1,74 @@
 # split
 
-Split a file into fixed-size pieces.
+Split a file into pieces.
 
 ## Synopsis
 
 ```sh
-split [-a suffix_len] [-l line_count | -b bytes] [file [prefix]]
+split [-a suffix_length] [-l line_count | -b n[k|m]] [file [name]]
 ```
 
 ## Description
 
-`split` divides an input file into sequential output files of fixed line count
-(default `1000` lines) or fixed byte size.
+`split` reads an input file and writes zero or more output files. Each output
+file gets a unique suffix of lowercase letters in a base-26 digit system. The
+default size of each output file is `1000` lines. The `-b` or `-l` option sets
+the output size.
+
+By default, `split` names the output files `x` followed by a two-character
+suffix that starts with `aa`. An empty input creates no output file and is not
+an error. The asynchronous events follow the default behavior.
 
 ## Options
 
-- `-a suffix_len`: Use `suffix_len` alphabetic characters for suffixes (default
-  `2`).
-- `-b bytes`: Split into pieces of `bytes` size (supports `k` and `m` suffixes).
-- `-l line_count`: Split into pieces of `line_count` lines.
+| Option | Behavior |
+| --- | --- |
+| `-a suffix_length` | Use `suffix_length` letters per suffix, default two |
+| `-b n[k\|m]` | Split into pieces of `n` bytes, or with `k` or `m` scaled |
+| `-l line_count` | Split into pieces of `line_count` lines, default 1000 |
+| `--` | End option processing |
+
+The `k` multiplier scales by 1024 and the `m` multiplier scales by 1048576. The
+`-b` and `-l` options exclude each other. The option-arguments are positive
+decimal integers. If the input needs more files than the suffix length allows,
+`split` writes a diagnostic and exits with status `1`. It keeps the files with
+valid suffixes.
 
 ## Operands
 
-`file` is the input path (default `stdin`). `prefix` sets the output name prefix
-(default `x`).
+`file` is the input path. `split` reads `stdin` when it has no operand, and a
+`-` operand selects `stdin`. `name` sets the output file name prefix and
+defaults to `x`. The prefix basename plus the suffix length must not exceed
+`NAME_MAX` bytes.
 
 ## Environment
 
-Uses no custom environment variables in the current build.
+`split` calls `setlocale(LC_ALL, "")` to honor `LANG`, `LC_ALL`, `LC_CTYPE`, and
+`LC_MESSAGES`. `split` defines no message catalogs.
 
 ## Input and Output
 
-Creates numbered output files and writes errors to `stderr`.
+`split` reads only the input file or `stdin`. A final line without a newline
+stays in the last output file. In `-b` mode, `split` copies binary bytes without
+change. `stdout` stays unused. `stderr` carries the usage diagnostic for bad
+options and the `perror()` diagnostic for input and output errors.
 
 ## Exit Status
 
-`0` on success. Non-zero on invalid options or I/O errors.
+| Value | Meaning |
+| --- | --- |
+| `0` | All input was processed successfully |
+| `1` | An option, operand, name, suffix, or I/O error occurred |
 
 ## Examples
 
 ```sh
-split -l 100 /tmp/log.txt /tmp/chunk_
+split -l 2 /tmp/a.txt chunk
+split -b 1k /tmp/big.bin part
 ```
+
+The first example splits `/tmp/a.txt` into two-line files with the `chunk`
+prefix. The second example splits `/tmp/big.bin` into 1024-byte files.
 
 ## See Also
 

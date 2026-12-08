@@ -865,6 +865,25 @@ the `V1_chap08` environment variables. The exit status must be `0` on success
 and `>0` on any error ({need}`SYS_LIBC_0001`).
 ```
 
+```{swr} Give the POSIX.1-2024 XCU split utility
+:id: SWR_LIBC_0062
+:status: active
+:posix: XCU/split
+:derives: SYS_LIBC_0001
+:traces: BDR_0003
+
+User space must give the isolated Ring 3 `split` utility. It must divide an
+input into output files of the `-l` line count or the `-b` byte size with `k`
+and `m` multipliers. The `-a` option must set the lowercase base-26 suffix width
+and the default suffix length must be two.
+
+An empty input must create no output file and a final partial line must stay in
+the last output file. The utility must support `stdin` through the `-` operand
+and reject a prefix that exceeds the name limit. It must honor the `V1_chap08`
+environment variables. The exit status must be `0` on success and `>0` on any
+error ({need}`SYS_LIBC_0001`).
+```
+
 [xbd-13]:
   https://pubs.opengroup.org/onlinepubs/9799919799/basedefs/V1_chap13.html
 [xbd-14]:

@@ -22,6 +22,14 @@ a Changelog](https://keepachangelog.com).
 
 ### Added
 
+- Added the POSIX.1-2024 XCU `split` test suite (`tests/utilstest/test_split.c`)
+  with default and `-l` line splits, trailing partial lines, `-b` byte splits
+  with the `k` multiplier, embedded NUL bytes, `-a` suffix widths, suffix
+  exhaustion, empty input, operand, error, environment, and signal checks under
+  `SWR_LIBC_0062` and `VER_LIBC_0060`, and upgraded `split` toward full
+  interface compatibility with the XCU specification with locale initialization,
+  the standard usage diagnostic, strict numeric validation with overflow checks,
+  name-length checks, and read and write error checks (`TSK_0193`).
 - Added the POSIX.1-2024 XCU `wc` test suite (`tests/utilstest/test_wc.c`) with
   default, `-l`, `-w`, `-c`, and `-m` reports, combined options, empty and NUL
   binary input, UTF-8 character counts, chunk-boundary decoding, operand, error,
