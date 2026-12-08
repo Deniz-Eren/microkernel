@@ -145,11 +145,136 @@ def check_no_sorry(src_root: Path) -> list[str]:
 def check_source_clean(src_root: Path) -> list[str]:
     """Fail if Lake caches or generated files entered `formal/`."""
     errors: list[str] = []
-    for forbidden in (".lake", "lake-manifest.json", "needs.json"):
+    for forbidden in (
+        ".lake",
+        "lake-manifest.json",
+        "needs.json",
+        "watchdog_vectors.h",
+    ):
         if (src_root / forbidden).exists():
             errors.append(
                 f"build artifact must not exist in source tree: "
                 f"formal/{forbidden}"
+            )
+    return errors
+
+
+def _parse_lean_int_defs(lean_path: Path) -> dict[str, int]:
+    """Extract numeric `def <name> : ... := <expr>` constants from Lean."""
+    defs: dict[str, int] = {}
+    pat_lit = re.compile(
+        r"^\s*def\s+([A-Za-z0-9_]+)\s*:\s*(?:BitVec\s+\d+|Nat)\s*:=\s*"
+        r"(0x[0-9A-Fa-f]+|\d+)(?:#\d+)?\s*$"
+    )
+    pat_shl = re.compile(
+        r"^\s*def\s+([A-Za-z0-9_]+)\s*:\s*BitVec\s+\d+\s*:=\s*"
+        r"(0x[0-9A-Fa-f]+|\d+)(?:#\d+)?\s*<<<\s*(\d+)\s*$"
+    )
+    pat_add = re.compile(
+        r"^\s*def\s+([A-Za-z0-9_]+)\s*:\s*BitVec\s+\d+\s*:=\s*"
+        r"([A-Za-z0-9_]+)\s*\+\s*([A-Za-z0-9_]+)\s*$"
+    )
+    stripped = _strip_lean_comments_and_strings(
+        lean_path.read_text(encoding="utf-8")
+    )
+    for line in stripped.splitlines():
+        m = pat_lit.match(line)
+        if m:
+            defs[m.group(1)] = int(m.group(2), 0)
+            continue
+        m = pat_shl.match(line)
+        if m:
+            defs[m.group(1)] = int(m.group(2), 0) << int(m.group(3), 10)
+            continue
+        m = pat_add.match(line)
+        if m and m.group(2) in defs and m.group(3) in defs:
+            defs[m.group(1)] = defs[m.group(2)] + defs[m.group(3)]
+    return defs
+
+
+def _parse_manifest_tsv(tsv_path: Path) -> dict[str, str]:
+    """Map identifier -> factual_value from `arm64-bcm2711-manifest.tsv`."""
+    rows: dict[str, str] = {}
+    for line in tsv_path.read_text(encoding="utf-8").splitlines():
+        if not line or line.startswith("#"):
+            continue
+        cols = line.split("\t")
+        if len(cols) >= 6:
+            rows[cols[2]] = cols[5]
+    return rows
+
+
+def check_manifest_audit(src_root: Path, manifest_tsv: Path) -> list[str]:
+    """Verify `formal/Specs/Bcm2711/PmWatchdog.lean` against `.tsv` manifest."""
+    errors: list[str] = []
+    spec_path = src_root / "Specs" / "Bcm2711" / "PmWatchdog.lean"
+    if not spec_path.is_file():
+        return [f"missing Lean spec: {spec_path}"]
+    if not manifest_tsv.is_file():
+        return [f"missing manifest TSV: {manifest_tsv}"]
+
+    defs = _parse_lean_int_defs(spec_path)
+    rows = _parse_manifest_tsv(manifest_tsv)
+
+    required_rows = ("BCM2711_PM_BASE", "BCM2711_PM_RSTC", "BCM2711_PM_WDOG")
+    for ident in required_rows:
+        if ident not in rows:
+            errors.append(f"manifest missing row '{ident}'")
+    if errors:
+        return errors
+
+    pm_base_exp = int(rows["BCM2711_PM_BASE"].split(",")[0], 0)
+    rstc_parts = rows["BCM2711_PM_RSTC"].split(",")
+    rstc_addr_exp = int(rstc_parts[0], 0)
+    rstc_kv = dict(p.split("=", 1) for p in rstc_parts[1:] if "=" in p)
+    pwd_exp = int(rstc_kv["PM_PASSWORD"], 0)
+    full_reset_exp = int(rstc_kv["WRCFG_FULL_RESET"], 0)
+
+    wdog_row = rows["BCM2711_PM_WDOG"]
+    wdog_parts = wdog_row.split(",")
+    wdog_addr_exp = int(wdog_parts[0], 0)
+    tps_match = re.search(r"(\d+)_ticks_per_sec", wdog_row)
+    max_match = re.search(r"max_20bit=(0x[0-9A-Fa-f]+)", wdog_row)
+    if not tps_match or not max_match:
+        return ["manifest BCM2711_PM_WDOG missing tick rate or max_20bit"]
+    tps_exp = int(tps_match.group(1), 10)
+    max_ticks_exp = int(max_match.group(1), 0)
+
+    required_defs = (
+        "pmBase",
+        "pmRstcOffset",
+        "pmWdogOffset",
+        "pmRstcAddr",
+        "pmWdogAddr",
+        "pmPassword",
+        "pmRstcWrcfgFullReset",
+        "pmWdogTicksPerSec",
+        "pmWdogMaxTicks",
+    )
+    for name in required_defs:
+        if name not in defs:
+            errors.append(f"PmWatchdog.lean missing constant '{name}'")
+    if errors:
+        return errors
+
+    rstc_actual = defs["pmBase"] + defs["pmRstcOffset"]
+    wdog_actual = defs["pmBase"] + defs["pmWdogOffset"]
+    checks = [
+        ("pmBase", defs["pmBase"], pm_base_exp),
+        ("pmBase + pmRstcOffset", rstc_actual, rstc_addr_exp),
+        ("pmBase + pmWdogOffset", wdog_actual, wdog_addr_exp),
+        ("pmRstcAddr", defs["pmRstcAddr"], rstc_addr_exp),
+        ("pmWdogAddr", defs["pmWdogAddr"], wdog_addr_exp),
+        ("pmPassword", defs["pmPassword"], pwd_exp),
+        ("pmRstcWrcfgFullReset", defs["pmRstcWrcfgFullReset"], full_reset_exp),
+        ("pmWdogTicksPerSec", defs["pmWdogTicksPerSec"], tps_exp),
+        ("pmWdogMaxTicks", defs["pmWdogMaxTicks"], max_ticks_exp),
+    ]
+    for label, actual, expected in checks:
+        if actual != expected:
+            errors.append(
+                f"PmWatchdog.lean {label} = {hex(actual)} does not match "
+                f"manifest value {hex(expected)}"
             )
     return errors
 
@@ -168,11 +293,17 @@ def main(argv: list[str] | None = None) -> int:
     p_clean = sub.add_parser("source-clean")
     p_clean.add_argument("src_root", type=Path)
 
+    p_audit = sub.add_parser("manifest-audit")
+    p_audit.add_argument("src_root", type=Path)
+    p_audit.add_argument("manifest_tsv", type=Path)
+
     args = parser.parse_args(argv)
     if args.cmd == "needs":
         errors = check_needs_json(args.path)
     elif args.cmd == "no-sorry":
         errors = check_no_sorry(args.src_root)
+    elif args.cmd == "manifest-audit":
+        errors = check_manifest_audit(args.src_root, args.manifest_tsv)
     else:
         errors = check_source_clean(args.src_root)
 

@@ -55,8 +55,8 @@ appears, and fails on QEMU errors, timeouts, or missing lines.
 """
 
 # need:: VER_BOOT_0005 VER_BOOT_0006 VER_BOOT_0008 VER_BOOT_0009 VER_BOOT_0010
-# need:: VER_BOOT_0011 VER_BOOT_0012 VER_IPC_0017 VER_IPC_0018 VER_IPC_0019
-# need:: VER_MEM_0005 VER_PROC_0012
+# need:: VER_BOOT_0011 VER_BOOT_0012 VER_BOOT_0014 VER_IPC_0017 VER_IPC_0018
+# need:: VER_IPC_0019 VER_MEM_0005 VER_PROC_0012
 
 from __future__ import annotations
 
@@ -73,6 +73,7 @@ from pathlib import Path
 # Ordered regex expectations anchored to [OK] lines and boot banners.
 EXPECTATIONS = (
     r"\[microkernel\] Microkernel \(arm64, ARM64\) booting",
+    r"\[OK\] arm64 PM watchdog Lean differential vectors verified \(8 cases\)",
     r"\[OK\] arm64 PM watchdog armed",
     r"\[OK\] arm64 higher-half kernel image verified",
     r"\[OK\] arm64 W\^X VMSAv8-64 maps verified",

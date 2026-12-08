@@ -284,6 +284,39 @@ class TagScanTests(unittest.TestCase):
                 else:
                     os.environ["MICROKERNEL_FORMAL_NEEDS_JSON"] = old_env
 
+    def test_manifest_audit_detects_constant_drift(self) -> None:
+        formal_tools = ROOT / "formal" / "Tools"
+        if str(formal_tools) not in sys.path:
+            sys.path.insert(0, str(formal_tools))
+        from check_formal import check_manifest_audit  # noqa: PLC0415
+
+        manifest = (
+            ROOT
+            / "docs"
+            / "skills"
+            / "arm64-bcm2711-hw"
+            / "references"
+            / "arm64-bcm2711-manifest.tsv"
+        )
+        self.assertEqual(check_manifest_audit(ROOT / "formal", manifest), [])
+
+        with tempfile.TemporaryDirectory() as tmp:
+            fake_formal = Path(tmp)
+            spec_dir = fake_formal / "Specs" / "Bcm2711"
+            spec_dir.mkdir(parents=True)
+            orig = (
+                ROOT / "formal" / "Specs" / "Bcm2711" / "PmWatchdog.lean"
+            ).read_text(encoding="utf-8")
+            drifted = orig.replace("0x5A000000#32", "0x5B000000#32").replace(
+                "0x000FFFFF#32", "0x0007FFFF#32"
+            ).replace(
+                "def pmRstcAddr : BitVec 64 := pmBase + pmRstcOffset",
+                "def pmRstcAddr : BitVec 64 := 0xDEADBEEF#64",
+            )
+            (spec_dir / "PmWatchdog.lean").write_text(drifted, encoding="utf-8")
+            errors = check_manifest_audit(fake_formal, manifest)
+            self.assertEqual(len(errors), 3)
+
 
 if __name__ == "__main__":
     unittest.main()

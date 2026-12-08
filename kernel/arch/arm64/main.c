@@ -32,6 +32,7 @@
 #include <sys/signal.h>
 #include "../../core/channel.h"
 #include "arm64.h"
+#include <watchdog_vectors.h>
 
 /* selftest.S: EL1 kernel-thread trampoline and NEON/FP helpers. */
 extern void arm64_kthread_trampoline(void);
@@ -1022,14 +1023,41 @@ static void arm64_ipc_self_test_start(void) {
     }
 }
 
+/* Verify unmodified arm64_watchdog_kick() against Lean-generated differential
+ * vectors directly on BCM2711 PM MMIO registers (0xFE10001C / 0xFE100024). */
+static void arm64_watchdog_self_test(void) {
+    const uint64_t pm_rstc = 0xFE10001CUL;
+    const uint64_t pm_wdog = 0xFE100024UL;
+    for (uint32_t i = 0; i < ARM64_WATCHDOG_VECTOR_COUNT; i++) {
+        const arm64_watchdog_vector_t *v = &g_arm64_watchdog_vectors[i];
+        uint32_t rstc_before = arm64_mmio_r32(pm_rstc);
+        arm64_watchdog_kick(v->seconds);
+        uint32_t wdog_after = arm64_mmio_r32(pm_wdog);
+        uint32_t rstc_after = arm64_mmio_r32(pm_rstc);
+        if ((rstc_after & 0x30u) != v->expected_rstc_wrcfg ||
+            (rstc_after & 0x00FFFFCFu) != (rstc_before & 0x00FFFFCFu) ||
+            wdog_after == 0u || wdog_after > v->expected_wdog_max ||
+            wdog_after + 0x1000u < v->expected_wdog_max) {
+            printk("!!! kernel exception watchdog vector %u failed "
+                   "(sec=%u wdog=0x%x exp=0x%x rstc=0x%x)\n",
+                   i, v->seconds, wdog_after, v->expected_wdog_max, rstc_after);
+            arch_cpu_halt();
+        }
+    }
+    printk("[OK] arm64 PM watchdog Lean differential vectors verified "
+           "(%u cases)\n",
+           ARM64_WATCHDOG_VECTOR_COUNT);
+}
+
 void kmain_arm64(uint64_t dtb_phys) {
     arch_early_init();
     printk("\n[microkernel] Microkernel (%s, ARM64) booting\n",
            MICROKERNEL_ARCH);
 
-    /* boot.S armed the PM watchdog in the first _start instructions; move to
-     * the steady window through the Device-nGnRnE mapping of 0xFE100000 and
-     * verify the MMIO path before the deeper bring-up steps. */
+    /* boot.S armed the PM watchdog in the first _start instructions; run the
+     * Lean-generated differential vectors against unmodified watchdog.c and
+     * then restore the steady 15 s window. */
+    arm64_watchdog_self_test();
     arm64_watchdog_kick(15);
     printk("[OK] arm64 PM watchdog armed\n");
 

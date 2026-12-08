@@ -31,6 +31,16 @@ a Changelog](https://keepachangelog.com).
 
 ### Added
 
+- Completed Pilot 1 formal verification for `kernel/arch/arm64/watchdog.c`:
+  added `formal/Specs/Bcm2711/PmWatchdog.lean` with automated `.tsv` manifest
+  checks (`formal.manifest_audit`),
+  `formal/Models/Kernel/Arch/Arm64/Watchdog.lean`, and zero-`sorry` refinement
+  proofs in `formal/Proofs/Kernel/Arch/Arm64/WatchdogProof.lean`. Exported
+  fine-grained `SWR_BOOT_0012` through `SWR_BOOT_0015` from Lean 4 into
+  Sphinx-Needs and tagged both Lean and C sources. Generated 8 differential test
+  vectors in `build/formal/watchdog_vectors.h` and verified unmodified
+  `arm64_watchdog_kick()` in QEMU `-M raspi4b` under `VER_BOOT_0013` and
+  `VER_BOOT_0014` (`TSK_0270`).
 - Added the pinned Lean 4 (`v4.36.0`) toolchain to `Containerfile` and created
   the top-level `formal/` workspace (`Specs/`, `Models/`, `Proofs/`, `Tools/`,
   and `CMakeLists.txt`). CMake builds `formal/` out of source into

@@ -4,3 +4,4 @@
 import Specs
 import Models
 import Proofs.TraceProof
+import Proofs.Kernel.Arch.Arm64.WatchdogProof

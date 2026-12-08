@@ -602,6 +602,9 @@ if(MICROKERNEL_COVERAGE)
     endforeach()
 endif()
 
+set(MICROKERNEL_FORMAL_BUILD_DIR "${CMAKE_SOURCE_DIR}/build/formal" CACHE PATH
+    "Out-of-source Lean 4 formal build directory")
+
 add_executable(kernel.elf
     ${KERNEL_CORE_SRCS}
     ${MICROKERNEL_KERNEL_ASM_SRCS}
@@ -613,6 +616,7 @@ target_include_directories(kernel.elf PRIVATE
     ${CMAKE_SOURCE_DIR}/kernel/arch/${MICROKERNEL_ARCH}
     ${CMAKE_SOURCE_DIR}/libc/include
     ${CMAKE_SOURCE_DIR}/libc/arch/${MICROKERNEL_ARCH}/include
+    ${MICROKERNEL_FORMAL_BUILD_DIR}
 )
 
 target_link_options(kernel.elf PRIVATE

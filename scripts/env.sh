@@ -94,6 +94,13 @@ ensure_configured() {
     fi
 }
 
+ensure_formal_vectors() {
+    if [ ! -f "$ROOT/build/formal/build.ninja" ]; then
+        crun cmake -S formal -B build/formal -G Ninja
+    fi
+    crun cmake --build build/formal
+}
+
 case "${1:-shell}" in
     configure)
         shift
@@ -102,12 +109,18 @@ case "${1:-shell}" in
     build)
         shift
         ensure_image
+        if [ "$ARCH" = "arm64" ]; then
+            ensure_formal_vectors
+        fi
         ensure_configured "$ARCH"
         crun cmake --build "$BUILD_DIR" "$@"
         ;;
     build-code)
         shift
         ensure_image
+        if [ "$ARCH" = "arm64" ]; then
+            ensure_formal_vectors
+        fi
         ensure_configured "$ARCH"
         if [ "$ARCH" = "x86-64" ]; then
             crun cmake --build "$BUILD_DIR" --target iso "$@"
@@ -143,6 +156,9 @@ case "${1:-shell}" in
     lint)
         shift
         ensure_image
+        if [ "$ARCH" = "arm64" ]; then
+            ensure_formal_vectors
+        fi
         ensure_configured "$ARCH"
         if [ "$#" -gt 0 ]; then
             crun run-clang-tidy -p "$BUILD_DIR" -quiet "$@"
@@ -321,6 +337,9 @@ case "${1:-shell}" in
     run)
         shift
         ensure_image
+        if [ "$ARCH" = "arm64" ]; then
+            ensure_formal_vectors
+        fi
         ensure_configured "$ARCH"
         NET_PORTS="${MICROKERNEL_NET_PORTS:-2222:22,8080:8080}"
         PODMAN_PORT_ARGS=()
@@ -424,6 +443,9 @@ EOF
         if [ -z "${MICROKERNEL_CONTAINER_TIMEOUT:-}" ]; then
             MICROKERNEL_CONTAINER_TIMEOUT=16200
             export MICROKERNEL_CONTAINER_TIMEOUT
+        fi
+        if [ "$ARCH" = "arm64" ]; then
+            ensure_formal_vectors
         fi
         crun bash -c '
             set -euo pipefail

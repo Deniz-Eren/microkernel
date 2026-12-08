@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: MIT
 
 name = "microkernel-formal"
-defaultTargets = ["Specs", "Models", "Proofs", "export-needs"]
+defaultTargets = ["Specs", "Models", "Proofs", "export-needs", "export-vectors"]
 
 [leanOptions]
 warningAsError = true
@@ -19,3 +19,7 @@ name = "Proofs"
 [[lean_exe]]
 name = "export-needs"
 root = "Tools.ExportNeeds"
+
+[[lean_exe]]
+name = "export-vectors"
+root = "Tools.ExportVectors"

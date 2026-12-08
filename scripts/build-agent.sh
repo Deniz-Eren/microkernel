@@ -83,6 +83,14 @@ else
     echo "STE: SKIP (ste-writing-skill not installed at $STE_SKILL_DIR)"
 fi
 
+echo "==> build (formal)"
+FORMAL_BUILD_LOG="$(mktemp)"
+if ! "$ENV" formal > "$FORMAL_BUILD_LOG" 2>&1; then
+    echo "BUILD: FAIL (formal build step; log: $FORMAL_BUILD_LOG)"
+    tail -30 "$FORMAL_BUILD_LOG"
+    exit 1
+fi
+
 echo "==> build (x86-64)"
 BUILD_LOG="$(mktemp)"
 if ! "$ENV" --arch x86-64 build > "$BUILD_LOG" 2>&1; then
@@ -96,14 +104,6 @@ ARM_BUILD_LOG="$(mktemp)"
 if ! "$ENV" --arch arm64 build > "$ARM_BUILD_LOG" 2>&1; then
     echo "BUILD: FAIL (arm64 build step; log: $ARM_BUILD_LOG)"
     tail -30 "$ARM_BUILD_LOG"
-    exit 1
-fi
-
-echo "==> build (formal)"
-FORMAL_BUILD_LOG="$(mktemp)"
-if ! "$ENV" formal > "$FORMAL_BUILD_LOG" 2>&1; then
-    echo "BUILD: FAIL (formal build step; log: $FORMAL_BUILD_LOG)"
-    tail -30 "$FORMAL_BUILD_LOG"
     exit 1
 fi
 

@@ -169,3 +169,29 @@ the TTY job control markers and the stress and leak-freedom markers. The test
 fails on a nonzero exit or a fault ({need}`SWR_LIBC_0042`,
 {need}`SYS_LIBC_0001`, {need}`SYS_PROC_0001`).
 ```
+
+```{ver} Lean 4 refinement proofs for arm64 BCM2711 PM watchdog
+:id: VER_BOOT_0013
+:status: active
+:tags: formal
+:verifies: SWR_BOOT_0012, SWR_BOOT_0013, SWR_BOOT_0014, SWR_BOOT_0015
+
+`formal/Proofs/Kernel/Arch/Arm64/WatchdogProof.lean` proves with zero `sorry`
+that `Models.Kernel.Arch.Arm64.Watchdog` refines `Specs.Bcm2711.PmWatchdog` for
+all 32-bit inputs. CTest `formal.manifest_audit` checks every spec constant
+against `arm64-bcm2711-manifest.tsv` ({need}`SWR_BOOT_0012`,
+{need}`SWR_BOOT_0013`, {need}`SWR_BOOT_0014`, {need}`SWR_BOOT_0015`).
+```
+
+```{ver} QEMU raspi4b differential check of arm64 PM watchdog vectors
+:id: VER_BOOT_0014
+:status: active
+:tags: integration
+:verifies: SWR_BOOT_0012, SWR_BOOT_0014
+
+`formal/Tools/ExportVectors.lean` executes the verified Lean 4 watchdog model
+and writes `build/formal/watchdog_vectors.h`. During `boot.arm64` in QEMU `-M
+raspi4b`, `arm64_watchdog_self_test()` runs unmodified `arm64_watchdog_kick()`
+on all 8 vectors and checks `PM_WDOG` and `PM_RSTC` read-back state
+({need}`SWR_BOOT_0012`, {need}`SWR_BOOT_0014`).
+```

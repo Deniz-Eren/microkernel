@@ -2217,26 +2217,6 @@ after detach. Add a CTest case that starts a tmux session and reads the pane
 output.
 ```
 
-### TSK_0270 — Formalize arm64 watchdog.c in Lean 4 with QEMU differential tests
-
-```{task} Formalize arm64 watchdog.c in Lean 4 with QEMU differential tests
-:id: TSK_0270
-:status: open
-:traces: RDM_0014, WDR_0017, ADR_0063, SWR_BOOT_0007, COMP_BOOT_0011
-
-Run Pilot 1 on `kernel/arch/arm64/watchdog.c`. Hand-author minimal, clean Lean 4
-BCM2711 PM watchdog register and behavior definitions in
-`formal/Specs/Bcm2711/PmWatchdog.lean` from `arm64-bcm2711-hw` and add an
-automated check against `arm64-bcm2711-manifest.tsv`. Export fine-grained
-`SWR_BOOT_*` requirements from Lean 4 that derive from `SWR_BOOT_0007` and tag
-both `.lean` and `kernel/arch/arm64/watchdog.c` with `need:: SWR_BOOT_*`. Write
-`formal/Models/Kernel/Arch/Arm64/Watchdog.lean` and prove refinement with zero
-`sorry` in `formal/Proofs/Kernel/Arch/Arm64/WatchdogProof.lean`. Generate test
-vectors from the Lean 4 model and run unmodified `watchdog.c` inside QEMU `-M
-raspi4b` to compare observable hardware behavior ({need}`WDR_0017`,
-{need}`ADR_0063`, {need}`SWR_BOOT_0007`).
-```
-
 ### TSK_0271 — Build fail-closed LLVM IR lifter and prove watchdog.c equivalence
 
 ```{task} Build fail-closed LLVM IR lifter and prove watchdog.c equivalence

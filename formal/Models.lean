@@ -3,3 +3,4 @@
 
 import Specs
 import Models.Common
+import Models.Kernel.Arch.Arm64.Watchdog
