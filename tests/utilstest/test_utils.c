@@ -2264,5 +2264,8 @@ int main(void) {
     if (test_tail_utility() != 0) {
         return 1;
     }
+    if (test_tr_utility() != 0) {
+        return 1;
+    }
     return 0;
 }

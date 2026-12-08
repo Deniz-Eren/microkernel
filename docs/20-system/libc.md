@@ -904,6 +904,23 @@ the `V1_chap08` environment variables. The exit status must be `0` on success
 and `>0` on any error ({need}`SYS_LIBC_0001`).
 ```
 
+```{swr} Give the POSIX.1-2024 XCU tr utility
+:id: SWR_LIBC_0064
+:status: active
+:posix: XCU/tr
+:derives: SYS_LIBC_0001
+:traces: BDR_0003
+
+User space must give the isolated Ring 3 `tr` utility. It must translate
+characters from `string1` to `string2`, delete characters of `string1`, and
+squeeze runs of repeated characters. The `-d` and `-s` options select the delete
+and squeeze forms, and the `-c` and `-C` options select the complement of
+`string1`. Set specifications must support backslash escapes, character ranges,
+character classes, equivalence classes, and the repeat notations of `string2`.
+The utility must honor the `V1_chap08` environment variables. The exit status
+must be `0` on success and `>0` on any error ({need}`SYS_LIBC_0001`).
+```
+
 [xbd-13]:
   https://pubs.opengroup.org/onlinepubs/9799919799/basedefs/V1_chap13.html
 [xbd-14]:

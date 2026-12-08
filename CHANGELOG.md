@@ -22,6 +22,14 @@ a Changelog](https://keepachangelog.com).
 
 ### Added
 
+- Added the POSIX.1-2024 XCU `tr` test suite (`tests/utilstest/test_tr.c`) with
+  all four synopses, escape sequences, character classes, equivalence classes,
+  the `string2` repeat notations, the `-d`, `-s`, and `-ds` modes, the `-c` and
+  `-C` complements, embedded NUL bytes, and option, operand, set, error,
+  environment, and signal checks under `SWR_LIBC_0064` and `VER_LIBC_0062`, and
+  upgraded `tr` toward full interface compatibility with the XCU specification
+  with locale initialization, strict set expansion with diagnostics,
+  repeat-count overflow guards, and read and write error checks (`TSK_0206`).
 - Added the POSIX.1-2024 XCU `tail` test suite (`tests/utilstest/test_tail.c`)
   with default and `-n` and `-c` counts, the `+N`, `N`, and `-N` forms, zero
   counts, overflow rejection, embedded NUL bytes, operand, follow mode, error,

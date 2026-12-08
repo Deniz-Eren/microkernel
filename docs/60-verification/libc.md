@@ -892,3 +892,22 @@ covers `-f` follow mode on a regular file and a named FIFO, `-f` on a pipe
 `stdin`, and `SIGTERM` and `SIGINT` termination. It also covers the `V1_chap08`
 environment variables ({need}`SWR_LIBC_0063`).
 ```
+
+```{ver} Test of the POSIX.1-2024 XCU tr utility in QEMU
+:id: VER_LIBC_0062
+:status: active
+:tags: integration
+:verifies: SWR_LIBC_0064
+
+The QEMU test harness starts `utilstest` (`tests/utilstest/test_tr.c`). This
+test does a check of the four synopses with basic translation, backslash
+escapes, character classes, equivalence classes, and the repeat notations of
+`string2`.
+
+The test also covers the `-d`, `-s`, and `-ds` modes and the `-c` and `-C`
+complements with embedded NUL bytes.
+
+It also covers option, operand, set, repeat, and closed `stdout` errors,
+`SIGTERM` and `SIGINT` termination, and the `V1_chap08` environment variables
+({need}`SWR_LIBC_0064`).
+```
