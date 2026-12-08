@@ -311,7 +311,7 @@ EOF
                 python3 tests/test_runner.py \
                     --arch arm64 \
                     --kernel "${CDIR}/kernel.elf" \
-                    --timeout 60 \
+                    --timeout 420 \
                     --expect "\[OK\] arm64 raspi4b GIC timer MMU IPC verified" \
                     --cov-out "${CDIR}/coverage/raw" \
                     --wait-cov

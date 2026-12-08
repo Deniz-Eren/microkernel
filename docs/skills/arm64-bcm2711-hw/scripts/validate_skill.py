@@ -279,6 +279,16 @@ def gate_repo_audit(report: Report) -> None:
             r'"\+r"\(_a0\)',
             'arm64 syscall wrappers use "+r"(_a0)',
         ),
+        (
+            REPO_ROOT / "servers/blkdrv/arch/arm64/emmc2_sdhci.c",
+            r"#define\s+EMMC2_BASE\s+0xFE340000ULL",
+            "EMMC2_BASE == 0xFE340000",
+        ),
+        (
+            REPO_ROOT / "servers/blkdrv/arch/arm64/emmc2_sdhci.c",
+            r"#define\s+EMMC2_GIC_INTID\s+158u",
+            "EMMC2_GIC_INTID == 158 (SPI 126 + 32)",
+        ),
     ]
     for path, pattern, label in checks:
         if not path.is_file():

@@ -107,6 +107,12 @@ the timer tick, and the IPC round trip markers. It then loads the static
 and `openssltest` verdicts. It also verifies the shared sysroot `zic`, `zdump`,
 `tzselect`, and `tar` port binaries with the `tztest` and `tartest` verdicts.
 
+The `arm64` boot also verifies the Ring 3 BCM2711 EMMC2/SDHCI storage stack.
+`blkdrv` probes the EMMC2 window (`0xFE340000`) over the GIC-400 SPI 126 (INTID
+158) pulse path and registers `/dev/blk`. `vfsserv` mounts writable `ext2` on
+`/mnt`. The `blktest` and `ext2test` verdicts check sector and filesystem
+persistence across cold starts (`ipc.blk_persist`, `ipc.vfs_persist`).
+
 It also verifies the dynamically linked `sh` and `bin/` utilities through
 `/boot/ld.so` and the shared `libc.so`. The `shtest`, `utilstest`, `jobtest`,
 and `stresstest` verdicts close the run.
@@ -309,16 +315,16 @@ with foreground `Ctrl-C` job control:
   -o pipefail`, and `read -d` with custom or NUL delimiters.
 - **Operate on read-only, temporary, and disk-backed files:** Examine, copy,
   move, link, and remove files across `/boot` (`/bin`), `/tmp` (`tmpfs`), and
-  disk-backed storage at `/mnt` (`ext2` on `virtio-blk`). Change file modes,
-  ownership, links, FIFOs, and disk space with standard XCU utilities (for
-  example `ls`, `chmod`, `ln`, `mkfifo`, `df`, `du`, `dd`, `find`, `xargs`).
-  Find, change, sort, and select text streams with `grep`, `sed`, `awk`, `ed`,
-  `sort`, `uniq`, `cut`, `tr`, `tail`, `tee`, `paste`, `join`, `expr`, and
-  `printf`. Divide, format, calculate, and expand macros with `split`, `csplit`,
-  `fold`, `expand`, `unexpand`, `pr`, `bc`, and `m4`. Compare, patch, archive,
-  examine, and checksum files with `diff`, `cmp`, `comm`, `patch`, `pax`,
-  `file`, `strings`, `tsort`, and `cksum`. Encode and decode files with
-  `uuencode` and `uudecode`.
+  disk-backed storage at `/mnt` (`ext2` on `virtio-blk` on `x86-64` and on
+  BCM2711 EMMC2/SDHCI on `arm64`). Change file modes, ownership, links, FIFOs,
+  and disk space with standard XCU utilities (for example `ls`, `chmod`, `ln`,
+  `mkfifo`, `df`, `du`, `dd`, `find`, `xargs`). Find, change, sort, and select
+  text streams with `grep`, `sed`, `awk`, `ed`, `sort`, `uniq`, `cut`, `tr`,
+  `tail`, `tee`, `paste`, `join`, `expr`, and `printf`. Divide, format,
+  calculate, and expand macros with `split`, `csplit`, `fold`, `expand`,
+  `unexpand`, `pr`, `bc`, and `m4`. Compare, patch, archive, examine, and
+  checksum files with `diff`, `cmp`, `comm`, `patch`, `pax`, `file`, `strings`,
+  `tsort`, and `cksum`. Encode and decode files with `uuencode` and `uudecode`.
 - **Connect through TCP/IP and OpenSSH:** Operate `ping` and `nc` (`-l`, `-k`,
   `-e`, `-u`) through Ring 3 `netserv` (`virtio-net`). Interactive `init=sh`
   boot starts `/boot/sshd-setup` to prepare `/mnt/etc/ssh` and make Ed25519,
@@ -486,9 +492,10 @@ Newer milestones added Ring 3 `AF_UNIX` local sockets (`accept4`), the Ring 3
 command shell (`sh`) with job control, and `<sys/select.h>` leak tests. They
 also added ACPI `MADT`/`SPCR` driver discovery, isolated `x86-64` HAL code, and
 optional LLVM coverage (`./scripts/env.sh coverage`). The newest milestones must
-have `x86-64-v3` with `XSAVE`/`XRSTOR`, add `<fenv.h>` and `<math.h>` with
-`FMA`, and mount disk-backed `ext2` (`/mnt`) on Ring 3 `virtio-blk`
-(`/dev/blk`).
+have `x86-64-v3` with `XSAVE`/`XRSTOR`, and add `<fenv.h>` and `<math.h>` with
+`FMA`. The newest milestones also mount disk-backed `ext2` (`/mnt`) on Ring 3
+`virtio-blk` (`/dev/blk`) on `x86-64` and on Ring 3 BCM2711 EMMC2/SDHCI on
+`arm64`.
 
 ## Documents
 

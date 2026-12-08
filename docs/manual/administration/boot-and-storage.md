@@ -18,8 +18,9 @@ POSIX `ustar` archive.
 
 - `/tmp` is an in-memory `tmpfs` directory cleared on reboot.
 - `/mnt` mounts an `ext2` block filesystem backed by the Ring 3 `blkdrv` server
-  (`/dev/blk`). On `x86-64` QEMU, `blkdrv` uses the AHCI/SATA controller. On
-  `arm64`, the target storage backend uses BCM2711 EMMC2/SDHCI.
+  (`/dev/blk`). On `x86-64` QEMU, `blkdrv` uses the `virtio-blk` PCI controller.
+  On `arm64` QEMU (`-M raspi4b` with `-drive if=sd`), `blkdrv` probes the
+  BCM2711 EMMC2/SDHCI windows and serves the SD card.
 
 Check mounted filesystem space from the shell with `df`:
 

@@ -120,21 +120,48 @@ def build_cmd(args):
     else:
         if cpu_model:
             cmd.extend(["-cpu", cpu_model])
+        # The raspi4b boot needs the raw kernel8.img, a DTB with the RAM and
+        # initrd reservation nodes, and the boot.tar bootfs window (the same
+        # preparation as the boot.arm64 CTest).
+        import sys as _sys
+
+        _sys.path.insert(0, str(_ROOT / "tests" / "boot"))
+        from test_arm64_boot import build_test_dtb
+
+        kernel_path = Path(args.kernel)
+        kernel_img = kernel_path.with_name("kernel8.img")
+        subprocess.run(
+            ["llvm-objcopy", "-O", "binary", str(kernel_path),
+             str(kernel_img)],
+            check=True,
+            capture_output=True,
+            text=True,
+        )
+        dtb = kernel_path.with_name("test-runner-arm64.dtb")
+        build_test_dtb(dtb)
+        boot_tar = Path(args.boot_tar)
         cmd.extend([
-            "-kernel", args.kernel,
+            "-kernel", str(kernel_img),
+            "-dtb", str(dtb),
+            "-initrd", str(boot_tar),
             "-serial", "stdio",
             "-display", "none",
             "-no-reboot",
         ])
-    if args.arch == "x86-64" and args.blk_img != "none":
+    if args.blk_img != "none":
         blk_path = Path(args.blk_img)
         if not blk_path.exists():
             blk_path.parent.mkdir(parents=True, exist_ok=True)
             blk_path.write_bytes(b"\x00" * (2 * 1024 * 1024))
-        cmd.extend([
-            "-drive", f"id=hd0,file={blk_path},if=none,format=raw",
-            "-device", "virtio-blk-pci,drive=hd0,disable-legacy=on",
-        ])
+        if args.arch == "x86-64":
+            cmd.extend([
+                "-drive", f"id=hd0,file={blk_path},if=none,format=raw",
+                "-device", "virtio-blk-pci,drive=hd0,disable-legacy=on",
+            ])
+        else:
+            # The raspi4b model wires -drive if=sd to the BCM2711 SD card slot
+            # that the EMMC/EMMC2 SDHCI windows serve.
+            cmd.extend(["-drive", f"file={blk_path},if=sd,format=raw"])
     if args.arch == "x86-64":
         cmd.extend([
             "-netdev", "user,id=net0",
@@ -240,6 +267,7 @@ def main() -> int:
     ap.add_argument("--arch", default="x86-64")
     ap.add_argument("--iso", default="build/x86-64/microkernel.iso")
     ap.add_argument("--kernel", default="build/arm64/kernel.elf")
+    ap.add_argument("--boot-tar", default="build/arm64/boot.tar")
     ap.add_argument("--timeout", type=float, default=120.0)
     ap.add_argument("--expect", action="append", default=[])
     ap.add_argument("--expect-file", action="append", default=[])
@@ -258,7 +286,8 @@ def main() -> int:
     )
     ap.add_argument(
         "--blk-img",
-        default=str(_ROOT / "build" / "x86-64" / "test-blk.img"),
+        default=None,
+        help="Block device image (default: build/<arch>/test-blk.img).",
     )
     ap.add_argument(
         "-v",
@@ -277,6 +306,10 @@ def main() -> int:
     ap.add_argument("--smp", type=int, default=2)
     ap.add_argument("--qemu", default=None)
     args = ap.parse_args()
+    if args.blk_img is None:
+        args.blk_img = str(
+            _ROOT / "build" / args.arch / "test-blk.img"
+        )
 
     dump_only = args.dump > 0.0
     expects = [] if dump_only else list(args.expect)

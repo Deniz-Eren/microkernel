@@ -178,7 +178,7 @@ preemptive XSAVE/XRSTOR YMM and MXCSR thread isolation verified
 blkdrv virtio-blk ready: slot=.* irq=.* gsi=.* sectors=
 blkdrv registered /dev/blk
 unprivileged VMMapMMIO, DMAAlloc, and PCIConfig rejected with EPERM
-blktest /dev/blk sector read/write and IOAPIC IRQ pulses verified
+blktest /dev/blk sector read/write and hardware IRQ pulses verified
 netserv virtio-net ready: slot=.* irq=.* gsi=.* mac=
 netserv registered /dev/net \(nic=virtio-net\)
 nettest virtio-net ARP and ICMPv4 ping to 10\.0\.2\.2 verified

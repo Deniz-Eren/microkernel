@@ -22,6 +22,16 @@ a Changelog](https://keepachangelog.com).
 
 ### Added
 
+- Added the `arm64` Ring 3 BCM2711 EMMC2/SDHCI block driver backend
+  (`servers/blkdrv/arch/arm64/emmc2_sdhci.c`): `blkdrv` probes the EMMC2 window
+  at `0xFE340000` over `CAP_SYS_INTR` MMIO with a `SYS_DMA_ALLOC` bounce buffer
+  and the GIC-400 SPI 126 (`INTID 158`) pulse channel, and falls back to the
+  legacy Arasan SDHCI window at `0xFE300000` that carries the SD card in the
+  QEMU `raspi4b` model. The `arm64` boot now spawns `blkdrv`, `blktest`, and
+  `ext2test`, `vfsserv` mounts the writable `ext2` filesystem on `/mnt`, and the
+  `ipc.blk_persist` and `ipc.vfs_persist` CTests run two cold `raspi4b` starts
+  with a raw `-drive if=sd` image under `SWR_IPC_0021` and `VER_IPC_0018`
+  (`TSK_0256`).
 - Added the POSIX.1-2024 XCU `uniq` test suite (`tests/utilstest/test_uniq.c`)
   with deduplication, `-c`, `-d`, `-u`, `-f fields`, `-s char`, UTF-8 skipping,
   operand, environment, and signal checks under `SWR_LIBC_0059` and

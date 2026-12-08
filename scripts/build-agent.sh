@@ -17,6 +17,10 @@ set -uo pipefail
 cd "$(dirname "$0")/.."
 
 ENV=./scripts/env.sh
+# The arm64 CTest step runs the full QEMU boot suite with the two-boot
+# persistence tests (roughly 14 minutes), so the per-command container timeout
+# must cover the whole step.
+export MICROKERNEL_CONTAINER_TIMEOUT="${MICROKERNEL_CONTAINER_TIMEOUT:-2400}"
 DEFAULT_TRACE_DIR="$HOME/.agents/skills/docs-traceability-setup"
 SKILL_DIR="${DOCS_TRACEABILITY_SKILL:-$DEFAULT_TRACE_DIR}"
 CHECK_TEXT="$SKILL_DIR/scripts/check_text.py"

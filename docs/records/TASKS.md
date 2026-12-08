@@ -58,22 +58,6 @@ two consecutive CLI `tools/hil` runs back to back and returns the Pi 400 to
 `0a5c:2711` without physical intervention ({need}`ADR_0061`, {need}`WDR_0011`).
 ```
 
-### TSK_0256 — Add arm64 Ring 3 BCM2711 EMMC2/SDHCI blkdrv and ext2 persistence
-
-```{task} Add arm64 Ring 3 BCM2711 EMMC2/SDHCI blkdrv and ext2 persistence
-:id: TSK_0256
-:status: open
-:traces: ADR_0024, WDR_0011, SYS_IPC_0001, SYS_BOOT_0001
-
-Add a Ring 3 BCM2711 EMMC2/SDHCI backend in `servers/blkdrv/arch/arm64/`
-(`/dev/blk`, `0xFE340000`, SPI 126) over `SYS_VM_MAP_MMIO`, `SYS_DMA_ALLOC`, and
-GIC-400 SPIs. Mount the writable `ext2` filesystem on `/mnt` in `vfsserv` on
-`arm64`. Verify EMMC2/SDHCI MMIO, DMA, and SPIs against `BCM2711_PERIPH`,
-`GIC400_TRM`, and `ARM_ARM`. Add QEMU `-M raspi4b` (`-drive if=sd`) tests
-(`blktest`, `ext2test`, `ipc.blk_persist`, `ipc.vfs_persist`) ({need}`ADR_0024`,
-{need}`WDR_0011`, {need}`SYS_IPC_0001`, {need}`SYS_BOOT_0001`).
-```
-
 ### TSK_0074 — Add arm64 Ring 3 VideoCore Mailbox and HDMI /dev/fb0
 
 ```{task} Add arm64 Ring 3 VideoCore Mailbox and HDMI /dev/fb0

@@ -13,7 +13,7 @@ functions rather than raw IPC messages.
 | `/dev/tty` | `ttyserv` | Serial console and PTYs (16550 / PL011) |
 | `/dev/pipe` | `pipeserv` | POSIX pipes and FIFOs |
 | `/dev/sock` | `sockserv` | `AF_UNIX` sockets and `SCM_RIGHTS` |
-| `/dev/blk` | `blkdrv` | Block storage (AHCI `x86-64`, EMMC2 `arm64`) |
+| `/dev/blk` | `blkdrv` | Block storage (virtio-blk x86-64, EMMC2 arm64) |
 | `/dev/net` | `netserv` | TCP/IP stack and loopback (`e1000` `x86-64`) |
 | `/dev/rtc` | `rtcdrv` | Clock IRQs (CMOS RTC / BCM2711 Timer) |
 | `/dev/echo` | `ipcserv` | Reference synchronous IPC echo service |

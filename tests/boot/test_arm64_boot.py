@@ -42,16 +42,21 @@ binaries ``zic``, ``zdump``, ``tzselect``, and ``tar`` back the ``tztest`` and
 portable signal, fork/execve/COW, timer, pthreads, AIO, cancellation, SHM, and
 stdio core modules; the dynamically linked ``sh``, ``true``, ``false``, and
 ``exechelper`` bootfs helpers back the ``proctest`` and
-``forkpipetest``/``stdiotest`` exec and ``system()`` probes. The dynamic loader
-stage maps ``/boot/ld.so`` and the shared ``libc.so`` for the dynamically linked
-``sh`` and ``bin/`` utilities, and the ``shtest``, ``utilstest``, ``jobtest``,
-and ``stresstest`` verdicts close the run. It terminates QEMU immediately once
-every expectation matches or a fatal fault appears, and fails on QEMU errors,
-timeouts, or missing lines.
+``forkpipetest``/``stdiotest`` exec and ``system()`` probes. The boot carries a
+raw ``-drive if=sd`` SD image: the Ring 3 ``blkdrv`` server probes the BCM2711
+EMMC2/SDHCI windows over the GIC-400 SPI 126 (INTID 158) pulse path, registers
+``/dev/blk``, and ``vfsserv`` mounts the writable ``ext2`` filesystem on
+``/mnt``. The ``blktest`` and ``ext2test`` verdicts check the storage stack. The
+dynamic loader stage maps ``/boot/ld.so`` and the shared ``libc.so`` for the
+dynamically linked ``sh`` and ``bin/`` utilities, and the ``shtest``,
+``utilstest``, ``jobtest``, and ``stresstest`` verdicts close the run. It
+terminates QEMU immediately once every expectation matches or a fatal fault
+appears, and fails on QEMU errors, timeouts, or missing lines.
 """
 
 # need:: VER_BOOT_0005 VER_BOOT_0006 VER_BOOT_0008 VER_BOOT_0009 VER_BOOT_0010
-# need:: VER_BOOT_0011 VER_BOOT_0012 VER_IPC_0017 VER_MEM_0005 VER_PROC_0012
+# need:: VER_BOOT_0011 VER_BOOT_0012 VER_IPC_0017 VER_IPC_0018 VER_MEM_0005
+# need:: VER_PROC_0012
 
 from __future__ import annotations
 
@@ -270,6 +275,19 @@ EXPECTATIONS = (
     r"pthreads\) passed",
     r"\[OK\] zero PMM frame, FD, SHM, pipe, VFS, and socket handle leaks "
     r"verified",
+    # Ring 3 BCM2711 EMMC2/SDHCI storage stack: the blkdrv backend registers
+    # /dev/blk over the GIC-400 SPI 126 (INTID 158) pulse path, and the blktest
+    # and ext2test verdicts close the storage and /mnt checks.
+    r"\[OK\] blkdrv.*SDHCI ready: base=0x",
+    r"\[OK\] blkdrv registered /dev/blk",
+    r"\[OK\] unprivileged VMMapMMIO, DMAAlloc, and PCIConfig rejected with "
+    r"EPERM",
+    r"\[OK\] blktest /dev/blk sector read/write and hardware IRQ pulses "
+    r"verified \(gen=[0-9]+ irqs=[0-9]+\)",
+    r"\[OK\] vfsserv (formatted and mounted|mounted existing) ext2 on "
+    r"/mnt",
+    r"\[OK\] ext2test /mnt create, multi-block write/read, truncate, "
+    r"rename, and unlink verified \(gen=[0-9]+\)",
 )
 
 _FATAL = re.compile(r"!!! kernel exception|!!! system halted|\bPANIC:")
@@ -388,6 +406,7 @@ def run_qemu(
     expectations: tuple[str, ...] = EXPECTATIONS,
     fail_on_fail: bool = False,
     dump_only: bool = False,
+    blk_img: Path | None = None,
 ) -> tuple[bool, bool, bool, int, list[str]]:
     """Run QEMU until expectations match, a fault hits, or timeout expires.
 
@@ -409,6 +428,10 @@ def run_qemu(
         "none",
         "-no-reboot",
     ]
+    if blk_img is not None:
+        # The raspi4b model wires -drive if=sd to the BCM2711 SD card slot
+        # served by the EMMC/EMMC2 SDHCI windows.
+        cmd.extend(["-drive", f"file={blk_img},if=sd,format=raw"])
     proc = subprocess.Popen(
         cmd,
         stdout=subprocess.PIPE,
@@ -525,6 +548,12 @@ def main() -> int:
         default="",
         help="Kernel bootargs string for the /chosen bootargs property.",
     )
+    ap.add_argument(
+        "--blk-img",
+        default="build/arm64/test-blk.img",
+        help="SD card image for the EMMC2/SDHCI blkdrv backend"
+        " ('none' boots without a disk).",
+    )
     args, _ = ap.parse_known_args()
 
     if args.write_dtb:
@@ -559,6 +588,13 @@ def main() -> int:
     dump_only = args.dump > 0.0
     timeout = args.dump if dump_only else args.timeout
     expectations = tuple(args.expect) if args.expect else EXPECTATIONS
+    blk_img = None
+    if args.blk_img != "none":
+        blk_path = Path(args.blk_img)
+        if not blk_path.exists():
+            blk_path.parent.mkdir(parents=True, exist_ok=True)
+            blk_path.write_bytes(b"\x00" * (2 * 1024 * 1024))
+        blk_img = blk_path
     ok, fatal, fail_seen, cursor, lines = run_qemu(
         args.qemu,
         kernel_img,
@@ -568,6 +604,7 @@ def main() -> int:
         expectations=expectations,
         fail_on_fail=args.fail_on_fail,
         dump_only=dump_only,
+        blk_img=blk_img,
     )
     joined = "".join(lines)
     if fatal or _FATAL.search(joined):

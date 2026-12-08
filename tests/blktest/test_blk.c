@@ -1,6 +1,6 @@
 /**
  * @file     test_blk.c
- * @brief    Ring 3 CAP_SYS_INTR EPERM and /dev/blk virtio-blk persistence test
+ * @brief    Ring 3 CAP_SYS_INTR EPERM and /dev/blk sector persistence test
  *
  * @copyright
  * Copyright (c) 2026 Deniz Eren <deniz.eren@outlook.com>
@@ -186,7 +186,7 @@ int main(void) {
     }
 
     (void)CloseConnection(conn);
-    printf("[OK] blktest /dev/blk sector read/write and IOAPIC IRQ pulses"
+    printf("[OK] blktest /dev/blk sector read/write and hardware IRQ pulses"
            " verified (gen=%u irqs=%llu)\n",
            next_gen, (unsigned long long)rep.irq_count);
     return 0;

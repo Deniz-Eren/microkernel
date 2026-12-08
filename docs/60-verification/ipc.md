@@ -104,7 +104,7 @@ points ({need}`SWR_IPC_0009`).
 The QEMU test harness `tests/test_runner.py` starts `blkdrv` and `blktest`
 (`tests/blktest/test_blk.c`). These tests do a check of unprivileged `EPERM` on
 `VMMapMMIO`, `DMAAlloc`, and `PCIConfig*`, multi-sector `/dev/blk` I/O, and
-IOAPIC IRQ pulses. CTest `ipc.blk_persist` (`tests/boot/test_blk_persist.py`)
+hardware IRQ pulses. CTest `ipc.blk_persist` (`tests/boot/test_blk_persist.py`)
 makes sure that disk sectors stay unchanged across two cold QEMU starts
 ({need}`SWR_IPC_0010`).
 ```
@@ -121,6 +121,22 @@ KiB multi-block I/O, `ftruncate`, `rename`, `EXDEV`, `unlink`, `rmdir`, and
 `readdir`. CTest `ipc.vfs_persist` (`tests/boot/test_ext2_persist.py`) examines
 the disk `ext2` superblock and makes sure that files and directories stay
 unchanged across two cold QEMU starts ({need}`SWR_IPC_0011`).
+```
+
+```{ver} Test of the arm64 EMMC2/SDHCI block driver and ext2 persistence
+:id: VER_IPC_0018
+:status: active
+:tags: integration
+:verifies: SWR_IPC_0021
+
+The `arm64` QEMU boot starts `blkdrv` over the BCM2711 EMMC2/SDHCI windows and
+runs `blktest` and `ext2test` (`tests/blktest/test_blk.c`,
+`tests/ext2test/test_ext2.c`). The `boot.arm64` CTest checks the SDHCI probe,
+`/dev/blk` registration, multi-sector I/O, and IRQ pulses. CTest
+`ipc.blk_persist` and `ipc.vfs_persist` (`tests/boot/test_blk_persist.py`,
+`tests/boot/test_ext2_persist.py`) run two cold `raspi4b` starts with a raw
+`-drive if=sd` image. They make sure that `/dev/blk` sectors and the `ext2`
+files on `/mnt` stay unchanged ({need}`SWR_IPC_0021`).
 ```
 
 ```{ver} Test of POSIX.1-2024 VFS links, permissions, FIFOs, and XCU utilities

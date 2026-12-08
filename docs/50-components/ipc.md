@@ -196,9 +196,12 @@ changes `POLLNVAL` to `EBADF` ({need}`ICD_IPC_0005`, {need}`ICD_IPC_0014`,
 
 `kernel/core/vmm.c` and `kernel/core/intr.c` give `CAP_SYS_INTR`
 `SYS_VM_MAP_MMIO`, `SYS_DMA_ALLOC`, and `SYS_PCI_CFG` syscalls.
-`servers/blkdrv/main.c` operates a Ring 3 Modern VirtIO 1.0 PCI block driver
-(`/dev/blk`) with MMIO BARs, adjacent DMA virtqueues, and IOAPIC IRQ pulses
-({need}`ICD_IPC_0002`, {need}`ICD_IPC_0015`, {need}`SWR_IPC_0010`).
+`servers/blkdrv/main.c` operates a Ring 3 block driver (`/dev/blk`). The
+`x86-64` backend drives Modern VirtIO 1.0 PCI hardware with MMIO BARs, adjacent
+DMA virtqueues, and IOAPIC IRQ pulses. The `arm64` backend drives the BCM2711
+EMMC2/SDHCI windows with CAP_SYS_INTR MMIO, a DMA bounce buffer, and the GIC-400
+SPI 126 pulse channel ({need}`ICD_IPC_0002`, {need}`ICD_IPC_0015`,
+{need}`SWR_IPC_0010`, {need}`SWR_IPC_0021`).
 ```
 
 ```{comp} Writable ext2 disk filesystem mounted in vfsserv on /dev/blk

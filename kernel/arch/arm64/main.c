@@ -842,6 +842,15 @@ static void ipc_monitor_thread(uint64_t arg) {
         arch_cpu_halt();
     }
 
+    /* BCM2711 EMMC2/SDHCI window at 0xFE340000: GIC-400 SPI 126 -> INTID
+     * 158. The Ring 3 storage driver registers /dev/blk for the ext2 /mnt
+     * mount in vfsserv. */
+    pcb_t *blk = proc_spawn_bootfs_ex("blkdrv", NULL, 0, 102, CAP_SYS_INTR, 0);
+    if (!blk) {
+        printk("!!! system halted arm64 blkdrv spawn failed\n");
+        arch_cpu_halt();
+    }
+
     /* Interactive boot mode (init=sh): spawn the command shell on the serial
      * console instead of the Ring 3 verification test sequence. */
     if (kstrstr(arch_boot_cmdline(), "init=sh") != NULL) {
@@ -903,6 +912,10 @@ static void ipc_monitor_thread(uint64_t arg) {
     /* Multi-core SMP concurrency (parallelism, futex, PMM/VMM/COW, IPC) over
      * the 4-core raspi4b boot. */
     arm64_spawn_and_wait("smptest");
+    /* Ring 3 CAP_SYS_INTR MMIO/DMA EPERM and /dev/blk EMMC2 persistence test
+     * plus the writable ext2 /mnt filesystem persistence test. */
+    arm64_spawn_and_wait("blktest");
+    arm64_spawn_and_wait("ext2test");
     arm64_spawn_and_wait("stresstest");
     test_thread_exit();
 }

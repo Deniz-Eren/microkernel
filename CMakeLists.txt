@@ -483,13 +483,15 @@ add_subdirectory(servers/ipcserv)
 add_subdirectory(servers/rtcdrv)
 add_subdirectory(servers/usbserv)
 add_subdirectory(bin)
-# The virtio blkdrv and netserv servers and the openssh port stay x86-64-gated
-# until their arm64 port tasks land (ADR_0024).
+# The virtio-net netserv server and the openssh port stay x86-64-gated until
+# their arm64 port tasks land (ADR_0024). blkdrv builds on both architectures:
+# x86-64 uses the virtio-blk PCI backend and arm64 uses the BCM2711 EMMC2/SDHCI
+# backend.
 if(MICROKERNEL_ARCH STREQUAL "x86-64")
-add_subdirectory(servers/blkdrv)
 add_subdirectory(servers/netserv)
 include(cmake/openssh.cmake)
 endif()
+add_subdirectory(servers/blkdrv)
 add_subdirectory(tests/ipccli)
 add_subdirectory(tests/sigtest)
 add_subdirectory(tests/proctest)
@@ -521,14 +523,15 @@ add_subdirectory(tests/zlibtest)
 add_subdirectory(tests/openssltest)
 add_subdirectory(tests/tztest)
 add_subdirectory(tests/tartest)
-# The virtio block/network/ext2 tests stay x86-64-gated with their servers
-# (ADR_0024). smptest runs on both architectures: x86-64 boots -smp 2 and the
-# arm64 raspi4b boot starts 4 Cortex-A72 cores.
+# The virtio network test stays x86-64-gated with its server (ADR_0024). The
+# blktest and ext2test storage tests run on both architectures. smptest runs on
+# both architectures: x86-64 boots -smp 2 and the arm64 raspi4b boot starts 4
+# Cortex-A72 cores.
 if(MICROKERNEL_ARCH STREQUAL "x86-64")
-add_subdirectory(tests/blktest)
 add_subdirectory(tests/nettest)
-add_subdirectory(tests/ext2test)
 endif()
+add_subdirectory(tests/blktest)
+add_subdirectory(tests/ext2test)
 add_subdirectory(tests/smptest)
 
 #------------------------------------------------------------------------------
@@ -1014,5 +1017,31 @@ if(MICROKERNEL_ARCH STREQUAL "arm64" AND NOT MICROKERNEL_COVERAGE)
     set_tests_properties(
         proc.smp_cores
         PROPERTIES LABELS "proc;smp" TIMEOUT 420
+    )
+    add_test(
+        NAME ipc.blk_persist
+        COMMAND
+            "${Python3_EXECUTABLE}"
+            "${CMAKE_SOURCE_DIR}/tests/boot/test_blk_persist.py"
+            --arch arm64
+            --kernel "${CMAKE_BINARY_DIR}/kernel.elf"
+        WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}"
+    )
+    set_tests_properties(
+        ipc.blk_persist
+        PROPERTIES LABELS "ipc;blk" TIMEOUT 1200
+    )
+    add_test(
+        NAME ipc.vfs_persist
+        COMMAND
+            "${Python3_EXECUTABLE}"
+            "${CMAKE_SOURCE_DIR}/tests/boot/test_ext2_persist.py"
+            --arch arm64
+            --kernel "${CMAKE_BINARY_DIR}/kernel.elf"
+        WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}"
+    )
+    set_tests_properties(
+        ipc.vfs_persist
+        PROPERTIES LABELS "ipc;vfs" TIMEOUT 1200
     )
 endif()

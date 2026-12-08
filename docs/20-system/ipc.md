@@ -126,7 +126,8 @@ streams (`socket`, `socketpair`, `bind`, `listen`, `accept`, `accept4`,
 
 The kernel must give `CAP_SYS_INTR` syscalls for MMIO device access, PCI
 configuration, and DMA buffers. A Ring 3 PCI `virtio-blk` driver (`/dev/blk`)
-must do sector read and write I/O with IOAPIC IRQ pulses ({need}`SYS_IPC_0001`).
+must do sector read and write I/O with hardware IRQ pulses on `x86-64`
+({need}`SYS_IPC_0001`).
 ```
 
 ```{swr} Mount a writable disk filesystem in vfsserv on /dev/blk
@@ -262,6 +263,20 @@ and user-copy helpers. `MsgSend`, `MsgReceive`, `MsgReply`, scatter-gather
 across private `VMM_USER` address spaces. The port must remove the `ipc` stub
 and keep the `proc`, `signal`, and `syscall` hooks as stubs
 ({need}`SYS_IPC_0001`).
+```
+
+```{swr} Give the Ring 3 BCM2711 EMMC2/SDHCI block driver on arm64
+:id: SWR_IPC_0021
+:status: active
+:derives: SYS_IPC_0001
+:traces: ADR_0024, WDR_0011
+
+The `arm64` `blkdrv` backend must drive the BCM2711 EMMC2/SDHCI window at
+`0xFE340000`. The backend must use `CAP_SYS_INTR` MMIO, a `CAP_SYS_INTR` DMA
+bounce buffer, and the GIC-400 `SPI 126` (`INTID 158`) pulse channel. The
+backend must probe the legacy Arasan SDHCI window at `0xFE300000` as the
+fallback that carries the SD card in the QEMU `raspi4b` model. The kernel must
+carry no SDHCI code and must record no allowlist entries ({need}`SYS_IPC_0001`).
 ```
 
 [fn-pipe2]:
