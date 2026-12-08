@@ -22,6 +22,14 @@ a Changelog](https://keepachangelog.com).
 
 ### Added
 
+- Added the POSIX.1-2024 XCU `unexpand` test suite
+  (`tests/utilstest/test_unexpand.c`) with leading-only default conversion, `-a`
+  all-blanks conversion, `-t` stop lists, single-space preservation, backspace,
+  UTF-8, operand, error, environment, and signal checks under `SWR_LIBC_0060`
+  and `VER_LIBC_0058`, and upgraded `unexpand` toward full interface
+  compatibility with the XCU specification with locale initialization, the
+  standard usage diagnostic, strict tablist validation, `mbrtowc()` column
+  tracking, and read and write error checks (`TSK_0216`).
 - Added the `arm64` Ring 3 BCM2711 EMMC2/SDHCI block driver backend
   (`servers/blkdrv/arch/arm64/emmc2_sdhci.c`): `blkdrv` probes the EMMC2 window
   at `0xFE340000` over `CAP_SYS_INTR` MMIO with a `SYS_DMA_ALLOC` bounce buffer

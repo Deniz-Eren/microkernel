@@ -2315,25 +2315,6 @@ Update `docs/manual/utilities/uncompress.md` and
 `docs/manual/utilities/index.md` using the standard manual template.
 ```
 
-### TSK_0216 — Add `unexpand` and do tests (POSIX.1-2024)
-
-```{task} Add unexpand and do tests (POSIX.1-2024)
-:id: TSK_0216
-:status: open
-:traces: BDR_0003, SYS_LIBC_0001, RDM_0012
-
-Add the `unexpand` utility for full POSIX.1-2024 (Issue 8) compatibility. Add a
-test suite for the full interface in the specification at
-`https://pubs.opengroup.org/onlinepubs/9799919799/utilities/unexpand.html`.
-Include each command-line option, operand, and synopsis. Make sure that `stdin`,
-`stdout`, `stderr`, input files, output files, and `V1_chap08` environment
-parameters operate correctly. Do a check of asynchronous signal operation and
-the exit status for each condition.
-
-Update `docs/manual/utilities/unexpand.md` and `docs/manual/utilities/index.md`
-using the standard manual template.
-```
-
 ### TSK_0219 — Add `unlink` and do tests (POSIX.1-2024)
 
 ```{task} Add unlink and do tests (POSIX.1-2024)
