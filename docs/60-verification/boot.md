@@ -195,3 +195,17 @@ raspi4b`, `arm64_watchdog_self_test()` runs unmodified `arm64_watchdog_kick()`
 on all 8 vectors and checks `PM_WDOG` and `PM_RSTC` read-back state
 ({need}`SWR_BOOT_0012`, {need}`SWR_BOOT_0014`).
 ```
+
+```{ver} Lean 4 LLVM IR equivalence proof for compiled arm64 watchdog.c
+:id: VER_BOOT_0015
+:status: active
+:tags: formal
+:verifies: SWR_BOOT_0012, SWR_BOOT_0013, SWR_BOOT_0014, SWR_BOOT_0015
+
+`formal/CMakeLists.txt` compiles unmodified `kernel/arch/arm64/watchdog.c` with
+`clang -O3 -emit-llvm` and lifts `watchdog.ll` through `llvm-lifter`.
+`formal/Proofs/Kernel/Arch/Arm64/WatchdogIrProof.lean` proves with zero `sorry`
+that the lifted IR equals `Models.Kernel.Arch.Arm64.Watchdog` and refines
+`Specs.Bcm2711.PmWatchdog` for all 32-bit inputs ({need}`SWR_BOOT_0012`,
+{need}`SWR_BOOT_0013`, {need}`SWR_BOOT_0014`, {need}`SWR_BOOT_0015`).
+```

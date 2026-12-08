@@ -9,14 +9,16 @@
 
 """Checks run by `formal/CMakeLists.txt` CTest targets."""
 
-# need:: VER_DOCS_0010
+# need:: VER_DOCS_0010 VER_DOCS_0011
 
 from __future__ import annotations
 
 import argparse
 import json
 import re
+import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 FORBIDDEN_RE = re.compile(r"\b(sorry|admit)\b")
@@ -150,6 +152,10 @@ def check_source_clean(src_root: Path) -> list[str]:
         "lake-manifest.json",
         "needs.json",
         "watchdog_vectors.h",
+        "Extracted",
+        "Extracted.lean",
+        "watchdog.ll",
+        "llvm-lifter",
     ):
         if (src_root / forbidden).exists():
             errors.append(
@@ -279,6 +285,154 @@ def check_manifest_audit(src_root: Path, manifest_tsv: Path) -> list[str]:
     return errors
 
 
+def check_lifter_fail_closed(lifter_exe: Path) -> list[str]:
+    """Verify `llvm-lifter` exits non-zero on unsupported LLVM IR inputs."""
+    if not lifter_exe.is_file():
+        return [f"missing llvm-lifter executable: {lifter_exe}"]
+    bad_cases = {
+        "float_arg": (
+            "define void @f(float %x) {\n  ret void\n}\n"
+        ),
+        "non_volatile_store": (
+            "define void @f(i32 %x) {\n"
+            "  store i32 %x, i32* inttoptr (i64 4262461476 to i32*)\n"
+            "  ret void\n}\n"
+        ),
+        "non_volatile_load": (
+            "define void @f() {\n"
+            "  %v = load i32, i32* inttoptr (i64 4262461468 to i32*)\n"
+            "  ret void\n}\n"
+        ),
+        "unknown_inline_asm": (
+            "define void @f() {\n"
+            '  call void asm sideeffect "nop", "~{memory}"()\n'
+            "  ret void\n}\n"
+        ),
+        "unknown_call": (
+            "declare void @ext()\n"
+            "define void @f() {\n"
+            "  call void @ext()\n"
+            "  ret void\n}\n"
+        ),
+        "unsupported_opcode": (
+            "define void @f(i32 %a, i32 %b) {\n"
+            "  %c = sdiv i32 %a, %b\n"
+            "  store volatile i32 %c, i32* inttoptr (i64 4262461476 to i32*)\n"
+            "  ret void\n}\n"
+        ),
+        "multi_block_non_wfi": (
+            "define void @f(i1 %c) {\n"
+            "  br i1 %c, label %a, label %b\n"
+            "a:\n  ret void\n"
+            "b:\n  ret void\n}\n"
+        ),
+        "empty_module": "; no functions\n",
+        "variable_shift": (
+            "define void @f(i32 %a, i32 %b) {\n"
+            "  %c = shl i32 %a, %b\n"
+            "  store volatile i32 %c, i32* inttoptr (i64 4262461476 to i32*),"
+            " align 4\n"
+            "  ret void\n}\n"
+        ),
+        "oob_shift": (
+            "define void @f(i32 %a) {\n"
+            "  %c = shl i32 %a, 32\n"
+            "  store volatile i32 %c, i32* inttoptr (i64 4262461476 to i32*),"
+            " align 4\n"
+            "  ret void\n}\n"
+        ),
+        "poison_nsw": (
+            "define void @f(i32 %a) {\n"
+            "  %c = add nsw i32 %a, 1\n"
+            "  store volatile i32 %c, i32* inttoptr (i64 4262461476 to i32*),"
+            " align 4\n"
+            "  ret void\n}\n"
+        ),
+        "i1_binary": (
+            "define void @f(i1 %a, i1 %b) {\n"
+            "  %c = and i1 %a, %b\n"
+            "  ret void\n}\n"
+        ),
+        "i1_zext": (
+            "define void @f(i1 %a) {\n"
+            "  %c = zext i1 %a to i32\n"
+            "  store volatile i32 %c, i32* inttoptr (i64 4262461476 to i32*),"
+            " align 4\n"
+            "  ret void\n}\n"
+        ),
+        "i1_icmp": (
+            "define void @f(i1 %a, i1 %b) {\n"
+            "  %c = icmp slt i1 %a, %b\n"
+            "  ret void\n}\n"
+        ),
+        "atomic_volatile_store": (
+            "define void @f(i32 %x) {\n"
+            "  store atomic volatile i32 %x,"
+            " i32* inttoptr (i64 4262461476 to i32*) release, align 4\n"
+            "  ret void\n}\n"
+        ),
+        "unaligned_volatile_store": (
+            "define void @f(i32 %x) {\n"
+            "  store volatile i32 %x, i32* inttoptr (i64 4262461476 to i32*),"
+            " align 1\n"
+            "  ret void\n}\n"
+        ),
+        "bad_inttoptr": (
+            "define void @f(i32 %a) {\n"
+            "  %p = inttoptr i32 %a to i32*\n"
+            "  ret void\n}\n"
+        ),
+        "module_inline_asm": (
+            'module asm "nop"\n'
+            "define void @f() {\n  ret void\n}\n"
+        ),
+        "module_global": (
+            "@g = global i32 0\n"
+            "define void @f() {\n  ret void\n}\n"
+        ),
+    }
+    errors: list[str] = []
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        for name, ir_text in bad_cases.items():
+            ll_path = root / f"{name}.ll"
+            out_path = root / f"{name}.lean"
+            ll_path.write_text(ir_text, encoding="utf-8")
+            proc = subprocess.run(
+                [
+                    str(lifter_exe),
+                    "--namespace",
+                    "Extracted.Bad",
+                    str(ll_path),
+                    str(out_path),
+                ],
+                check=False,
+                capture_output=True,
+                text=True,
+            )
+            if proc.returncode == 0:
+                errors.append(
+                    f"llvm-lifter unexpectedly accepted unsupported IR '{name}'"
+                )
+            if out_path.exists():
+                errors.append(
+                    f"llvm-lifter wrote output file on rejected IR '{name}'"
+                )
+    return errors
+
+
+def write_extracted_root(out_path: Path, modules: list[str]) -> list[str]:
+    """Generate `build/formal/lake-ws/Extracted.lean` importing lifted mods."""
+    lines = [
+        "-- Generated by formal/Tools/check_formal.py. Do not edit by hand.",
+        "",
+        *[f"import {mod}" for mod in modules],
+        "",
+    ]
+    out_path.write_text("\n".join(lines), encoding="utf-8")
+    return []
+
+
 def main(argv: list[str] | None = None) -> int:
     """CLI entry point returning 0 on pass or 1 on failure."""
     parser = argparse.ArgumentParser(description="Verify formal/ outputs.")
@@ -297,6 +451,13 @@ def main(argv: list[str] | None = None) -> int:
     p_audit.add_argument("src_root", type=Path)
     p_audit.add_argument("manifest_tsv", type=Path)
 
+    p_fail = sub.add_parser("lifter-fail-closed")
+    p_fail.add_argument("lifter_exe", type=Path)
+
+    p_root = sub.add_parser("write-extracted-root")
+    p_root.add_argument("out_path", type=Path)
+    p_root.add_argument("modules", nargs="+")
+
     args = parser.parse_args(argv)
     if args.cmd == "needs":
         errors = check_needs_json(args.path)
@@ -304,6 +465,10 @@ def main(argv: list[str] | None = None) -> int:
         errors = check_no_sorry(args.src_root)
     elif args.cmd == "manifest-audit":
         errors = check_manifest_audit(args.src_root, args.manifest_tsv)
+    elif args.cmd == "lifter-fail-closed":
+        errors = check_lifter_fail_closed(args.lifter_exe)
+    elif args.cmd == "write-extracted-root":
+        errors = write_extracted_root(args.out_path, args.modules)
     else:
         errors = check_source_clean(args.src_root)
 

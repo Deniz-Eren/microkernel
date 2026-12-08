@@ -31,6 +31,16 @@ a Changelog](https://keepachangelog.com).
 
 ### Added
 
+- Added the fail-closed LLVM 14 IR-to-Lean 4 extractor in
+  `tools/llvm-lifter/llvm_to_lean.cpp`, built into `build/formal/llvm-lifter` by
+  `formal/CMakeLists.txt` with `formal.lifter_fail_closed` CTest checks under
+  `SWR_DOCS_0009`, `COMP_DOCS_0006`, and `VER_DOCS_0011`. Lifted `clang -O3
+  -emit-llvm` IR from unmodified `kernel/arch/arm64/watchdog.c` into
+  `build/formal/lake-ws/Extracted/` and proved bit-for-bit equivalence with
+  `Models.Kernel.Arch.Arm64.Watchdog` and refinement of
+  `Specs.Bcm2711.PmWatchdog` with zero `sorry` in
+  `formal/Proofs/Kernel/Arch/Arm64/WatchdogIrProof.lean` under `VER_BOOT_0015`
+  (`TSK_0271`).
 - Completed Pilot 1 formal verification for `kernel/arch/arm64/watchdog.c`:
   added `formal/Specs/Bcm2711/PmWatchdog.lean` with automated `.tsv` manifest
   checks (`formal.manifest_audit`),

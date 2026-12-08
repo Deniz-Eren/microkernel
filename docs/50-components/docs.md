@@ -67,3 +67,17 @@ and compiles `Specs`, `Models`, `Proofs`, and `export-needs` offline.
 `.lean` files, `*Proof.lean` proof files, and in-code `SWR_` markers
 ({need}`ICD_DOCS_0001`, {need}`ARC_DOCS_0001`).
 ```
+
+```{comp} Fail-closed LLVM 14 IR-to-Lean 4 extractor
+:id: COMP_DOCS_0006
+:status: active
+:refines: ARC_DOCS_0001
+:satisfies: SWR_DOCS_0009
+
+`tools/llvm-lifter/llvm_to_lean.cpp` links against container `llvm-dev` 14
+through `formal/CMakeLists.txt` and lifts compiled freestanding `.ll` IR into
+`build/formal/lake-ws/Extracted/`. It supports fixed-width bitvector SSA
+operations, volatile `i32` MMIO loads and stores, `dsb sy`/`dsb ishst`/`isb`
+barriers, and canonical `wfi` halt loops. It rejects all other IR constructs
+({need}`ARC_DOCS_0001`).
+```

@@ -125,3 +125,16 @@ CTest targets in `build/formal/` (`formal.build`, `formal.needs`,
 `*Proof.lean` proof file detection, in-code `SWR_` tags, and `formal` method
 tags ({need}`SWR_DOCS_0008`).
 ```
+
+```{ver} Test of fail-closed LLVM IR lifter rejections and valid extraction
+:id: VER_DOCS_0011
+:status: active
+:tags: unit
+:verifies: SWR_DOCS_0009
+
+CTest `formal.lifter_fail_closed` (`formal/Tools/check_formal.py`) runs
+`build/formal/llvm-lifter` on unsupported LLVM IR inputs. The cases cover
+floats, poison flags, variable shifts, non-volatile or unaligned loads and
+stores, unknown inline assembly, calls, and module globals. Each invalid input
+must exit non-zero without writing an output file ({need}`SWR_DOCS_0009`).
+```

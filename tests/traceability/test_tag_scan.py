@@ -317,6 +317,32 @@ class TagScanTests(unittest.TestCase):
             errors = check_manifest_audit(fake_formal, manifest)
             self.assertEqual(len(errors), 3)
 
+    def test_lifter_fail_closed_check_is_falsifiable(self) -> None:
+        formal_tools = ROOT / "formal" / "Tools"
+        if str(formal_tools) not in sys.path:
+            sys.path.insert(0, str(formal_tools))
+        from check_formal import check_lifter_fail_closed  # noqa: PLC0415
+
+        with tempfile.TemporaryDirectory() as tmp:
+            fake_ok = Path(tmp) / "fake_lifter.sh"
+            fake_ok.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
+            fake_ok.chmod(0o755)
+            errors = check_lifter_fail_closed(fake_ok)
+            self.assertTrue(len(errors) >= 19)
+
+            fake_leak = Path(tmp) / "fake_leak.sh"
+            fake_leak.write_text(
+                '#!/bin/sh\ntouch "$4"\nexit 1\n', encoding="utf-8"
+            )
+            fake_leak.chmod(0o755)
+            leak_errors = check_lifter_fail_closed(fake_leak)
+            self.assertTrue(len(leak_errors) >= 19)
+            self.assertTrue(any("wrote output file" in e for e in leak_errors))
+
+        real_lifter = ROOT / "build" / "formal" / "llvm-lifter"
+        if real_lifter.is_file():
+            self.assertEqual(check_lifter_fail_closed(real_lifter), [])
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -137,7 +137,9 @@ RUN set -eux; \
     /opt/lean/bin/lean --version; \
     /opt/lean/bin/lake --version
 
-ENV PATH="/opt/lean/bin:${PATH}"
+# Append /opt/lean/bin after system paths so Lean's bundled clang/lld/llvm-ar
+# never shadow the container's LLVM 14 toolchain.
+ENV PATH="${PATH}:/opt/lean/bin"
 
 WORKDIR /workspace
 CMD ["/bin/bash"]

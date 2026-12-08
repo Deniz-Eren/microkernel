@@ -2216,20 +2216,3 @@ SIGHUP fires when the PTY master closes. Verify that a tmux pane stays alive
 after detach. Add a CTest case that starts a tmux session and reads the pane
 output.
 ```
-
-### TSK_0271 — Build fail-closed LLVM IR lifter and prove watchdog.c equivalence
-
-```{task} Build fail-closed LLVM IR lifter and prove watchdog.c equivalence
-:id: TSK_0271
-:status: open
-:traces: RDM_0014, WDR_0017, ADR_0063, SWR_BOOT_0007, COMP_BOOT_0011
-
-Build a minimal, fail-closed LLVM IR-to-Lean 4 extractor using the container
-`llvm-dev` libraries for the freestanding bitvector, MMIO, and memory-barrier IR
-subset. Reject any unsupported LLVM IR instruction, type, or memory op with a
-non-zero exit code. Lift compiled LLVM IR (`clang -emit-llvm`) of
-`kernel/arch/arm64/watchdog.c` into `build/formal/`. Prove equivalence with
-`Models.Kernel.Arch.Arm64.Watchdog` with zero `sorry`. Cover `PM_PASSWORD`,
-20-bit clamping, `PM_RSTC` bit preservation, write order, and `dsb sy`
-({need}`WDR_0017`, {need}`ADR_0063`, {need}`SWR_BOOT_0007`).
-```
