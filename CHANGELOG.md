@@ -22,6 +22,14 @@ a Changelog](https://keepachangelog.com).
 
 ### Added
 
+- Added the POSIX.1-2024 XCU `uname` test suite (`tests/utilstest/test_uname.c`)
+  with the default form, the single `-s`, `-n`, `-r`, `-v`, and `-m` options,
+  the `-a` form, grouped, repeated, and reordered options with the fixed print
+  order, the `--` end-of-options form, and option, operand, environment, stream,
+  and signal checks under `SWR_LIBC_0065` and `VER_LIBC_0063`, and upgraded
+  `uname` toward full interface compatibility with the XCU specification with
+  locale initialization, usage diagnostics with strict operand rejection, and
+  `uname()` and `stdout` write error checks (`TSK_0214`).
 - Added the arm64 OpenSSH Portable cross-compilation (`cmake/openssh.cmake`):
   `sshd`, `sshd-session`, and `ssh-keygen` build for x86-64 and arm64 as
   `ET_DYN` PIE images with PT_INTERP `/boot/ld.so` against shared `libc.so`,

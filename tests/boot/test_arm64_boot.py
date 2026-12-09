@@ -297,6 +297,8 @@ EXPECTATIONS = (
     r"\[OK\] tr repeats, delete, and squeeze modes verified",
     r"\[OK\] tr complement and error paths verified",
     r"\[OK\] tr environment, streams, and signal defaults verified",
+    r"\[OK\] uname utility options, operands, and exit status verified",
+    r"\[OK\] uname environment, streams, and signal defaults verified",
     r"\[OK\] setpgid, getpgid, setsid, waitpid\(-pgid\), and kill\(-pgid\)",
     r"\[OK\] TTY ISIG Ctrl-C SIGINT and tcgetpgrp/tcsetpgrp verified",
     r"\[OK\] Ring 3 core utilities \(mkdir, rm, cp, mv, uname, env, wc, "

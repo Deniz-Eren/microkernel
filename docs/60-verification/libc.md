@@ -911,3 +911,22 @@ It also covers option, operand, set, repeat, and closed `stdout` errors,
 `SIGTERM` and `SIGINT` termination, and the `V1_chap08` environment variables
 ({need}`SWR_LIBC_0064`).
 ```
+
+```{ver} Test of the POSIX.1-2024 XCU uname utility in QEMU
+:id: VER_LIBC_0063
+:status: active
+:tags: integration
+:verifies: SWR_LIBC_0065
+
+The QEMU test harness starts `utilstest` (`tests/utilstest/test_uname.c`). This
+test does a check of the default form, the `-a` form, and the single `-s`, `-n`,
+`-r`, `-v`, and `-m` options. Every assertion compares against the live `struct
+utsname` fields.
+
+The test also covers grouped, repeated, and reordered options with the fixed
+print order. It also covers the `--` end-of-options form and the option,
+operand, and closed `stdout` error paths.
+
+It also covers the `V1_chap08` environment variables and the default
+asynchronous signal behavior ({need}`SWR_LIBC_0065`).
+```
