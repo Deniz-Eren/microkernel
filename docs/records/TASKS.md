@@ -2053,25 +2053,6 @@ Update `docs/manual/utilities/true.md` and `docs/manual/utilities/index.md`
 using the standard manual template.
 ```
 
-### TSK_0208 — Add `tsort` and do tests (POSIX.1-2024)
-
-```{task} Add tsort and do tests (POSIX.1-2024)
-:id: TSK_0208
-:status: open
-:traces: BDR_0003, SYS_LIBC_0001, RDM_0012
-
-Add the `tsort` utility for full POSIX.1-2024 (Issue 8) compatibility. Add a
-test suite for the full interface in the specification at
-`https://pubs.opengroup.org/onlinepubs/9799919799/utilities/tsort.html`. Include
-each command-line option, operand, and synopsis. Make sure that `stdin`,
-`stdout`, `stderr`, input files, output files, and `V1_chap08` environment
-parameters operate correctly. Do a check of asynchronous signal operation and
-the exit status for each condition.
-
-Update `docs/manual/utilities/tsort.md` and `docs/manual/utilities/index.md`
-using the standard manual template.
-```
-
 ### TSK_0209 — Add `tty` and do tests (POSIX.1-2024)
 
 ```{task} Add tty and do tests (POSIX.1-2024)

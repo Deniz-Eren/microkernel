@@ -22,6 +22,16 @@ a Changelog](https://keepachangelog.com).
 
 ### Added
 
+- Added the POSIX.1-2024 XCU `tsort` test suite (`tests/utilstest/test_tsort.c`)
+  with the DAG ordering, self-pairs, duplicate edges, empty inputs, the `file`
+  operand, the `stdin` default and `-` forms, the `--` end-of-options form, the
+  odd token count, cycle detection with a deterministic break, the `-w`
+  cycle-count exit status with the `124` cap, and option, operand, environment,
+  stream, and signal checks under `SWR_LIBC_0067` and `VER_LIBC_0065`, and
+  upgraded `tsort` toward full interface compatibility with the XCU
+  specification with locale initialization, `getopt()` option parsing, distinct
+  token stream states with `SIZE_MAX` overflow guards, and input and output
+  error checks (`TSK_0208`).
 - Added the POSIX.1-2024 XCU `sleep` test suite (`tests/utilstest/test_sleep.c`)
   with the synopsis and `--` end-of-options forms, immediate and measured
   durations, strict `time` operand rejection, `SIGALRM` exit-status-`0`

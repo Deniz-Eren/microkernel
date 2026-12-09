@@ -954,6 +954,27 @@ variables. The exit status must be `0` on success and `>0` on any error
 ({need}`SYS_LIBC_0001`).
 ```
 
+```{swr} Give the POSIX.1-2024 XCU tsort utility
+:id: SWR_LIBC_0067
+:status: active
+:posix: XCU/tsort
+:derives: SYS_LIBC_0001
+:traces: BDR_0003
+
+User space must give the isolated Ring 3 `tsort` utility. It must read node
+pairs from the `file` operand, the `-` operand, or `stdin` and write a linear
+ordering that follows all edges. A self-pair must record the node without a
+dependency edge, and duplicate edges must count once.
+
+An odd token count must give a diagnostic, empty `stdout`, and exit status `1`.
+A cycle must give a diagnostic that names a node inside the cycle, break the
+cycle deterministically, and emit every node once. Without the `-w` option, a
+cycle must give exit status `1`. The `-w` option must set the exit status to the
+number of cycles found, up to the implementation maximum of `124`. The utility
+must honor the `V1_chap08` environment variables. The exit status must be `0` on
+success and `>0` on any error ({need}`SYS_LIBC_0001`).
+```
+
 [xbd-13]:
   https://pubs.opengroup.org/onlinepubs/9799919799/basedefs/V1_chap13.html
 [xbd-14]:

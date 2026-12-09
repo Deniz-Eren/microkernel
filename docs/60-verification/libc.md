@@ -948,3 +948,27 @@ It also covers the early `SIGALRM` termination with status `0`, the retained
 `SIG_IGN` disposition, and the default asynchronous `SIGINT` and `SIGTERM`
 termination ({need}`SWR_LIBC_0066`).
 ```
+
+```{ver} Test of the POSIX.1-2024 XCU tsort utility in QEMU
+:id: VER_LIBC_0065
+:status: active
+:tags: integration
+:verifies: SWR_LIBC_0067
+
+The QEMU test harness starts `utilstest` (`tests/utilstest/test_tsort.c`). This
+test does a check of the DAG ordering, self-pairs, duplicate edges, and the
+empty and whitespace-only inputs.
+
+The test also covers the `file` operand, the `stdin` default and `-` forms, and
+the `--` end-of-options form with a leading-hyphen file name. It also covers the
+odd token count and the cycle detection with a deterministic break.
+
+It also covers the `-w` cycle-count exit status on a DAG, one cycle, and two
+cycles. It also covers the cycle-count cap at `124`. It also checks that the
+cycle diagnostic names a node inside the real cycle.
+
+It also covers the option, operand, missing file, and directory operand error
+paths. It also covers the `V1_chap08` environment variables, the closed `stdout`
+error path, and the default asynchronous signal behavior
+({need}`SWR_LIBC_0067`).
+```
