@@ -22,6 +22,15 @@ a Changelog](https://keepachangelog.com).
 
 ### Added
 
+- Added the POSIX.1-2024 XCU `sleep` test suite (`tests/utilstest/test_sleep.c`)
+  with the synopsis and `--` end-of-options forms, immediate and measured
+  durations, strict `time` operand rejection, `SIGALRM` exit-status-`0`
+  handling, the inherited `SIG_IGN` disposition, default asynchronous signal
+  termination, and `V1_chap08` environment checks under `SWR_LIBC_0066` and
+  `VER_LIBC_0064`, and upgraded `sleep` toward full interface compatibility with
+  the XCU specification with locale initialization, usage diagnostics, strict
+  operand parsing, and `nanosleep()` restart and `SIGALRM` handling
+  (`TSK_0191`).
 - Added the POSIX.1-2024 XCU `uname` test suite (`tests/utilstest/test_uname.c`)
   with the default form, the single `-s`, `-n`, `-r`, `-v`, and `-m` options,
   the `-a` form, grouped, repeated, and reordered options with the fixed print

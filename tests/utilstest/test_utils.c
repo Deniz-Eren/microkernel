@@ -2270,5 +2270,8 @@ int main(void) {
     if (test_uname_utility() != 0) {
         return 1;
     }
+    if (test_sleep_utility() != 0) {
+        return 1;
+    }
     return 0;
 }

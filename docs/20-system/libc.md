@@ -937,6 +937,23 @@ exit status must be `0` on success and `>0` on any error
 ({need}`SYS_LIBC_0001`).
 ```
 
+```{swr} Give the POSIX.1-2024 XCU sleep utility
+:id: SWR_LIBC_0066
+:status: active
+:posix: XCU/sleep
+:derives: SYS_LIBC_0001
+:traces: BDR_0003
+
+User space must give the isolated Ring 3 `sleep` utility. It must suspend the
+calling process for the whole seconds in the `time` operand via `nanosleep()`.
+The `time` operand must be a non-negative decimal integer of ASCII digits only,
+and the utility must reject signs, fractions, suffixes, and overflow. A
+delivered `SIGALRM` must end the sleep with exit status `0` unless the inherited
+disposition is `SIG_IGN`. The utility must honor the `V1_chap08` environment
+variables. The exit status must be `0` on success and `>0` on any error
+({need}`SYS_LIBC_0001`).
+```
+
 [xbd-13]:
   https://pubs.opengroup.org/onlinepubs/9799919799/basedefs/V1_chap13.html
 [xbd-14]:
