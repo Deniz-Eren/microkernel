@@ -13,5 +13,5 @@ def main (args : List String) : IO UInt32 := do
     IO.FS.writeFile outPath payload
     return 0
   | _ =>
-    IO.eprintln "usage: export-needs <output-json-path>"
+    IO.eprintln "usage: ExportNeeds.lean <output-json-path>"
     return 2

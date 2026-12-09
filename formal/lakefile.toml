@@ -4,11 +4,8 @@
 name = "microkernel-formal"
 defaultTargets = [
   "Specs",
-  "Models",
   "Extracted",
-  "Proofs",
-  "export-needs",
-  "export-vectors",
+  "Kernel",
 ]
 
 [leanOptions]
@@ -18,18 +15,7 @@ warningAsError = true
 name = "Specs"
 
 [[lean_lib]]
-name = "Models"
-
-[[lean_lib]]
 name = "Extracted"
 
 [[lean_lib]]
-name = "Proofs"
-
-[[lean_exe]]
-name = "export-needs"
-root = "Tools.ExportNeeds"
-
-[[lean_exe]]
-name = "export-vectors"
-root = "Tools.ExportVectors"
+name = "Kernel"

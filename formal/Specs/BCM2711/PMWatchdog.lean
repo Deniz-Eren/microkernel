@@ -10,8 +10,9 @@ BCM2711 Power Management (PM) hardware watchdog specification derived from
 `BCM2711_PM_RSTC`, `BCM2711_PM_WDOG`).
 -/
 
-namespace Specs.Bcm2711.PmWatchdog
+namespace Specs.BCM2711.PMWatchdog
 
+-- manifest:: BCM2711_PM_BASE
 /-- Low-peripheral ARM physical base of the BCM2711 PM block. -/
 def pmBase : BitVec 64 := 0xFE100000#64
 
@@ -21,12 +22,15 @@ def pmRstcOffset : BitVec 64 := 0x01C#64
 /-- Byte offset of `PM_WDOG` from `pmBase`. -/
 def pmWdogOffset : BitVec 64 := 0x024#64
 
+-- manifest:: BCM2711_PM_RSTC
 /-- Physical address of `PM_RSTC` (`0xFE10001C`). -/
 def pmRstcAddr : BitVec 64 := pmBase + pmRstcOffset
 
+-- manifest:: BCM2711_PM_WDOG
 /-- Physical address of `PM_WDOG` (`0xFE100024`). -/
 def pmWdogAddr : BitVec 64 := pmBase + pmWdogOffset
 
+-- manifest:: BCM2711_PM_RSTC PM_PASSWORD
 /-- Required upper-byte write key (`0x5A` in bits `[31:24]`). -/
 def pmPassword : BitVec 32 := 0x5A000000#32
 
@@ -39,12 +43,15 @@ def pmRstcWrcfgMask : BitVec 32 := 0x00000030#32
 /-- Mask clearing `PM_RSTC.WRCFG` bits `[5:4]`. -/
 def pmRstcWrcfgClr : BitVec 32 := 0xFFFFFFCF#32
 
+-- manifest:: BCM2711_PM_RSTC WRCFG_FULL_RESET
 /-- `WRCFG` value requesting a full SoC reset (`1 << 5 = 0x20`). -/
 def pmRstcWrcfgFullReset : BitVec 32 := 1#32 <<< 5
 
+-- manifest:: BCM2711_PM_WDOG ticks_per_sec
 /-- Watchdog tick rate in ticks per second (`65536 Hz`). -/
 def pmWdogTicksPerSec : Nat := 65536
 
+-- manifest:: BCM2711_PM_WDOG max_20bit
 /-- Maximum 20-bit watchdog terminal count (`0xFFFFF`). -/
 def pmWdogMaxTicks : BitVec 32 := 0x000FFFFF#32
 
@@ -112,7 +119,7 @@ def pmWatchdogNeeds : List Specs.FormalNeed :=
       traces := ["WDR_0017", "ADR_0063"]
       tags := []
       posix := ""
-      sourceFile := "formal/Specs/Bcm2711/PmWatchdog.lean" },
+      sourceFile := "formal/Specs/BCM2711/PMWatchdog.lean" },
     { id := "SWR_BOOT_0013"
       needType := "swr"
       title := "Frame BCM2711 PM watchdog writes with PM_PASSWORD key"
@@ -124,7 +131,7 @@ def pmWatchdogNeeds : List Specs.FormalNeed :=
       traces := ["WDR_0017", "ADR_0063"]
       tags := []
       posix := ""
-      sourceFile := "formal/Specs/Bcm2711/PmWatchdog.lean" },
+      sourceFile := "formal/Specs/BCM2711/PMWatchdog.lean" },
     { id := "SWR_BOOT_0014"
       needType := "swr"
       title := "Preserve non-WRCFG PM_RSTC bits on BCM2711 watchdog kick"
@@ -136,7 +143,7 @@ def pmWatchdogNeeds : List Specs.FormalNeed :=
       traces := ["WDR_0017", "ADR_0063"]
       tags := []
       posix := ""
-      sourceFile := "formal/Specs/Bcm2711/PmWatchdog.lean" },
+      sourceFile := "formal/Specs/BCM2711/PMWatchdog.lean" },
     { id := "SWR_BOOT_0015"
       needType := "swr"
       title := "Order BCM2711 PM watchdog MMIO writes before dsb sy barrier"
@@ -148,6 +155,6 @@ def pmWatchdogNeeds : List Specs.FormalNeed :=
       traces := ["WDR_0017", "ADR_0063"]
       tags := []
       posix := ""
-      sourceFile := "formal/Specs/Bcm2711/PmWatchdog.lean" } ]
+      sourceFile := "formal/Specs/BCM2711/PMWatchdog.lean" } ]
 
-end Specs.Bcm2711.PmWatchdog
+end Specs.BCM2711.PMWatchdog

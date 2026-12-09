@@ -3,40 +3,51 @@
 This document defines the detailed technical workflow for formal verification in
 `microkernel`. For the high-level introduction, refer to [Formal Verification
 Methodology](../00-overview/formal-verification.md). This specification follows
-{need}`WDR_0017` and {need}`ADR_0063`.
+{need}`WDR_0017`, {need}`ADR_0063`, and {need}`ADR_0064`.
 
 ## Repository and Out-of-Source Build Layout
 
 All Lean 4 sources live in a top-level `formal/` directory that mirrors the
-project source layout. No Lean build artifacts, `.lake/` caches, or generated
-JSON files can enter `formal/` or any other tracked source directory.
+project source layout (`CNV_0008`). Host C++ and Python verification tools live
+in `tools/llvm-lean/` and `tools/formal/check_formal.py`. No Lean build
+artifacts, `.lake/` caches, `__pycache__/` directories, or generated files can
+enter `formal/` or any other tracked source directory.
 
 ```text
 formal/
-├── CMakeLists.txt                   # Builds into build/formal/
-├── lakefile.toml                    # Zero external Lean packages
+├── CMakeLists.txt                   # Generic orchestrator into build/formal/
+├── cmake/FormalHelpers.cmake        # Lift, vector, and manifest helpers
+├── lakefile.toml                    # Minimal Lean 4 libs (no external pkgs)
 ├── lean-toolchain                   # Pinned version matching Containerfile
 ├── Specs/
+│   ├── Common.lean                  # Shared MMIO and barrier event types
+│   ├── Trace.lean                   # FormalNeed schema and JSON renderer
+│   ├── TraceProof.lean              # Zero-sorry proofs of Specs.Trace
+│   ├── ExportNeeds.lean             # Emits build/formal/needs.json
 │   ├── Arm64/                       # AArch64 ISA, sysregs, VMSAv8-64, GIC
-│   ├── Bcm2711/                     # BCM2711 PM, PL011, System Timer, MMIO
-│   ├── Posix2024/                   # POSIX.1-2024 contracts (XCU, XSH, XBD)
-│   └── Usb/                         # USB 2.0, CDC-ACM, DWC2, xHCI specs
-├── Models/
-│   ├── Kernel/Arch/Arm64/           # Mirrors kernel/arch/arm64/*
-│   ├── Kernel/Core/                 # Mirrors kernel/core/*
-│   ├── Servers/                     # Mirrors servers/*
-│   ├── Libc/                        # Mirrors libc/*
-│   └── Bin/                         # Mirrors bin/*
-├── Proofs/
-│   └── Kernel/Arch/Arm64/           # Refinement and IR equivalence proofs
-└── Tools/
-    └── ExportNeeds.lean             # Emits build/formal/needs.json and vectors
+│   ├── BCM2711/                     # BCM2711 PM, PL011, Timer, CMake
+│   ├── POSIX2024/                   # POSIX.1-2024 contracts (XCU, XSH, XBD)
+│   └── USB/                         # USB 2.0, CDC-ACM, DWC2, xHCI specs
+├── Kernel/                          # Mirrors kernel/ (<Module><Type>.lean)
+│   ├── Arch/Arm64/                  # Watchdog*.lean + CMakeLists.txt
+│   └── Core/                        # Mirrors kernel/core/*
+├── Servers/                         # Mirrors servers/*
+├── Libc/                            # Mirrors libc/*
+└── Bin/                             # Mirrors bin/*
 ```
 
+Each mirrored module directory colocates `<Module>.lean` (design model),
+`<Module>Proof.lean` (refinement proof), `<Module>IRProof.lean` (LLVM IR
+equivalence proof), `<Module>ExportVectors.lean` (QEMU vector exporter), and a
+leaf `CMakeLists.txt`. Acronyms stay uppercase (`IR`, `PM`, `BCM2711`,
+`POSIX2024`, `USB`), while architecture folders use `Arm64` and `X86_64`.
+
 CMake builds `formal/` out of source into `build/formal/`, separate from
-`build/docs/`, `build/x86-64/`, and `build/arm64/`. The container image installs
-the matching Lean 4 release with a pinned `sha256sum` check so `lake` runs
-offline inside `./scripts/env.sh`.
+`build/docs/`, `build/x86-64/`, and `build/arm64/`. Generated LLVM IR writes to
+`build/formal/ir/` and generated vector headers write to `build/formal/vectors/`
+through `copy_if_different`. The container image installs the matching Lean 4
+release with a pinned `sha256sum` check so `lake` runs offline inside
+`./scripts/env.sh`.
 
 ## Minimal Lean 4 Style Rules
 
@@ -63,9 +74,10 @@ reference skills (`arm64-bcm2711-hw`, `posix-issue8-os-dev`, and
   claims ({need}`BDR_0003`). POSIX® is a registered trademark of the Institute
   of Electrical and Electronic Engineers, Inc.
 
-An automated audit script checks every constant, MMIO offset, bit position, and
-interrupt ID in `formal/Specs/` against the corresponding skill `.tsv` manifest
-(for example `arm64-bcm2711-manifest.tsv`). Any mismatch stops the build.
+Declarative `-- manifest:: <ROW_ID> [key]` annotations on Lean `def` lines in
+`formal/Specs/` bind each hardware constant to its skill `.tsv` manifest row
+(for example `arm64-bcm2711-manifest.tsv`). `tools/formal/check_formal.py`
+verifies every annotation and stops the build on drift or missing tags.
 
 ## Hybrid Requirements Traceability
 
@@ -82,7 +94,7 @@ flowchart TD
     LEAN_SPEC["formal/Specs/*.lean (Fine-Grained SWR_ Items)"]
     JSON["build/formal/needs.json (ExportNeeds.lean)"]
     SPHINX["Sphinx-Needs (needs_external_needs + docs.audit)"]
-    LEAN_MOD["formal/Models/*.lean (need:: SWR_ + COMP_)"]
+    LEAN_MOD["formal/Kernel/, Servers/, Libc/, Bin/ (need:: SWR_ + COMP_)"]
     C_SRC["C17 Source (need:: COMP_ + SWR_)"]
     VER_F["VER_ (tags: formal -> Lean Refinement + IR Proof)"]
     VER_Q["VER_ (tags: integration -> QEMU Differential Test)"]
@@ -104,9 +116,10 @@ The traceability rules are:
 1. **Fine-grained `SWR_` ownership:** Authors declare skill-derived hardware and
    POSIX.1-2024 clauses as `SWR_` items in `formal/Specs/`. Each item uses
    `:derives:` to connect to its parent Markdown `SWR_` anchor.
-2. **External ingestion:** `formal/Tools/ExportNeeds.lean` exports those items
-   to `build/formal/needs.json`. Sphinx loads that file through
-   `needs_external_needs`, and `docs.audit` checks every link.
+2. **External ingestion:** `formal/Specs/ExportNeeds.lean` exports those items
+   to `build/formal/needs.json` through `lake env lean --run`. Sphinx loads that
+   file through `needs_external_needs`, `formal.needs` checks `SWR_`
+   completeness against `formal/Specs/`, and `docs.audit` checks every link.
 3. **In-code `SWR_` markers:** Under {need}`WDR_0017`, `.lean` and `.c` files
    can carry `need:: SWR_...` tags beside implementing functions. Module-level
    `COMP_` and `ICD_` tags stay active alongside them.
@@ -121,8 +134,9 @@ unmodified production C17 binary inside QEMU:
 
 - Do not add custom host hardware emulators, register mock frameworks, or
   test-only `#ifdef` branches inside production drivers.
-- `formal/Tools/` runs the verified Lean 4 model on boundary, nominal, and
-  adversarial inputs and writes deterministic test vectors into `build/formal/`.
+- Each module's colocated `<Module>ExportVectors.lean` runs the verified Lean 4
+  model on boundary, nominal, and adversarial inputs and writes deterministic
+  test vectors into `build/formal/vectors/`.
 - For Ring 0 hardware drivers, the `arm64` QEMU `-M raspi4b` selftest runs the
   unmodified C17 routines on those vectors and checks observable QEMU hardware
   state.
@@ -148,9 +162,9 @@ target flags. It then translates the IR into Lean 4 definitions inside
 - **Fail-closed contract:** If the IR contains any unsupported opcode, pointer
   alias pattern, floating-point op, or unrecognized inline assembly, the lifter
   must exit with a non-zero error. It must never guess or skip instructions.
-- **Equivalence proof:** `formal/Proofs/` proves that the lifted IR matches
-  `formal/Models/` for all inputs with zero `sorry`. Both must produce identical
-  return values and MMIO or barrier traces.
+- **Equivalence proof:** `<Module>IRProof.lean` proves that the lifted IR
+  matches `<Module>.lean` for all inputs with zero `sorry`. Both must produce
+  identical return values and MMIO or barrier traces.
 - **Trusted Computing Base (TCB):** The TCB consists of the Lean 4 kernel, the
   fail-closed lifter, and the `clang` frontend. It also includes the LLVM
   backend that lowers IR to `AArch64` machine code.
@@ -161,25 +175,29 @@ target flags. It then translates the IR into Lean 4 definitions inside
 {need}`COMP_BOOT_0011`) serves as Pilot 1 because it is 51 lines of freestanding
 `arm64` hardware code with strict register invariants:
 
-1. **Lean 4 Specification (`formal/Specs/Bcm2711/PmWatchdog.lean`):** Defines
+1. **Lean 4 Specification (`formal/Specs/BCM2711/PMWatchdog.lean`):** Defines
    `PM_BASE` (`0xFE100000`), `PM_RSTC` (`+0x01C`), `PM_WDOG` (`+0x024`),
-   `PM_PASSWORD` (`0x5A000000`), `PM_RSTC_WRCFG_CLR`,
-   `PM_RSTC_WRCFG_FULL_RESET`, 20-bit counter saturation (`0xFFFFF`), and
-   required write-key and barrier properties, audited against
-   `arm64-bcm2711-manifest.tsv`.
+   `PM_PASSWORD` (`0x5A000000`), `PM_RSTC_WRCFG_CLR`, and
+   `PM_RSTC_WRCFG_FULL_RESET`. It also defines 20-bit counter saturation
+   (`0xFFFFF`), write-key framing, and barrier properties audited through `--
+   manifest::` against `arm64-bcm2711-manifest.tsv`.
 2. **Fine-Grained Traceability:** Exports fine-grained `SWR_BOOT_*` requirements
    deriving from {need}`SWR_BOOT_0007` for tick clamping, write-key framing,
    `PM_RSTC` bit preservation, and `dsb sy` ordering, tagged in both Lean and
    `watchdog.c`.
 3. **Design Model and Refinement Proof:**
-   `Models/Kernel/Arch/Arm64/Watchdog.lean` models `arm64_watchdog_kick` and
+   `formal/Kernel/Arch/Arm64/Watchdog.lean` models `arm64_watchdog_kick` and
    `arm64_watchdog_reboot_now` over an explicit MMIO and barrier trace.
-   `Proofs/Kernel/Arch/Arm64/WatchdogProof.lean` proves every specification
+   `formal/Kernel/Arch/Arm64/WatchdogProof.lean` proves every specification
    invariant for all `BitVec 32` inputs with zero `sorry`.
-4. **QEMU Differential Execution:** Lean generates test vectors covering `0`,
-   `1`, `15`, `16`, and `0xFFFFFFFF` seconds. Unmodified `watchdog.c` runs them
-   in QEMU `-M raspi4b` and checks observable `PM_RSTC` and `PM_WDOG` state.
-5. **LLVM IR Equivalence Proof:** The fail-closed lifter extracts
-   `arm64_watchdog_kick` from `watchdog.ll` into Lean 4. A theorem proves bit
+4. **QEMU Differential Execution:**
+   `formal/Kernel/Arch/Arm64/WatchdogExportVectors.lean` generates test vectors
+   covering `0`, `1`, `15`, `16`, and `0xFFFFFFFF` seconds into
+   `build/formal/vectors/kernel/arch/arm64/watchdog_vectors.h`. Unmodified
+   `watchdog.c` runs them in QEMU `-M raspi4b` and checks observable `PM_RSTC`
+   and `PM_WDOG` state.
+5. **LLVM IR Equivalence Proof:** `tools/llvm-lean/` extracts
+   `arm64_watchdog_kick` from `build/formal/ir/kernel/arch/arm64/watchdog.ll`
+   into Lean 4. `formal/Kernel/Arch/Arm64/WatchdogIRProof.lean` proves bit
    equivalence with the Lean model, confirming `PM_PASSWORD`, `PM_WDOG` before
    `PM_RSTC`, and the trailing `dsb sy` barrier.

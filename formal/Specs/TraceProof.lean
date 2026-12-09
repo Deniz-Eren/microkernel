@@ -3,10 +3,9 @@
 
 -- need:: VER_DOCS_0010
 
-import Specs
-import Models
+import Specs.Trace
 
-namespace Proofs
+namespace Specs.TraceProof
 
 private def sampleNeed : Specs.FormalNeed :=
   { id := "SWR_BOOT_9999"
@@ -92,4 +91,4 @@ theorem renderNeedsJson_singleton_exact :
   simp [Specs.renderNeedsJson, h1, h2, ← String.append_assoc]
   simp [String.append_assoc]
 
-end Proofs
+end Specs.TraceProof

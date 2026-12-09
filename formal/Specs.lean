@@ -3,12 +3,13 @@
 
 import Specs.Common
 import Specs.Trace
-import Specs.Bcm2711.PmWatchdog
+import Specs.TraceProof
+import Specs.BCM2711
 
 namespace Specs
 
 /-- All fine-grained `SWR_` requirements declared across `formal/Specs/`. -/
 def allFormalNeeds : List FormalNeed :=
-  Specs.Bcm2711.PmWatchdog.pmWatchdogNeeds
+  Specs.BCM2711.allNeeds
 
 end Specs

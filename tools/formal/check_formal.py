@@ -1,6 +1,6 @@
 ##
 # @file     check_formal.py
-# @brief    CTest checks for formal/ needs.json, zero-sorry, and clean tree
+# @brief    CTest checks for formal/ needs.json, zero-sorry, audits, clean tree
 #
 # @copyright
 # Copyright (c) 2026 Deniz Eren <deniz.eren@outlook.com>
@@ -22,41 +22,16 @@ import tempfile
 from pathlib import Path
 
 FORBIDDEN_RE = re.compile(r"\b(sorry|admit)\b")
+SWR_DECL_RE = re.compile(r'\bid\s*:=\s*"(SWR_[A-Z0-9_]+)"')
+MANIFEST_PREFIX_RE = re.compile(r"^\s*--\s*manifest::")
+MANIFEST_TAG_RE = re.compile(
+    r"^\s*--\s*manifest::\s*([A-Za-z0-9_]+)(?:\s+([A-Za-z0-9_]+))?\s*$"
+)
+DEF_NAME_RE = re.compile(r"^\s*def\s+([A-Za-z0-9_]+)\b")
 
 
-def check_needs_json(path: Path) -> list[str]:
-    """Validate Sphinx-Needs 9 schema of `build/formal/needs.json`."""
-    errors: list[str] = []
-    if not path.is_file():
-        return [f"missing needs.json: {path}"]
-    try:
-        data = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError) as exc:
-        return [f"invalid JSON in {path}: {exc}"]
-
-    if data.get("project") != "microkernel":
-        errors.append(f"unexpected project: {data.get('project')!r}")
-    cur = data.get("current_version")
-    versions = data.get("versions")
-    if not isinstance(versions, dict) or cur not in versions:
-        errors.append("missing current_version entry in versions")
-        return errors
-    ver_obj = versions[cur]
-    needs = ver_obj.get("needs")
-    if not isinstance(needs, dict):
-        errors.append("versions[current_version].needs must be a JSON object")
-        return errors
-    amount = ver_obj.get("needs_amount")
-    if not isinstance(amount, int) or amount != len(needs):
-        errors.append(
-            f"needs_amount ({amount!r}) does not match needs count "
-            f"({len(needs)})"
-        )
-    return errors
-
-
-def _strip_lean_comments_and_strings(text: str) -> str:
-    """Replace Lean comments and string bodies with spaces, keeping lines."""
+def _strip_lean_comments(text: str, *, strip_strings: bool = True) -> str:
+    """Replace Lean comments (and optionally strings) with spaces."""
     out: list[str] = []
     i = 0
     n = len(text)
@@ -96,17 +71,20 @@ def _strip_lean_comments_and_strings(text: str) -> str:
 
         if in_string:
             if ch == "\\" and i + 1 < n:
-                out.append("\n" if nxt == "\n" else "  ")
+                if strip_strings:
+                    out.append("\n" if nxt == "\n" else "  ")
+                else:
+                    out.append(ch + nxt)
                 i += 2
             elif ch == '"':
                 in_string = False
-                out.append(" ")
+                out.append(" " if strip_strings else ch)
                 i += 1
             elif ch == "\n":
                 out.append("\n")
                 i += 1
             else:
-                out.append(" ")
+                out.append(" " if strip_strings else ch)
                 i += 1
             continue
 
@@ -120,13 +98,71 @@ def _strip_lean_comments_and_strings(text: str) -> str:
             i += 2
         elif ch == '"':
             in_string = True
-            out.append(" ")
+            out.append(" " if strip_strings else ch)
             i += 1
         else:
             out.append(ch)
             i += 1
 
     return "".join(out)
+
+
+def _strip_lean_comments_and_strings(text: str) -> str:
+    """Replace Lean comments and string bodies with spaces, keeping lines."""
+    return _strip_lean_comments(text, strip_strings=True)
+
+
+def check_needs_json(
+    path: Path, specs_root: Path | None = None
+) -> list[str]:
+    """Validate Sphinx-Needs 9 schema and `SWR_` export completeness."""
+    errors: list[str] = []
+    if not path.is_file():
+        return [f"missing needs.json: {path}"]
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        return [f"invalid JSON in {path}: {exc}"]
+
+    if data.get("project") != "microkernel":
+        errors.append(f"unexpected project: {data.get('project')!r}")
+    cur = data.get("current_version")
+    versions = data.get("versions")
+    if not isinstance(versions, dict) or cur not in versions:
+        errors.append("missing current_version entry in versions")
+        return errors
+    ver_obj = versions[cur]
+    needs = ver_obj.get("needs")
+    if not isinstance(needs, dict):
+        errors.append("versions[current_version].needs must be a JSON object")
+        return errors
+    amount = ver_obj.get("needs_amount")
+    if not isinstance(amount, int) or amount != len(needs):
+        errors.append(
+            f"needs_amount ({amount!r}) does not match needs count "
+            f"({len(needs)})"
+        )
+
+    if specs_root is not None:
+        if not specs_root.is_dir():
+            errors.append(f"missing specs root directory: {specs_root}")
+            return errors
+        skip_paths = {"Trace.lean", "TraceProof.lean", "ExportNeeds.lean"}
+        for lean_file in sorted(specs_root.rglob("*.lean")):
+            rel = lean_file.relative_to(specs_root).as_posix()
+            if rel in skip_paths:
+                continue
+            no_comments = _strip_lean_comments(
+                lean_file.read_text(encoding="utf-8"), strip_strings=False
+            )
+            for match in SWR_DECL_RE.finditer(no_comments):
+                swr_id = match.group(1)
+                if swr_id not in needs:
+                    errors.append(
+                        f"Specs/{rel}: declared '{swr_id}' missing from "
+                        f"{path.name} (wire into subtree allNeeds)"
+                    )
+    return errors
 
 
 def check_no_sorry(src_root: Path) -> list[str]:
@@ -145,8 +181,9 @@ def check_no_sorry(src_root: Path) -> list[str]:
 
 
 def check_source_clean(src_root: Path) -> list[str]:
-    """Fail if Lake caches or generated files entered `formal/`."""
+    """Fail if Lake caches, Python caches, or generated files entered tree."""
     errors: list[str] = []
+    seen: set[Path] = set()
     for forbidden in (
         ".lake",
         "lake-manifest.json",
@@ -156,11 +193,23 @@ def check_source_clean(src_root: Path) -> list[str]:
         "Extracted.lean",
         "watchdog.ll",
         "llvm-lifter",
+        "llvm-lean",
     ):
-        if (src_root / forbidden).exists():
+        cand = src_root / forbidden
+        if cand.exists():
+            seen.add(cand)
             errors.append(
                 f"build artifact must not exist in source tree: "
                 f"formal/{forbidden}"
+            )
+    for pattern in (".lake", "__pycache__", "*.ll", "*_vectors.h", "*.olean"):
+        for match in sorted(src_root.rglob(pattern)):
+            if match in seen:
+                continue
+            seen.add(match)
+            rel = match.relative_to(src_root).as_posix()
+            errors.append(
+                f"build artifact must not exist in source tree: formal/{rel}"
             )
     return errors
 
@@ -199,7 +248,7 @@ def _parse_lean_int_defs(lean_path: Path) -> dict[str, int]:
 
 
 def _parse_manifest_tsv(tsv_path: Path) -> dict[str, str]:
-    """Map identifier -> factual_value from `arm64-bcm2711-manifest.tsv`."""
+    """Map identifier -> factual_value from a skill `.tsv` manifest."""
     rows: dict[str, str] = {}
     for line in tsv_path.read_text(encoding="utf-8").splitlines():
         if not line or line.startswith("#"):
@@ -210,10 +259,86 @@ def _parse_manifest_tsv(tsv_path: Path) -> dict[str, str]:
     return rows
 
 
-def check_manifest_audit(src_root: Path, manifest_tsv: Path) -> list[str]:
-    """Verify `formal/Specs/Bcm2711/PmWatchdog.lean` against `.tsv` manifest."""
+def _extract_manifest_value(
+    factual_value: str, key: str | None
+) -> int | None:
+    """Extract an integer value from a TSV `factual_value` field."""
+    parts = [p.strip() for p in factual_value.split(",") if p.strip()]
+    if not parts:
+        return None
+    if key is None:
+        try:
+            return int(parts[0], 0)
+        except ValueError:
+            return None
+    for part in parts:
+        if "=" in part:
+            k, v = part.split("=", 1)
+            if k == key:
+                try:
+                    return int(v, 0)
+                except ValueError:
+                    return None
+        m = re.match(
+            rf"^(0x[0-9A-Fa-f]+|\d+)_{re.escape(key)}$", part
+        )
+        if m:
+            return int(m.group(1), 0)
+    return None
+
+
+def _collect_manifest_bindings(
+    lean_path: Path,
+) -> tuple[list[tuple[int, str, str | None, str]], list[str]]:
+    """Collect `(line_no, row_id, key, def_name)` from `-- manifest::`."""
+    raw_lines = lean_path.read_text(encoding="utf-8").splitlines()
+    code_lines = _strip_lean_comments_and_strings(
+        "\n".join(raw_lines) + "\n"
+    ).splitlines()
+    bindings: list[tuple[int, str, str | None, str]] = []
     errors: list[str] = []
-    spec_path = src_root / "Specs" / "Bcm2711" / "PmWatchdog.lean"
+    n = len(raw_lines)
+    i = 0
+    while i < n:
+        if not MANIFEST_PREFIX_RE.match(raw_lines[i]):
+            i += 1
+            continue
+        tag_line = i + 1
+        m = MANIFEST_TAG_RE.match(raw_lines[i])
+        if not m:
+            errors.append(
+                f"{lean_path.name}:{tag_line}: malformed '-- manifest::' "
+                f"annotation"
+            )
+            i += 1
+            continue
+        row_id = m.group(1)
+        key = m.group(2)
+        j = i + 1
+        while j < n and not code_lines[j].strip():
+            j += 1
+        if j >= n:
+            errors.append(
+                f"{lean_path.name}:{tag_line}: '-- manifest::' not followed "
+                f"by a Lean def"
+            )
+            i += 1
+            continue
+        dm = DEF_NAME_RE.match(code_lines[j])
+        if not dm:
+            errors.append(
+                f"{lean_path.name}:{tag_line}: '-- manifest::' must precede "
+                f"a numeric 'def'"
+            )
+            i += 1
+            continue
+        bindings.append((tag_line, row_id, key, dm.group(1)))
+        i += 1
+    return bindings, errors
+
+
+def check_manifest_audit(spec_path: Path, manifest_tsv: Path) -> list[str]:
+    """Verify `-- manifest::` constants in a Lean spec against a `.tsv`."""
     if not spec_path.is_file():
         return [f"missing Lean spec: {spec_path}"]
     if not manifest_tsv.is_file():
@@ -221,74 +346,45 @@ def check_manifest_audit(src_root: Path, manifest_tsv: Path) -> list[str]:
 
     defs = _parse_lean_int_defs(spec_path)
     rows = _parse_manifest_tsv(manifest_tsv)
+    bindings, errors = _collect_manifest_bindings(spec_path)
+    if not bindings and not errors:
+        return [
+            f"{spec_path.name}: contains no '-- manifest::' audit annotations"
+        ]
 
-    required_rows = ("BCM2711_PM_BASE", "BCM2711_PM_RSTC", "BCM2711_PM_WDOG")
-    for ident in required_rows:
-        if ident not in rows:
-            errors.append(f"manifest missing row '{ident}'")
-    if errors:
-        return errors
-
-    pm_base_exp = int(rows["BCM2711_PM_BASE"].split(",")[0], 0)
-    rstc_parts = rows["BCM2711_PM_RSTC"].split(",")
-    rstc_addr_exp = int(rstc_parts[0], 0)
-    rstc_kv = dict(p.split("=", 1) for p in rstc_parts[1:] if "=" in p)
-    pwd_exp = int(rstc_kv["PM_PASSWORD"], 0)
-    full_reset_exp = int(rstc_kv["WRCFG_FULL_RESET"], 0)
-
-    wdog_row = rows["BCM2711_PM_WDOG"]
-    wdog_parts = wdog_row.split(",")
-    wdog_addr_exp = int(wdog_parts[0], 0)
-    tps_match = re.search(r"(\d+)_ticks_per_sec", wdog_row)
-    max_match = re.search(r"max_20bit=(0x[0-9A-Fa-f]+)", wdog_row)
-    if not tps_match or not max_match:
-        return ["manifest BCM2711_PM_WDOG missing tick rate or max_20bit"]
-    tps_exp = int(tps_match.group(1), 10)
-    max_ticks_exp = int(max_match.group(1), 0)
-
-    required_defs = (
-        "pmBase",
-        "pmRstcOffset",
-        "pmWdogOffset",
-        "pmRstcAddr",
-        "pmWdogAddr",
-        "pmPassword",
-        "pmRstcWrcfgFullReset",
-        "pmWdogTicksPerSec",
-        "pmWdogMaxTicks",
-    )
-    for name in required_defs:
-        if name not in defs:
-            errors.append(f"PmWatchdog.lean missing constant '{name}'")
-    if errors:
-        return errors
-
-    rstc_actual = defs["pmBase"] + defs["pmRstcOffset"]
-    wdog_actual = defs["pmBase"] + defs["pmWdogOffset"]
-    checks = [
-        ("pmBase", defs["pmBase"], pm_base_exp),
-        ("pmBase + pmRstcOffset", rstc_actual, rstc_addr_exp),
-        ("pmBase + pmWdogOffset", wdog_actual, wdog_addr_exp),
-        ("pmRstcAddr", defs["pmRstcAddr"], rstc_addr_exp),
-        ("pmWdogAddr", defs["pmWdogAddr"], wdog_addr_exp),
-        ("pmPassword", defs["pmPassword"], pwd_exp),
-        ("pmRstcWrcfgFullReset", defs["pmRstcWrcfgFullReset"], full_reset_exp),
-        ("pmWdogTicksPerSec", defs["pmWdogTicksPerSec"], tps_exp),
-        ("pmWdogMaxTicks", defs["pmWdogMaxTicks"], max_ticks_exp),
-    ]
-    for label, actual, expected in checks:
+    for tag_line, row_id, key, def_name in bindings:
+        if def_name not in defs:
+            errors.append(
+                f"{spec_path.name}:{tag_line}: could not evaluate numeric "
+                f"constant '{def_name}'"
+            )
+            continue
+        if row_id not in rows:
+            errors.append(
+                f"{spec_path.name}:{tag_line}: manifest missing row '{row_id}'"
+            )
+            continue
+        expected = _extract_manifest_value(rows[row_id], key)
+        if expected is None:
+            label = f"{row_id} {key}" if key else row_id
+            errors.append(
+                f"{spec_path.name}:{tag_line}: manifest value not found for "
+                f"'{label}'"
+            )
+            continue
+        actual = defs[def_name]
         if actual != expected:
             errors.append(
-                f"PmWatchdog.lean {label} = {hex(actual)} does not match "
-                f"manifest value {hex(expected)}"
+                f"{spec_path.name}:{tag_line}: {def_name} = {hex(actual)} "
+                f"does not match manifest value {hex(expected)}"
             )
     return errors
 
 
-def check_lifter_fail_closed(lifter_exe: Path) -> list[str]:
-    """Verify `llvm-lifter` exits non-zero on unsupported LLVM IR inputs."""
-    if not lifter_exe.is_file():
-        return [f"missing llvm-lifter executable: {lifter_exe}"]
+def check_llvm_lean_fail_closed(llvm_lean_exe: Path) -> list[str]:
+    """Verify `llvm-lean` exits non-zero on unsupported LLVM IR inputs."""
+    if not llvm_lean_exe.is_file():
+        return [f"missing llvm-lean executable: {llvm_lean_exe}"]
     bad_cases = {
         "float_arg": (
             "define void @f(float %x) {\n  ret void\n}\n"
@@ -400,7 +496,7 @@ def check_lifter_fail_closed(lifter_exe: Path) -> list[str]:
             ll_path.write_text(ir_text, encoding="utf-8")
             proc = subprocess.run(
                 [
-                    str(lifter_exe),
+                    str(llvm_lean_exe),
                     "--namespace",
                     "Extracted.Bad",
                     str(ll_path),
@@ -412,11 +508,11 @@ def check_lifter_fail_closed(lifter_exe: Path) -> list[str]:
             )
             if proc.returncode == 0:
                 errors.append(
-                    f"llvm-lifter unexpectedly accepted unsupported IR '{name}'"
+                    f"llvm-lean unexpectedly accepted unsupported IR '{name}'"
                 )
             if out_path.exists():
                 errors.append(
-                    f"llvm-lifter wrote output file on rejected IR '{name}'"
+                    f"llvm-lean wrote output file on rejected IR '{name}'"
                 )
     return errors
 
@@ -424,12 +520,17 @@ def check_lifter_fail_closed(lifter_exe: Path) -> list[str]:
 def write_extracted_root(out_path: Path, modules: list[str]) -> list[str]:
     """Generate `build/formal/lake-ws/Extracted.lean` importing lifted mods."""
     lines = [
-        "-- Generated by formal/Tools/check_formal.py. Do not edit by hand.",
+        "-- Generated by tools/formal/check_formal.py. Do not edit by hand.",
         "",
         *[f"import {mod}" for mod in modules],
         "",
     ]
-    out_path.write_text("\n".join(lines), encoding="utf-8")
+    content = "\n".join(lines)
+    if (
+        not out_path.is_file()
+        or out_path.read_text(encoding="utf-8") != content
+    ):
+        out_path.write_text(content, encoding="utf-8")
     return []
 
 
@@ -440,6 +541,7 @@ def main(argv: list[str] | None = None) -> int:
 
     p_needs = sub.add_parser("needs")
     p_needs.add_argument("path", type=Path)
+    p_needs.add_argument("--specs-root", type=Path, default=None)
 
     p_sorry = sub.add_parser("no-sorry")
     p_sorry.add_argument("src_root", type=Path)
@@ -448,11 +550,11 @@ def main(argv: list[str] | None = None) -> int:
     p_clean.add_argument("src_root", type=Path)
 
     p_audit = sub.add_parser("manifest-audit")
-    p_audit.add_argument("src_root", type=Path)
+    p_audit.add_argument("spec_path", type=Path)
     p_audit.add_argument("manifest_tsv", type=Path)
 
-    p_fail = sub.add_parser("lifter-fail-closed")
-    p_fail.add_argument("lifter_exe", type=Path)
+    p_fail = sub.add_parser("llvm-lean-fail-closed")
+    p_fail.add_argument("llvm_lean_exe", type=Path)
 
     p_root = sub.add_parser("write-extracted-root")
     p_root.add_argument("out_path", type=Path)
@@ -460,13 +562,13 @@ def main(argv: list[str] | None = None) -> int:
 
     args = parser.parse_args(argv)
     if args.cmd == "needs":
-        errors = check_needs_json(args.path)
+        errors = check_needs_json(args.path, specs_root=args.specs_root)
     elif args.cmd == "no-sorry":
         errors = check_no_sorry(args.src_root)
     elif args.cmd == "manifest-audit":
-        errors = check_manifest_audit(args.src_root, args.manifest_tsv)
-    elif args.cmd == "lifter-fail-closed":
-        errors = check_lifter_fail_closed(args.lifter_exe)
+        errors = check_manifest_audit(args.spec_path, args.manifest_tsv)
+    elif args.cmd == "llvm-lean-fail-closed":
+        errors = check_llvm_lean_fail_closed(args.llvm_lean_exe)
     elif args.cmd == "write-extracted-root":
         errors = write_extracted_root(args.out_path, args.modules)
     else:

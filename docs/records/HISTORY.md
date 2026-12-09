@@ -21,6 +21,26 @@ initial IDs or links.
 :columns: id; title; status; traces as "Traces to"; traces_back as "Traced by"
 ```
 
+### TSK_0272 — Refactor formal/ layout, acronyms, CMake, and tools/llvm-lean
+
+```{task} Refactor formal/ layout, acronyms, CMake, and tools/llvm-lean
+:id: TSK_0272
+:status: done
+:traces: RDM_0014, WDR_0017, ADR_0063, ADR_0064, COMP_DOCS_0005, COMP_DOCS_0006
+
+Refactor `formal/` from layer folders (`Models/`, `Proofs/`, `Tools/`) to
+mirrored module directories (`formal/Kernel/Arch/Arm64/`,
+`formal/Specs/BCM2711/`) with `<Module><Type>.lean` suffixes and all-caps
+acronyms (`WatchdogIRProof.lean`, `PMWatchdog.lean`). Extract reusable helpers
+into `formal/cmake/FormalHelpers.cmake` with mirrored leaf `CMakeLists.txt`
+files, `copy_if_different` outputs under `build/formal/ir/` and
+`build/formal/vectors/`, and zero-link `lake env lean --run` exporters. Rename
+`tools/llvm-lifter/` to `tools/llvm-lean/` with its own `CMakeLists.txt`. Move
+`check_formal.py` to `tools/formal/` with declarative `-- manifest::` audits and
+fail-closed `SWR_` completeness checks. Split unit tests into
+`tests/formal/test_check_formal.py` ({need}`ADR_0064`, {need}`CNV_0008`).
+```
+
 ### TSK_0271 — Build fail-closed LLVM IR lifter and prove watchdog.c equivalence
 
 ```{task} Build fail-closed LLVM IR lifter and prove watchdog.c equivalence

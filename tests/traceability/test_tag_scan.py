@@ -177,74 +177,32 @@ class TagScanTests(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            (root / "formal" / "Models").mkdir(parents=True)
-            (root / "formal" / "Proofs").mkdir(parents=True)
-            (root / "formal" / "Models" / "Watchdog.lean").write_text(
+            arm64 = root / "formal" / "Kernel" / "Arch" / "Arm64"
+            arm64.mkdir(parents=True)
+            (arm64 / "Watchdog.lean").write_text(
                 "-- need:: COMP_BOOT_0011 SWR_BOOT_0007\ndef x := 1\n",
                 encoding="utf-8",
             )
-            (root / "formal" / "Proofs" / "WatchdogProof.lean").write_text(
+            (arm64 / "WatchdogProof.lean").write_text(
                 "-- need:: VER_BOOT_0013\ntheorem ok : True := trivial\n",
                 encoding="utf-8",
             )
+            (arm64 / "WatchdogIRProof.lean").write_text(
+                "-- need:: VER_BOOT_0015\ntheorem ir_ok : True := trivial\n",
+                encoding="utf-8",
+            )
             result = scan_repository(root)
-            self.assertEqual(len(result.tags), 2)
+            self.assertEqual(len(result.tags), 3)
             self.assertEqual(
-                result.test_files, ("formal/Proofs/WatchdogProof.lean",)
+                result.test_files,
+                (
+                    "formal/Kernel/Arch/Arm64/WatchdogIRProof.lean",
+                    "formal/Kernel/Arch/Arm64/WatchdogProof.lean",
+                ),
             )
-
-    def test_check_formal_helpers_are_falsifiable(self) -> None:
-        formal_tools = ROOT / "formal" / "Tools"
-        if str(formal_tools) not in sys.path:
-            sys.path.insert(0, str(formal_tools))
-        from check_formal import (  # noqa: PLC0415
-            check_needs_json,
-            check_no_sorry,
-            check_source_clean,
-        )
-
-        with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp)
-            (root / "Ok.lean").write_text(
-                "-- sorry in comment is fine\ntheorem t : True := trivial\n",
-                encoding="utf-8",
-            )
-            self.assertEqual(check_no_sorry(root), [])
-            (root / "Nested.lean").write_text(
-                "/- outer /- inner sorry -/ still -/ theorem ok : True := "
-                "trivial\n",
-                encoding="utf-8",
-            )
-            self.assertEqual(check_no_sorry(root), [])
-            (root / "Bad.lean").write_text(
-                "-- note /-\ntheorem bad : False := by sorry\n",
-                encoding="utf-8",
-            )
-            self.assertEqual(len(check_no_sorry(root)), 1)
-            (root / "BadAdmit.lean").write_text(
-                "/- comment -/ theorem bad2 : False := by admit\n",
-                encoding="utf-8",
-            )
-            self.assertEqual(len(check_no_sorry(root)), 2)
-
-            self.assertEqual(check_source_clean(root), [])
-            (root / ".lake").mkdir()
-            self.assertEqual(len(check_source_clean(root)), 1)
-
-            bad_json = root / "bad.json"
-            bad_json.write_text('{"project": "other"}', encoding="utf-8")
-            self.assertTrue(len(check_needs_json(bad_json)) > 0)
-
-            mismatch = root / "mismatch.json"
-            mismatch.write_text(
-                '{"project":"microkernel","current_version":"1.0",'
-                '"versions":{"1.0":{"needs_amount":2,"needs":{}}}}',
-                encoding="utf-8",
-            )
-            self.assertTrue(len(check_needs_json(mismatch)) > 0)
 
     def test_conf_loads_external_formal_needs_and_builder_filter(self) -> None:
-        formal_tools = ROOT / "formal" / "Tools"
+        formal_tools = ROOT / "tools" / "formal"
         if str(formal_tools) not in sys.path:
             sys.path.insert(0, str(formal_tools))
         from check_formal import check_needs_json  # noqa: PLC0415
@@ -283,65 +241,6 @@ class TagScanTests(unittest.TestCase):
                     os.environ.pop("MICROKERNEL_FORMAL_NEEDS_JSON", None)
                 else:
                     os.environ["MICROKERNEL_FORMAL_NEEDS_JSON"] = old_env
-
-    def test_manifest_audit_detects_constant_drift(self) -> None:
-        formal_tools = ROOT / "formal" / "Tools"
-        if str(formal_tools) not in sys.path:
-            sys.path.insert(0, str(formal_tools))
-        from check_formal import check_manifest_audit  # noqa: PLC0415
-
-        manifest = (
-            ROOT
-            / "docs"
-            / "skills"
-            / "arm64-bcm2711-hw"
-            / "references"
-            / "arm64-bcm2711-manifest.tsv"
-        )
-        self.assertEqual(check_manifest_audit(ROOT / "formal", manifest), [])
-
-        with tempfile.TemporaryDirectory() as tmp:
-            fake_formal = Path(tmp)
-            spec_dir = fake_formal / "Specs" / "Bcm2711"
-            spec_dir.mkdir(parents=True)
-            orig = (
-                ROOT / "formal" / "Specs" / "Bcm2711" / "PmWatchdog.lean"
-            ).read_text(encoding="utf-8")
-            drifted = orig.replace("0x5A000000#32", "0x5B000000#32").replace(
-                "0x000FFFFF#32", "0x0007FFFF#32"
-            ).replace(
-                "def pmRstcAddr : BitVec 64 := pmBase + pmRstcOffset",
-                "def pmRstcAddr : BitVec 64 := 0xDEADBEEF#64",
-            )
-            (spec_dir / "PmWatchdog.lean").write_text(drifted, encoding="utf-8")
-            errors = check_manifest_audit(fake_formal, manifest)
-            self.assertEqual(len(errors), 3)
-
-    def test_lifter_fail_closed_check_is_falsifiable(self) -> None:
-        formal_tools = ROOT / "formal" / "Tools"
-        if str(formal_tools) not in sys.path:
-            sys.path.insert(0, str(formal_tools))
-        from check_formal import check_lifter_fail_closed  # noqa: PLC0415
-
-        with tempfile.TemporaryDirectory() as tmp:
-            fake_ok = Path(tmp) / "fake_lifter.sh"
-            fake_ok.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
-            fake_ok.chmod(0o755)
-            errors = check_lifter_fail_closed(fake_ok)
-            self.assertTrue(len(errors) >= 19)
-
-            fake_leak = Path(tmp) / "fake_leak.sh"
-            fake_leak.write_text(
-                '#!/bin/sh\ntouch "$4"\nexit 1\n', encoding="utf-8"
-            )
-            fake_leak.chmod(0o755)
-            leak_errors = check_lifter_fail_closed(fake_leak)
-            self.assertTrue(len(leak_errors) >= 19)
-            self.assertTrue(any("wrote output file" in e for e in leak_errors))
-
-        real_lifter = ROOT / "build" / "formal" / "llvm-lifter"
-        if real_lifter.is_file():
-            self.assertEqual(check_lifter_fail_closed(real_lifter), [])
 
 
 if __name__ == "__main__":

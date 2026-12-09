@@ -18,46 +18,46 @@ canonical specifications to running machine code.
 
 1. **Specifications from canonical skills:** We read our clean-room reference
    skills (`arm64-bcm2711-hw`, `posix-issue8-os-dev`, and `usb-device-host`) and
-   write minimal Lean 4 definitions in `formal/Specs/`. An automated audit
-   checks every register address, bit field, and constant against the skill
-   `.tsv` manifests.
-2. **Design models and refinement proofs:** We write a clean Lean 4 model in
-   `formal/Models/` that mirrors the repository path of the target module. In
-   `formal/Proofs/`, Lean 4 mathematically proves with zero `sorry` statements
-   that the design model satisfies the specification for all inputs.
-3. **Differential tests in unmodified QEMU:** The verified Lean 4 model
-   generates test vectors and expected results. The unmodified C17 binary runs
-   those vectors inside QEMU against emulated hardware. No fake host mocks or
-   test-only `#ifdef` paths enter drivers.
+   write minimal Lean 4 definitions in `formal/Specs/`. Declarative `--
+   manifest::` checks audit every register address, bit field, and constant
+   against the skill `.tsv` manifests.
+2. **Colocated models and refinement proofs:** Each module places its design
+   model (`<Module>.lean`) and zero-`sorry` refinement proof
+   (`<Module>Proof.lean`) in a `formal/` directory mirroring the C source path
+   (for example `formal/Kernel/Arch/Arm64/`). Lean 4 proves that the design
+   model satisfies the specification for all inputs.
+3. **Differential tests in unmodified QEMU:** Each module's colocated exporter
+   (`<Module>ExportVectors.lean`) generates deterministic test vectors into
+   `build/formal/vectors/`. The unmodified C17 binary runs those vectors inside
+   QEMU against emulated hardware. No fake host mocks or test-only `#ifdef`
+   paths enter drivers.
 4. **LLVM IR lifting and equivalence proofs:** For freestanding C17 routines in
-   the supported subset, a fail-closed LLVM IR extractor lifts compiled C IR
-   (`clang -emit-llvm`) into Lean 4. A Lean 4 theorem proves that the compiled
-   IR matches the model bit for bit. That proof covers write-only register keys
-   and memory barrier order.
+   the supported subset, `tools/llvm-lean/` lifts compiled C IR (`clang
+   -emit-llvm`) into Lean 4. A colocated `<Module>IRProof.lean` theorem proves
+   that the compiled IR matches the model bit for bit. That proof covers
+   write-only register keys and memory barrier order.
 
 ```mermaid
 flowchart TD
     SKILLS["Canonical Skills (arm64-bcm2711-hw, posix-issue8-os-dev, usb)"]
-    SPECS["formal/Specs/ (Minimal Lean 4 Specs + .tsv Audit)"]
-    MODELS["formal/Models/ (Lean 4 Design Models)"]
-    PROOFS["formal/Proofs/ (Zero-sorry Refinement Proofs)"]
+    SPECS["formal/Specs/ (Minimal Lean 4 Specs + -- manifest:: Audit)"]
+    MODS["formal/Kernel/, Servers/, Libc/, Bin/ (Models + Proofs + Exporters)"]
     CCODE["C17 Implementation (kernel/, servers/, libc/, bin/)"]
-    QEMU["Unmodified QEMU Differential Tests (Lean Test Vectors)"]
-    LLVM["Fail-Closed LLVM IR Lifter (clang -emit-llvm -> Lean 4)"]
-    EQPROOF["Lean 4 Equivalence Proof (Compiled IR == Lean Model)"]
+    QEMU["Unmodified QEMU Differential Tests (build/formal/vectors/)"]
+    LLVM["Fail-Closed tools/llvm-lean/ (clang -emit-llvm -> Lean 4)"]
+    EQPROOF["Lean 4 IR Proof (<Module>IRProof.lean: IR == Model)"]
     TRACE["Sphinx-Needs Traceability (Markdown SWR_ + Lean SWR_ + Code Tags)"]
 
     SKILLS -->|"derive and audit"| SPECS
-    SPECS -->|"refinement proof"| PROOFS
-    MODELS -->|"refinement proof"| PROOFS
-    MODELS -->|"generate vectors"| QEMU
+    SPECS -->|"refinement proof"| MODS
+    MODS -->|"generate vectors"| QEMU
     CCODE -->|"run unmodified"| QEMU
     CCODE -->|"compile to IR"| LLVM
     LLVM --> EQPROOF
-    MODELS --> EQPROOF
+    MODS --> EQPROOF
     SPECS -->|"export fine-grained SWR_"| TRACE
     CCODE -->|"need:: SWR_ tags"| TRACE
-    PROOFS -->|"VER_ (formal)"| TRACE
+    MODS -->|"VER_ (formal)"| TRACE
     QEMU -->|"VER_ (integration)"| TRACE
 ```
 
@@ -98,5 +98,5 @@ Electronic Engineers, Inc.
 
 For exact directory layout, traceability mechanics, QEMU differential rules, and
 the LLVM IR lifter contract, refer to [Formal Verification
-Specification](../60-verification/formal-verification.md), {need}`WDR_0017`, and
-{need}`ADR_0063`.
+Specification](../60-verification/formal-verification.md), {need}`WDR_0017`,
+{need}`ADR_0063`, and {need}`ADR_0064`.

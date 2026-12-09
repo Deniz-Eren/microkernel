@@ -118,9 +118,9 @@ options and environment variables match each utility C source file. CTest
 :verifies: SWR_DOCS_0008
 
 CTest targets in `build/formal/` (`formal.build`, `formal.needs`,
-`formal.no_sorry`, and `formal.source_clean`) run `lake build` and
-`formal/Tools/check_formal.py`. Unit tests in
-`tests/traceability/test_tag_scan.py` and
+`formal.no_sorry`, `formal.source_clean`, and `formal.unit`) run `lake build`,
+`tools/formal/check_formal.py`, and `tests/formal/test_check_formal.py`. Unit
+tests in `tests/traceability/test_tag_scan.py` and
 `tests/traceability/test_check_needs_audit.py` verify `.lean` markers,
 `*Proof.lean` proof file detection, in-code `SWR_` tags, and `formal` method
 tags ({need}`SWR_DOCS_0008`).
@@ -132,9 +132,9 @@ tags ({need}`SWR_DOCS_0008`).
 :tags: unit
 :verifies: SWR_DOCS_0009
 
-CTest `formal.lifter_fail_closed` (`formal/Tools/check_formal.py`) runs
-`build/formal/llvm-lifter` on unsupported LLVM IR inputs. The cases cover
-floats, poison flags, variable shifts, non-volatile or unaligned loads and
-stores, unknown inline assembly, calls, and module globals. Each invalid input
-must exit non-zero without writing an output file ({need}`SWR_DOCS_0009`).
+CTest `formal.llvm_lean_fail_closed` (`tools/formal/check_formal.py`) runs
+`build/formal/llvm-lean` on unsupported LLVM IR inputs. The cases cover floats,
+poison flags, variable shifts, non-volatile or unaligned loads and stores,
+unknown inline assembly, calls, and module globals. Each invalid input must exit
+non-zero without writing an output file ({need}`SWR_DOCS_0009`).
 ```

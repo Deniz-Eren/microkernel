@@ -13,10 +13,12 @@ you know the core layout rules.
   `microkernel_add_user_dynamic_executable`.
 - `cmake/zlib.cmake`, `cmake/openssl.cmake`, and `cmake/openssh.cmake` compile
   out-of-tree ports for the Ring 3 sysroot.
-- `formal/CMakeLists.txt` builds the host `tools/llvm-lifter/` extractor and
-  lifts `watchdog.ll` into `build/formal/`. It also builds `Specs`, `Models`,
-  `Extracted`, `Proofs`, `export-needs`, and `export-vectors` out of source
-  (`WDR_0017`, `ADR_0062`).
+- `formal/CMakeLists.txt` builds `tools/llvm-lean/` into
+  `build/formal/llvm-lean` and includes mirrored leaf `CMakeLists.txt` files
+  (`formal/Specs/BCM2711/`, `formal/Kernel/Arch/Arm64/`). It lifts LLVM IR into
+  `build/formal/ir/` and `build/formal/lake-ws/Extracted/`, compiles `Specs`,
+  `Extracted`, and `Kernel`, and emits `build/formal/needs.json` plus mirrored
+  headers under `build/formal/vectors/` (`WDR_0017`, `ADR_0063`, `ADR_0064`).
 - Key build outputs stay in symmetric `build/<arch>/` trees (`build/x86-64/` and
   `build/arm64/`):
   - Kernel ELF: `build/x86-64/kernel.elf` and `build/arm64/kernel.elf`

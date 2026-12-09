@@ -32,7 +32,7 @@
 #include <sys/signal.h>
 #include "../../core/channel.h"
 #include "arm64.h"
-#include <watchdog_vectors.h>
+#include <kernel/arch/arm64/watchdog_vectors.h>
 
 /* selftest.S: EL1 kernel-thread trampoline and NEON/FP helpers. */
 extern void arm64_kthread_trampoline(void);

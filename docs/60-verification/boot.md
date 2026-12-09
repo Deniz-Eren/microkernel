@@ -176,11 +176,12 @@ fails on a nonzero exit or a fault ({need}`SWR_LIBC_0042`,
 :tags: formal
 :verifies: SWR_BOOT_0012, SWR_BOOT_0013, SWR_BOOT_0014, SWR_BOOT_0015
 
-`formal/Proofs/Kernel/Arch/Arm64/WatchdogProof.lean` proves with zero `sorry`
-that `Models.Kernel.Arch.Arm64.Watchdog` refines `Specs.Bcm2711.PmWatchdog` for
-all 32-bit inputs. CTest `formal.manifest_audit` checks every spec constant
-against `arm64-bcm2711-manifest.tsv` ({need}`SWR_BOOT_0012`,
-{need}`SWR_BOOT_0013`, {need}`SWR_BOOT_0014`, {need}`SWR_BOOT_0015`).
+`formal/Kernel/Arch/Arm64/WatchdogProof.lean` proves with zero `sorry` that
+`Kernel.Arch.Arm64.Watchdog` refines `Specs.BCM2711.PMWatchdog` for all 32-bit
+inputs. CTest `formal.manifest_audit.bcm2711_pm_watchdog` checks every `--
+manifest::` constant against `arm64-bcm2711-manifest.tsv`
+({need}`SWR_BOOT_0012`, {need}`SWR_BOOT_0013`, {need}`SWR_BOOT_0014`,
+{need}`SWR_BOOT_0015`).
 ```
 
 ```{ver} QEMU raspi4b differential check of arm64 PM watchdog vectors
@@ -189,11 +190,12 @@ against `arm64-bcm2711-manifest.tsv` ({need}`SWR_BOOT_0012`,
 :tags: integration
 :verifies: SWR_BOOT_0012, SWR_BOOT_0014
 
-`formal/Tools/ExportVectors.lean` executes the verified Lean 4 watchdog model
-and writes `build/formal/watchdog_vectors.h`. During `boot.arm64` in QEMU `-M
-raspi4b`, `arm64_watchdog_self_test()` runs unmodified `arm64_watchdog_kick()`
-on all 8 vectors and checks `PM_WDOG` and `PM_RSTC` read-back state
-({need}`SWR_BOOT_0012`, {need}`SWR_BOOT_0014`).
+`formal/Kernel/Arch/Arm64/WatchdogExportVectors.lean` executes the verified Lean
+4 watchdog model and writes
+`build/formal/vectors/kernel/arch/arm64/watchdog_vectors.h`. During `boot.arm64`
+in QEMU `-M raspi4b`, `arm64_watchdog_self_test()` runs unmodified
+`arm64_watchdog_kick()` on all 8 vectors and checks `PM_WDOG` and `PM_RSTC`
+read-back state ({need}`SWR_BOOT_0012`, {need}`SWR_BOOT_0014`).
 ```
 
 ```{ver} Lean 4 LLVM IR equivalence proof for compiled arm64 watchdog.c
@@ -202,10 +204,11 @@ on all 8 vectors and checks `PM_WDOG` and `PM_RSTC` read-back state
 :tags: formal
 :verifies: SWR_BOOT_0012, SWR_BOOT_0013, SWR_BOOT_0014, SWR_BOOT_0015
 
-`formal/CMakeLists.txt` compiles unmodified `kernel/arch/arm64/watchdog.c` with
-`clang -O3 -emit-llvm` and lifts `watchdog.ll` through `llvm-lifter`.
-`formal/Proofs/Kernel/Arch/Arm64/WatchdogIrProof.lean` proves with zero `sorry`
-that the lifted IR equals `Models.Kernel.Arch.Arm64.Watchdog` and refines
-`Specs.Bcm2711.PmWatchdog` for all 32-bit inputs ({need}`SWR_BOOT_0012`,
+`formal/Kernel/Arch/Arm64/CMakeLists.txt` compiles unmodified
+`kernel/arch/arm64/watchdog.c` with `clang -O3 -emit-llvm` and lifts
+`build/formal/ir/kernel/arch/arm64/watchdog.ll` through `llvm-lean`.
+`formal/Kernel/Arch/Arm64/WatchdogIRProof.lean` proves with zero `sorry` that
+the lifted IR equals `Kernel.Arch.Arm64.Watchdog` and refines
+`Specs.BCM2711.PMWatchdog` for all 32-bit inputs ({need}`SWR_BOOT_0012`,
 {need}`SWR_BOOT_0013`, {need}`SWR_BOOT_0014`, {need}`SWR_BOOT_0015`).
 ```

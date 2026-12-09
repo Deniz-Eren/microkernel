@@ -108,7 +108,7 @@ for `.` and `colon.md` for `:`), and every page must appear in its section
 :id: SWR_DOCS_0008
 :status: active
 :derives: SYS_DOCS_0001
-:traces: WDR_0017, ADR_0063
+:traces: WDR_0017, ADR_0063, ADR_0064
 
 The container image must install a pinned Lean 4 release with `sha256sum`
 verification. CMake must build `formal/` strictly into `build/formal/` with no
@@ -116,19 +116,20 @@ verification. CMake must build `formal/` strictly into `build/formal/` with no
 `build/formal/needs.json`, and Sphinx must load it through
 `needs_external_needs`. The traceability model must accept `.lean` markers,
 in-code `SWR_` tags, `*Proof.lean` proof files, and the `formal` verification
-method tag ({need}`SYS_DOCS_0001`, {need}`WDR_0017`, {need}`ADR_0063`).
+method tag ({need}`SYS_DOCS_0001`, {need}`WDR_0017`, {need}`ADR_0063`,
+{need}`ADR_0064`).
 ```
 
 ```{swr} Lift supported freestanding LLVM IR into Lean 4 and fail closed
 :id: SWR_DOCS_0009
 :status: active
 :derives: SYS_DOCS_0001
-:traces: WDR_0017, ADR_0063
+:traces: WDR_0017, ADR_0063, ADR_0064
 
-`tools/llvm-lifter/llvm_to_lean.cpp` must lift freestanding bitvector, volatile
-MMIO, and memory-barrier LLVM IR into Lean 4 inside `build/formal/`. It must
-reject unsupported types, opcodes, non-volatile memory ops, unknown calls,
-unknown inline assembly, and unsupported branches. On rejection, it must exit
-non-zero and write no output file ({need}`SYS_DOCS_0001`, {need}`WDR_0017`,
-{need}`ADR_0063`).
+`tools/llvm-lean/llvm_lean.cpp` must lift freestanding bitvector, volatile MMIO,
+and memory-barrier LLVM IR into Lean 4 inside `build/formal/`. It must reject
+unsupported types, opcodes, non-volatile memory ops, unknown calls, unknown
+inline assembly, and unsupported branches. On rejection, it must exit non-zero
+and write no output file ({need}`SYS_DOCS_0001`, {need}`WDR_0017`,
+{need}`ADR_0063`, {need}`ADR_0064`).
 ```

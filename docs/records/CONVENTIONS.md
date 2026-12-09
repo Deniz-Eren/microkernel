@@ -141,3 +141,25 @@ __k_fd_entry` field without an accepted `ADR_`. Also add an entry in
 `tests/arch/microkernel_allowlist.json` (`arch.microkernel_boundary`). Keep C
 code short with a small number of comments that agree with active modules.
 ```
+
+### CNV_0008 — Formal Verification Directory Layout and Naming Conventions
+
+```{con} Formal verification directory layout and naming conventions
+:id: CNV_0008
+:status: active
+:traces: ADR_0063, ADR_0064, WDR_0017
+
+Keep `formal/` pure Lean 4 and CMake with host tools in `tools/llvm-lean/` and
+`tools/formal/`. Keep shared external specifications in `formal/Specs/` and
+colocate each verified OS module under a mirrored path (`formal/Kernel/`,
+`formal/Servers/`, `formal/Libc/`, `formal/Bin/`). Name files with explicit role
+suffixes (`<Module>.lean`, `<Module>Proof.lean`, `<Module>IRProof.lean`,
+`<Module>ExportVectors.lean`) and uppercase acronyms (`IR`, `PM`, `BCM2711`,
+`POSIX2024`, `USB`, `UART`, `GIC`, `MMIO`). Use `Arm64` and `X86_64` for
+architecture folders.
+
+Register lifts, vector exports, and `-- manifest::` audits in mirrored leaf
+`CMakeLists.txt` files through `formal/cmake/FormalHelpers.cmake`. Mirror
+generated outputs under `build/formal/ir/` and `build/formal/vectors/`, and
+aggregate `allNeeds` per `formal/Specs/` subtree.
+```

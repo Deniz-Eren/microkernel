@@ -3,12 +3,12 @@
 
 -- need:: COMP_BOOT_0011
 
-import Specs.Bcm2711.PmWatchdog
-import Models.Common
+import Specs.Common
+import Specs.BCM2711.PMWatchdog
 
-namespace Models.Kernel.Arch.Arm64.Watchdog
+namespace Kernel.Arch.Arm64.Watchdog
 
-open Specs.Bcm2711.PmWatchdog
+open Specs.BCM2711.PMWatchdog
 
 -- need:: SWR_BOOT_0012
 /-- Mirror of `ticks` conversion and clamping in `arm64_watchdog_kick`. -/
@@ -21,7 +21,7 @@ def clampTicks (seconds : BitVec 32) : BitVec 32 :=
 
 -- need:: SWR_BOOT_0013 SWR_BOOT_0014 SWR_BOOT_0015
 /-- Mirror of `arm64_watchdog_kick` MMIO read/write and `dsb sy` sequence. -/
-def kick (seconds : BitVec 32) (initRstc : BitVec 32) : List Models.MemEvent :=
+def kick (seconds : BitVec 32) (initRstc : BitVec 32) : List Specs.MemEvent :=
   let ticks := clampTicks seconds
   let wdogVal := pmPassword ||| ticks
   let rstcVal :=
@@ -33,7 +33,7 @@ def kick (seconds : BitVec 32) (initRstc : BitVec 32) : List Models.MemEvent :=
 
 -- need:: SWR_BOOT_0013 SWR_BOOT_0015
 /-- Mirror of `arm64_watchdog_reboot_now` immediate reset write sequence. -/
-def rebootNow : List Models.MemEvent :=
+def rebootNow : List Specs.MemEvent :=
   [ .mmioWrite pmWdogAddr (pmPassword ||| pmWdogRebootTicks),
     .mmioWrite pmRstcAddr (pmPassword ||| pmRstcWrcfgFullReset),
     .barrier .dsbSy ]
@@ -57,4 +57,4 @@ def kickObservable (seconds : BitVec 32) : KickObservable :=
       expectedWdogMax := 0#32
       expectedRstcWrcfg := 0#32 }
 
-end Models.Kernel.Arch.Arm64.Watchdog
+end Kernel.Arch.Arm64.Watchdog

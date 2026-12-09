@@ -22,13 +22,24 @@ a Changelog](https://keepachangelog.com).
 
 ### Changed
 
+- Refactored the `formal/` workspace to a scalable module-centric layout and
+  renamed `tools/llvm-lifter/` to `tools/llvm-lean/` (`ADR_0064`, `CNV_0008`,
+  `TSK_0272`). Replaced `formal/Models/`, `formal/Proofs/`, and `formal/Tools/`
+  with mirrored directories (`formal/Kernel/Arch/Arm64/`,
+  `formal/Specs/BCM2711/`), `<Module><Type>.lean` suffixes, and uppercase
+  acronyms (`WatchdogIRProof.lean`, `PMWatchdog.lean`). Added
+  `formal/cmake/FormalHelpers.cmake`, mirrored leaf `CMakeLists.txt` files,
+  `copy_if_different` outputs under `build/formal/ir/` and
+  `build/formal/vectors/`, zero-link `lake env lean --run` exporters,
+  declarative `-- manifest::` audits with fail-closed `SWR_` completeness checks
+  in `tools/formal/check_formal.py`, `tools/llvm-lean/CMakeLists.txt`, and
+  dedicated unit tests in `tests/formal/test_check_formal.py` (`formal.unit`).
 - Hardened the `ttyserv` line discipline for raw-mode timing: non-canonical
   reads enforce all four `VMIN` and `VTIME` cases (a bare `Esc` returns within
   the inter-byte timeout and a fast escape sequence returns together), the byte
   path implements `IXON` with `IXANY` and `IXOFF` flow control, and output
   processing expands tabs with the new `TABDLY`, `TAB0`, `TAB3`, and `OXTABS`
   constants in `<termios.h>` while tracking the output column under `OPOST`.
-
 ### Added
 
 - Added the fail-closed LLVM 14 IR-to-Lean 4 extractor in

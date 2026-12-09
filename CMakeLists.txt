@@ -616,7 +616,7 @@ target_include_directories(kernel.elf PRIVATE
     ${CMAKE_SOURCE_DIR}/kernel/arch/${MICROKERNEL_ARCH}
     ${CMAKE_SOURCE_DIR}/libc/include
     ${CMAKE_SOURCE_DIR}/libc/arch/${MICROKERNEL_ARCH}/include
-    ${MICROKERNEL_FORMAL_BUILD_DIR}
+    ${MICROKERNEL_FORMAL_BUILD_DIR}/vectors
 )
 
 target_link_options(kernel.elf PRIVATE
