@@ -332,7 +332,7 @@ if(MICROKERNEL_BUILD_OPENSSH)
     # Linking against the shared objects records DT_NEEDED libcrypto.so.3,
     # libz.so.1, and libc.so; /boot/ld.so resolves them from boot.tar at load
     # time (ADR_0059). Undefined libc references stay undefined at link time.
-    function(microkernel_add_openssh_executable name boot_name)
+    function(microkernel_add_openssh_executable name boot_name sysroot_dir)
         add_executable(${name} ${ARGN})
         target_compile_options(${name} PRIVATE ${OPENSSH_CFLAGS})
         target_include_directories(${name} SYSTEM PRIVATE ${OPENSSH_INC_DIRS})
@@ -343,6 +343,10 @@ if(MICROKERNEL_BUILD_OPENSSH)
             --build-id=none
             ${SYSROOT_DIR}/usr/lib/crt0.o
         )
+        if(MICROKERNEL_USER_MAX_PAGE_SIZE)
+            target_link_options(${name} PRIVATE
+                -zmax-page-size=${MICROKERNEL_USER_MAX_PAGE_SIZE})
+        endif()
         set_target_properties(${name} PROPERTIES LINK_DEPENDS
             ${MICROKERNEL_USER_DYN_LINKER_SCRIPT})
         target_link_libraries(${name} PRIVATE
@@ -350,15 +354,26 @@ if(MICROKERNEL_BUILD_OPENSSH)
             "${OPENSSL_LIBCRYPTO_SO}" "${ZLIB_SO_OUT}" "${LIBC_SO_OUT}")
         add_dependencies(${name} libcso zlibso opensslso crt0
             openssh_libssh openssh_compat)
+        # Every OpenSSH executable installs into the per-architecture sysroot
+        # beside the bootfs copy so cross-arch ELF audits see both trees.
+        add_custom_command(TARGET ${name} POST_BUILD
+            COMMAND ${CMAKE_COMMAND} -E make_directory
+                    "${SYSROOT_DIR}/${sysroot_dir}"
+            COMMAND ${CMAKE_COMMAND} -E copy_if_different
+                    "$<TARGET_FILE:${name}>"
+                    "${SYSROOT_DIR}/${sysroot_dir}/${boot_name}"
+            COMMENT "Stage 3: installing ${boot_name} into the sysroot"
+            VERBATIM
+        )
         set_property(GLOBAL APPEND PROPERTY MICROKERNEL_BOOT_MODULES
             "${boot_name}=$<TARGET_FILE:${name}>")
         set_property(GLOBAL APPEND PROPERTY MICROKERNEL_BOOT_DEPS ${name})
     endfunction()
 
-    microkernel_add_openssh_executable(openssh_sshd sshd
+    microkernel_add_openssh_executable(openssh_sshd sshd usr/sbin
         ${OPENSSH_SSHD_SRCS})
     microkernel_add_openssh_executable(openssh_sshd_session sshd-session
-        ${OPENSSH_SSHD_SESSION_SRCS})
-    microkernel_add_openssh_executable(openssh_ssh_keygen ssh-keygen
+        usr/sbin ${OPENSSH_SSHD_SESSION_SRCS})
+    microkernel_add_openssh_executable(openssh_ssh_keygen ssh-keygen usr/bin
         ${OPENSSH_SSH_KEYGEN_SRCS})
 endif()

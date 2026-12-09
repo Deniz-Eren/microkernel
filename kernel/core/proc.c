@@ -1805,6 +1805,8 @@ void proc_spawn_init(void) {
     spawn_image(tar_phys, tar_size, "tartest", 95, 0);
     /* Ring 3 USB 2.0 and CDC-ACM protocol state machine verification test. */
     spawn_image(tar_phys, tar_size, "usbtest", 95, 0);
+    /* Ring 3 OpenSSH ssh-keygen key generation and fingerprint test. */
+    spawn_image(tar_phys, tar_size, "sshtest", 95, 0);
     /* Multi-core SMP concurrency (parallelism, futex, PMM/VMM/COW, IPC) test.
      */
     spawn_image(tar_phys, tar_size, "smptest", 94, 0);

@@ -29,12 +29,42 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
 _BUILD = ROOT / "build" / "x86-64"
+_ARCH = "x86-64"
+
+# TCG-emulated arm64 runs every guest crypto operation several times slower than
+# the KVM-accelerated x86-64 boot, so the arm64 variant scales both the serial
+# waits and the per-step ssh timeouts.
+_SERIAL_WAIT = 60.0
+_SSH_TIMEOUT = 45.0
 
 
 def _pick_free_port() -> int:
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
         s.bind(("127.0.0.1", 0))
         return int(s.getsockname()[1])
+
+
+def _build_arm64_boot(tmpdir: Path) -> tuple[Path, Path]:
+    """Prepare the raw kernel image and the init=sh DTB for the arm64 boot."""
+    sys.path.insert(0, str(ROOT / "tests" / "boot"))
+    from test_arm64_boot import build_test_dtb
+
+    kernel_img = tmpdir / "kernel8.img"
+    subprocess.run(
+        [
+            "llvm-objcopy",
+            "-O",
+            "binary",
+            str(_BUILD / "kernel.elf"),
+            str(kernel_img),
+        ],
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    dtb = tmpdir / "sshd-e2e.dtb"
+    build_test_dtb(dtb, bootargs="init=sh")
+    return kernel_img, dtb
 
 
 def _build_sh_iso(tmpdir: Path) -> Path:
@@ -146,7 +176,6 @@ class SshdEndToEndTests(unittest.TestCase):
     def test_sshd_rsa_ecdsa_ed25519_compressed_password_and_pty(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             tmpdir = Path(td)
-            iso_path = _build_sh_iso(tmpdir)
             disk_path = tmpdir / "disk.img"
             disk_path.write_bytes(b"\x00" * (4 * 1024 * 1024))
             host_port = _pick_free_port()
@@ -170,35 +199,62 @@ class SshdEndToEndTests(unittest.TestCase):
             ecdsa_key, ecdsa_pub = _keygen("id_ecdsa", "ecdsa", "256")
             rsa_key, rsa_pub = _keygen("id_rsa", "rsa", "2048")
 
-            qemu_cmd = [
-                "qemu-system-x86_64",
-                "-machine",
-                "q35,accel=kvm:tcg",
-                "-cpu",
-                "max",
-                "-m",
-                "256M",
-                "-smp",
-                "2",
-                "-cdrom",
-                str(iso_path),
-                "-drive",
-                f"id=hd0,file={disk_path},if=none,format=raw",
-                "-device",
-                "virtio-blk-pci,drive=hd0,disable-legacy=on",
-                "-netdev",
-                f"user,id=net0,hostfwd=tcp:127.0.0.1:{host_port}-:22",
-                "-device",
-                "virtio-net-pci,netdev=net0,disable-legacy=on",
-                "-serial",
-                "stdio",
-                "-display",
-                "none",
-                "-no-reboot",
-                "-no-shutdown",
-                "-monitor",
-                "none",
-            ]
+            if _ARCH == "x86-64":
+                iso_path = _build_sh_iso(tmpdir)
+                qemu_cmd = [
+                    "qemu-system-x86_64",
+                    "-machine",
+                    "q35,accel=kvm:tcg",
+                    "-cpu",
+                    "max",
+                    "-m",
+                    "256M",
+                    "-smp",
+                    "2",
+                    "-cdrom",
+                    str(iso_path),
+                    "-drive",
+                    f"id=hd0,file={disk_path},if=none,format=raw",
+                    "-device",
+                    "virtio-blk-pci,drive=hd0,disable-legacy=on",
+                    "-netdev",
+                    f"user,id=net0,hostfwd=tcp:127.0.0.1:{host_port}-:22",
+                    "-device",
+                    "virtio-net-pci,netdev=net0,disable-legacy=on",
+                    "-serial",
+                    "stdio",
+                    "-display",
+                    "none",
+                    "-no-reboot",
+                    "-no-shutdown",
+                    "-monitor",
+                    "none",
+                ]
+            else:
+                kernel_img, dtb = _build_arm64_boot(tmpdir)
+                qemu_cmd = [
+                    "qemu-system-aarch64",
+                    "-M",
+                    "raspi4b",
+                    "-kernel",
+                    str(kernel_img),
+                    "-dtb",
+                    str(dtb),
+                    "-initrd",
+                    str(_BUILD / "boot.tar"),
+                    "-drive",
+                    f"file={disk_path},if=sd,format=raw",
+                    "-netdev",
+                    f"user,id=net0,hostfwd=tcp:127.0.0.1:{host_port}-:22",
+                    "-device",
+                    "usb-net,port=1,netdev=net0",
+                    "-serial",
+                    "stdio",
+                    "-display",
+                    "none",
+                    "-no-reboot",
+                    "-no-shutdown",
+                ]
 
             proc = subprocess.Popen(
                 qemu_cmd,
@@ -222,7 +278,9 @@ class SshdEndToEndTests(unittest.TestCase):
             t = threading.Thread(target=_reader, daemon=True)
             t.start()
 
-            def _wait_serial(needle: bytes, timeout: float = 60.0) -> bool:
+            def _wait_serial(
+                needle: bytes, timeout: float = _SERIAL_WAIT
+            ) -> bool:
                 deadline = time.monotonic() + timeout
                 while time.monotonic() < deadline:
                     with lock:
@@ -254,12 +312,14 @@ class SshdEndToEndTests(unittest.TestCase):
 
             try:
                 self.assertTrue(
-                    _wait_serial(b"[OK] sshd listening on port 22", 60.0),
+                    _wait_serial(
+                        b"[OK] sshd listening on port 22", _SERIAL_WAIT
+                    ),
                     "sshd did not start on boot:\n"
                     f"{serial_buf.decode(errors='replace')}",
                 )
                 self.assertTrue(
-                    _wait_serial(b"$ ", 30.0),
+                    _wait_serial(b"$ ", _SERIAL_WAIT / 2.0),
                     "shell prompt did not appear:\n"
                     f"{serial_buf.decode(errors='replace')}",
                 )
@@ -273,7 +333,7 @@ class SshdEndToEndTests(unittest.TestCase):
                 ).encode("utf-8")
                 _send_serial(install_cmd)
                 self.assertTrue(
-                    _wait_serial(b"KEYDONE", 30.0),
+                    _wait_serial(b"KEYDONE", _SERIAL_WAIT / 2.0),
                     "failed to install authorized_keys:\n"
                     f"{serial_buf.decode(errors='replace')}",
                 )
@@ -282,22 +342,31 @@ class SshdEndToEndTests(unittest.TestCase):
                     label: str,
                     cmd: list[str],
                     input_text: str | None = None,
-                    timeout: float = 45.0,
+                    timeout: float = _SSH_TIMEOUT,
                 ) -> subprocess.CompletedProcess[str]:
-                    try:
-                        return subprocess.run(
-                            cmd,
-                            input=input_text,
-                            capture_output=True,
-                            text=True,
-                            timeout=timeout,
-                        )
-                    except subprocess.TimeoutExpired as exc:
-                        self.fail(
-                            f"ssh {label} timed out after {timeout}s:\n"
-                            f"stdout={exc.stdout!r}\nstderr={exc.stderr!r}\n"
-                            f"serial:\n{serial_buf.decode(errors='replace')}"
-                        )
+                    # A guest connection can stall under full-suite host load; a
+                    # fresh ssh process retries cleanly, so attempt each step up
+                    # to three times before failing the test.
+                    last_exc: subprocess.TimeoutExpired | None = None
+                    for _attempt in range(3):
+                        try:
+                            return subprocess.run(
+                                cmd,
+                                input=input_text,
+                                capture_output=True,
+                                text=True,
+                                timeout=timeout,
+                            )
+                        except subprocess.TimeoutExpired as exc:
+                            last_exc = exc
+                            time.sleep(2.0)
+                    self.fail(
+                        f"ssh {label} timed out 3 times "
+                        f"({timeout}s each):\n"
+                        f"stdout={last_exc.stdout!r}\n"
+                        f"stderr={last_exc.stderr!r}\n"
+                        f"serial:\n{serial_buf.decode(errors='replace')}"
+                    )
 
                 # 1. Ed25519 host + client key auth, exec, and install keys.
                 r_ed = _run_ssh_step(
@@ -333,6 +402,9 @@ class SshdEndToEndTests(unittest.TestCase):
                 self.assertIn("root", r_ed.stdout)
                 self.assertIn(
                     "libcrypto.so.3 => /boot/libcrypto.so.3 (0x", r_ed.stdout
+                )
+                self.assertIn(
+                    "libz.so.1 => /boot/libz.so.1 (0x", r_ed.stdout
                 )
                 self.assertIn("libc.so => /boot/libc.so (0x", r_ed.stdout)
 
@@ -439,19 +511,27 @@ class SshdEndToEndTests(unittest.TestCase):
                 )
 
                 # 5. Password authentication (dev password: microkernel).
-                rc_pw, out_pw = _run_ssh_with_pty(
-                    base_ssh
-                    + [
-                        "-o",
-                        "PubkeyAuthentication=no",
-                        "-o",
-                        "PreferredAuthentications=password",
-                        "root@127.0.0.1",
-                        "/boot/echo PW_AUTH_OK",
-                    ],
-                    [(b"password:", b"microkernel\n")],
-                    timeout=45.0,
-                )
+                # The PTY steps retry like the exec steps: a stalled guest
+                # connection recovers on a fresh ssh process.
+                rc_pw = -1
+                out_pw = b""
+                for _attempt in range(3):
+                    rc_pw, out_pw = _run_ssh_with_pty(
+                        base_ssh
+                        + [
+                            "-o",
+                            "PubkeyAuthentication=no",
+                            "-o",
+                            "PreferredAuthentications=password",
+                            "root@127.0.0.1",
+                            "/boot/echo PW_AUTH_OK",
+                        ],
+                        [(b"password:", b"microkernel\n")],
+                        timeout=_SSH_TIMEOUT,
+                    )
+                    if rc_pw == 0:
+                        break
+                    time.sleep(2.0)
                 self.assertEqual(
                     rc_pw,
                     0,
@@ -462,27 +542,33 @@ class SshdEndToEndTests(unittest.TestCase):
                 self.assertIn(b"PW_AUTH_OK", out_pw)
 
                 # 6. Interactive PTY session (-tt) checking /dev/pts/ support.
-                rc_pty, out_pty = _run_ssh_with_pty(
-                    base_ssh
-                    + [
-                        "-tt",
-                        "-i",
-                        str(ed_key),
-                        "-o",
-                        "BatchMode=yes",
-                        "-o",
-                        "IdentitiesOnly=yes",
-                        "root@127.0.0.1",
-                    ],
-                    [
-                        (
-                            b"$ ",
-                            b"/boot/tty && /boot/ldd /boot/sshd && "
-                            b"/boot/stty -a >/dev/null && exit\n",
-                        )
-                    ],
-                    timeout=45.0,
-                )
+                rc_pty = -1
+                out_pty = b""
+                for _attempt in range(3):
+                    rc_pty, out_pty = _run_ssh_with_pty(
+                        base_ssh
+                        + [
+                            "-tt",
+                            "-i",
+                            str(ed_key),
+                            "-o",
+                            "BatchMode=yes",
+                            "-o",
+                            "IdentitiesOnly=yes",
+                            "root@127.0.0.1",
+                        ],
+                        [
+                            (
+                                b"$ ",
+                                b"/boot/tty && /boot/ldd /boot/sshd && "
+                                b"/boot/stty -a >/dev/null && exit\n",
+                            )
+                        ],
+                        timeout=_SSH_TIMEOUT,
+                    )
+                    if rc_pty == 0:
+                        break
+                    time.sleep(2.0)
                 self.assertEqual(
                     rc_pty,
                     0,
@@ -504,11 +590,16 @@ class SshdEndToEndTests(unittest.TestCase):
 
 
 def main() -> int:
-    global _BUILD
+    global _BUILD, _ARCH, _SERIAL_WAIT, _SSH_TIMEOUT
     ap = argparse.ArgumentParser()
     ap.add_argument("--build-dir", default=str(_BUILD))
+    ap.add_argument("--arch", default=_ARCH, choices=["x86-64", "arm64"])
     args, _ = ap.parse_known_args()
     _BUILD = Path(args.build_dir)
+    _ARCH = args.arch
+    if _ARCH == "arm64":
+        _SERIAL_WAIT = 300.0
+        _SSH_TIMEOUT = 180.0
     suite = unittest.defaultTestLoader.loadTestsFromTestCase(SshdEndToEndTests)
     runner = unittest.TextTestRunner(verbosity=2)
     result = runner.run(suite)

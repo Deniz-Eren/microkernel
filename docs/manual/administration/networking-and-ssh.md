@@ -14,18 +14,19 @@ Network protocols and remote login operate completely in Ring 3 through
 - **`arm64` QEMU NIC:** Drives the QEMU `usb-net` CDC-ECM Ethernet device on the
   BCM2711 DWC2 host controller (`0xFE980000`, GIC-400 SPI 73) with chapter 9
   enumeration and bulk endpoint packetization.
-- **Socket routing:** `libc` routes `AF_INET` sockets to `/dev/net` and
-  `AF_UNIX` sockets to `sockserv` (`/dev/sock`).
+- **Socket routing:** `libc` routes `AF_INET` and `AF_INET6` sockets to
+  `/dev/net` and `AF_UNIX` sockets to `sockserv` (`/dev/sock`).
 
 ## OpenSSH (`sshd` and `ssh-keygen`)
 
-The `x86-64` system ships dynamically linked OpenSSH binaries (`sshd` and
-`ssh-keygen`) linked against `libc.so`, `libcrypto.so.3`, and `libz.so.1`.
+The x86-64 and arm64 systems ship dynamically linked OpenSSH binaries (`sshd`,
+`sshd-session`, and `ssh-keygen`) linked against `libc.so`, `libcrypto.so.3`,
+and `libz.so.1`.
 
 1. On first interactive boot, `/boot/sshd-setup` creates host keys (if missing)
-   and prepares `/etc/ssh/`.
+   and prepares `/mnt/etc/ssh/`.
 2. Start or verify the SSH service over QEMU user-mode networking port
-   forwarding (tested automatically by `ipc.sshd_e2e`).
+   forwarding (tested automatically by `ipc.sshd_e2e` and `ipc.sshd_e2e_arm64`).
 
 ```{warning}
 Replace development host keys and test credentials before exposing `sshd` on an

@@ -238,13 +238,13 @@ set_property(GLOBAL APPEND PROPERTY MICROKERNEL_BOOT_MODULES
 set_property(GLOBAL APPEND PROPERTY MICROKERNEL_BOOT_DEPS libcso)
 
 if(MICROKERNEL_BUILD_USERLAND)
-# Group A out-of-tree ports (WDR_0012). zlib, OpenSSL, tzcode, and tar build for
-# x86-64 and arm64; openssh stays x86-64-gated until its arm64 port task lands
-# (ADR_0024).
+# Group A out-of-tree ports (WDR_0012). zlib, OpenSSL, tzcode, tar, and openssh
+# build for x86-64 and arm64 (ADR_0024).
 include(cmake/zlib.cmake)
 include(cmake/openssl.cmake)
 include(cmake/tzcode.cmake)
 include(cmake/tar.cmake)
+include(cmake/openssh.cmake)
 
 #------------------------------------------------------------------------------
 # Stage 3: Ring 3 servers and test applications
@@ -484,14 +484,10 @@ add_subdirectory(servers/rtcdrv)
 add_subdirectory(servers/usbserv)
 add_subdirectory(bin)
 # netserv builds on both architectures: x86-64 uses the virtio-net PCI backend
-# and arm64 uses the BCM2711 DWC2 usb-net backend. The openssh port stays
-# x86-64-gated until its arm64 port task lands (ADR_0024). blkdrv builds on both
+# and arm64 uses the BCM2711 DWC2 usb-net backend. blkdrv builds on both
 # architectures: x86-64 uses the virtio-blk PCI backend and arm64 uses the
 # BCM2711 EMMC2/SDHCI backend.
 add_subdirectory(servers/netserv)
-if(MICROKERNEL_ARCH STREQUAL "x86-64")
-include(cmake/openssh.cmake)
-endif()
 add_subdirectory(servers/blkdrv)
 add_subdirectory(tests/ipccli)
 add_subdirectory(tests/sigtest)
@@ -515,6 +511,7 @@ add_subdirectory(tests/jobtest)
 add_subdirectory(tests/simdtest)
 add_subdirectory(tests/mathtest)
 add_subdirectory(tests/usbtest)
+add_subdirectory(tests/sshtest)
 add_subdirectory(tests/dlsoctest)
 add_subdirectory(tests/dynlibctest)
 add_subdirectory(tests/lddtest)
@@ -900,6 +897,42 @@ if(MICROKERNEL_ARCH STREQUAL "x86-64" AND MICROKERNEL_BUILD_USERLAND
     set_tests_properties(
         ipc.sshd_e2e
         PROPERTIES LABELS "ipc;net;ssh"
+    )
+endif()
+
+if(MICROKERNEL_BUILD_OPENSSH AND MICROKERNEL_BUILD_USERLAND
+   AND NOT MICROKERNEL_COVERAGE)
+    add_test(
+        NAME ipc.openssh_abi
+        COMMAND
+            "${Python3_EXECUTABLE}"
+            "${CMAKE_SOURCE_DIR}/tests/boot/test_openssh.py"
+            --sysroot "${SYSROOT_DIR}"
+            --boot-tar "${CMAKE_BINARY_DIR}/boot.tar"
+            --elf-machine "${MICROKERNEL_ELF_MACHINE_NAME}"
+            --readelf llvm-readelf
+        WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}"
+    )
+    set_tests_properties(
+        ipc.openssh_abi
+        PROPERTIES LABELS "ipc;ssh"
+    )
+endif()
+
+if(MICROKERNEL_ARCH STREQUAL "arm64" AND MICROKERNEL_BUILD_USERLAND
+   AND MICROKERNEL_BUILD_OPENSSH AND NOT MICROKERNEL_COVERAGE)
+    add_test(
+        NAME ipc.sshd_e2e_arm64
+        COMMAND
+            "${Python3_EXECUTABLE}"
+            "${CMAKE_SOURCE_DIR}/tests/boot/test_sshd_e2e.py"
+            --build-dir "${CMAKE_BINARY_DIR}"
+            --arch arm64
+        WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}"
+    )
+    set_tests_properties(
+        ipc.sshd_e2e_arm64
+        PROPERTIES LABELS "ipc;net;ssh" TIMEOUT 1200
     )
 endif()
 

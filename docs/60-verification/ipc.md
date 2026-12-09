@@ -205,13 +205,22 @@ between processes with `MSG_CMSG_CLOEXEC`. `utilstest`
 :tags: integration
 :verifies: SWR_IPC_0016
 
-CTest `ipc.sshd_e2e` (`tests/boot/test_sshd_e2e.py`) boots Microkernel with
-`init=sh` and localhost QEMU SLIRP `hostfwd` to guest port 22. This test makes
-sure that `/boot/sshd` starts automatically and connects with the OpenSSH `ssh`
-client. It does a check of Ed25519, RSA (`aes128-gcm@openssh.com`), and ECDSA
-P-256 (`ecdh-sha2-nistp256`) authentication sessions. It also does a check of
+CTest `ipc.sshd_e2e` (`tests/boot/test_sshd_e2e.py`) boots x86-64 Microkernel
+with `init=sh` and localhost QEMU SLIRP `hostfwd` to guest port 22. CTest
+`ipc.sshd_e2e_arm64` runs the same client flow on `-M raspi4b` over the CDC-ECM
+`usb-net` transport and `netserv`. These tests make sure that `/boot/sshd`
+starts automatically and connects with the OpenSSH `ssh` client. They do a check
+of Ed25519, RSA (`aes128-gcm@openssh.com`), and ECDSA P-256
+(`ecdh-sha2-nistp256`) authentication sessions. They also do a check of
 `zlib@openssh.com` compression (`-C`), password login, and an interactive `-tt`
-PTY session on `/dev/pts/` ({need}`SWR_IPC_0016`).
+PTY session on `/dev/pts/`.
+
+The `sshtest` bootfs test (`tests/sshtest/test_ssh.c`) runs `/boot/ssh-keygen`
+in the guest on both architectures. It checks Ed25519 and RSA-2048 key
+generation, public key lines, and fingerprint decoding. CTest `ipc.openssh_abi`
+(`tests/boot/test_openssh.py`) checks sysroot and `boot.tar` packaging, `W^X`
+load segments, 4 KiB alignment, and dynamic ELF linkage on both architectures
+({need}`SWR_IPC_0016`).
 ```
 
 ```{ver} Test of the USB protocol engine on the host and in QEMU

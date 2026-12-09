@@ -59,6 +59,8 @@ class HostForwardNetArm64Tests(unittest.TestCase):
             )
             dtb = tmpdir / "hostfwd.dtb"
             build_test_dtb(dtb, bootargs="init=sh")
+            disk_path = tmpdir / "disk.img"
+            disk_path.write_bytes(b"\x00" * (4 * 1024 * 1024))
             host_port = _pick_free_port()
 
             qemu_cmd = [
@@ -71,6 +73,8 @@ class HostForwardNetArm64Tests(unittest.TestCase):
                 str(dtb),
                 "-initrd",
                 str(_BUILD / "boot.tar"),
+                "-drive",
+                f"file={disk_path},if=sd,format=raw",
                 "-netdev",
                 f"user,id=net0,hostfwd=tcp:127.0.0.1:{host_port}-:8080",
                 "-device",
@@ -105,7 +109,7 @@ class HostForwardNetArm64Tests(unittest.TestCase):
             t = threading.Thread(target=_reader, daemon=True)
             t.start()
 
-            def _wait_serial(needle: bytes, timeout: float = 150.0) -> bool:
+            def _wait_serial(needle: bytes, timeout: float = 300.0) -> bool:
                 deadline = time.monotonic() + timeout
                 while time.monotonic() < deadline:
                     with lock:

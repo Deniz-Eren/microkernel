@@ -22,6 +22,19 @@ a Changelog](https://keepachangelog.com).
 
 ### Added
 
+- Added the arm64 OpenSSH Portable cross-compilation (`cmake/openssh.cmake`):
+  `sshd`, `sshd-session`, and `ssh-keygen` build for x86-64 and arm64 as
+  `ET_DYN` PIE images with PT_INTERP `/boot/ld.so` against shared `libc.so`,
+  `libcrypto.so.3`, and `libz.so.1`, install into the per-architecture sysroot
+  and `boot.tar`, and pass AArch64 `ELF64` dynamic ABI checks with 4 KiB load
+  segment alignment under `COMP_IPC_0021` (`TSK_0261`).
+- Added the OpenSSH arm64 QEMU tests: the new `sshtest` bootfs test
+  (`tests/sshtest/test_ssh.c`) runs `/boot/ssh-keygen` in the guest and verifies
+  Ed25519 and RSA-2048 key generation, public key lines, and fingerprint
+  decoding on both architectures, and the `ipc.sshd_e2e_arm64` CTest replays the
+  full sshd end-to-end client flow (Ed25519, RSA, ECDSA, `zlib@openssh.com`
+  compression, password, and PTY) on `-M raspi4b` over the CDC-ECM `usb-net`
+  transport and `netserv` under `VER_IPC_0014` (`TSK_0261`).
 - Added the `arm64` Ring 3 CDC-ECM `usb-net` network backend for `netserv`
   (`servers/netserv/arch/arm64/usb_net.c` and
   `servers/netserv/arch/arm64/dwc2_host.c`): the new DWC2 host-mode core drives
@@ -174,6 +187,9 @@ a Changelog](https://keepachangelog.com).
 
 ### Changed
 
+- Updated `AGENTS.md` and `docs/agents/review.md` to require a fresh-context
+  read-only `review` subagent (without author rationale) before each commit, and
+  added hardware, ABI, and boundary-case checks to `docs/agents/review.md`.
 - Enabled automatic `/dev/kvm` passthrough in `scripts/env.sh` (`--device
   /dev/kvm`, `--group-add keep-groups`, overridable via `MICROKERNEL_NO_KVM=1`)
   and `-machine q35,accel=kvm:tcg` in the `x86-64` QEMU harnesses. Fixed 8254
@@ -237,6 +253,19 @@ a Changelog](https://keepachangelog.com).
 
 ### Fixed
 
+- Hardened the `arm64` DWC2 host and CDC-ECM backend
+  (`servers/netserv/arch/arm64/dwc2_host.c` and `usb_net.c`), `VMM_DEVICE` unmap
+  safety (`kernel/core/vmm.c`), and interactive `arm64` networking
+  (`scripts/env.sh`). Prevented `unmap_range_and_free()` from returning
+  `VMM_DEVICE` MMIO frames to `pmm_free_frame()`. Added EL0 `dc cvac` and `dc
+  civac` DMA cache maintenance, BCM2711 `0xC0000000` bus-alias addressing, DWC2
+  FIFO partitioning, `GUSBCFG` `TRDT=9` and `HCFG` init, `HPRT0.PRTPWR`-first 60
+  ms reset and recovery delays, `HCCHAR.MC=1`, `HCINT.AHBERR`, `HCTSIZ.PID` and
+  `CLEAR_FEATURE(ENDPOINT_HALT)` recovery, `0x000E` CDC packet filter, and
+  `VMUnmap` error cleanup. Wired `MICROKERNEL_NET_PORTS` (`2222:22`,
+  `8080:8080`) host forwarding and `disk.img` into `./scripts/env.sh --arch
+  arm64 run`, added `ipc.openssh_abi`, aligned `networking-and-ssh.md` and
+  `devices.md`, and updated `test_net_hostfwd_arm64.py` and `test_sshd_e2e.py`.
 - Polished POSIX.1-2024 XCU compatibility, tests, and manuals for `unexpand`,
   `wc`, `split`, `tail`, and `tr`. Reset `skip` in `tail -c +N` multi-chunk
   reads, rejected `tr -ds` with one operand, and aligned `tr` case classes by

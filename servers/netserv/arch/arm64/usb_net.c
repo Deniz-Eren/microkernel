@@ -20,10 +20,13 @@
 #include <stdio.h>
 #include <string.h>
 #include <sys/intr.h>
+#include <sys/vm.h>
+#include <time.h>
 #include "dwc2_host.h"
 #include "net_internal.h"
 
 #define DWC2_MPS_FS 64u
+#define DWC2_MPS_HS 512u
 
 /* need:: COMP_IPC_0018 */
 
@@ -33,10 +36,13 @@
 #define DWC2_BCM2711_INTID 105u
 
 #define USB_DIR_IN 0x80u
+#define USB_REQ_CLEAR_FEATURE 0x01u
 #define USB_REQ_SET_ADDRESS 0x05u
+#define USB_FEATURE_ENDPOINT_HALT 0x0000u
 #define USB_REQ_GET_DESCRIPTOR 0x06u
 #define USB_REQ_SET_CONFIGURATION 0x09u
 #define USB_REQ_SET_INTERFACE 0x0Bu
+#define USB_LANGID_EN_US 0x0409u
 
 #define USB_DESC_DEVICE 0x01u
 #define USB_DESC_CONFIGURATION 0x02u
@@ -52,6 +58,12 @@
 #define USB_CDC_SUBTYPE_UNION 0x06u
 #define USB_CDC_SUBTYPE_ETHERNET 0x0Fu
 #define USB_CDC_REQ_SET_ETHERNET_PACKET_FILTER 0x43u
+/* USB CDC-ECM 1.2 Table 8 packet filter bitmap bits. */
+#define USB_CDC_PF_ALL_MULTICAST (1u << 1)
+#define USB_CDC_PF_DIRECTED (1u << 2)
+#define USB_CDC_PF_BROADCAST (1u << 3)
+#define USB_CDC_PF_DEFAULT                                                     \
+    (USB_CDC_PF_DIRECTED | USB_CDC_PF_ALL_MULTICAST | USB_CDC_PF_BROADCAST)
 
 #define USB_EP_TYPE_BULK 0x02u
 
@@ -65,7 +77,9 @@ typedef struct {
     uint8_t ep_bulk_in;
     uint8_t ep_bulk_out;
     uint8_t mac[6];
+    uint8_t ctrl_if;
     uint8_t data_if;
+    uint8_t data_alt;
     uint8_t mac_idx;
     uint8_t config_value;
     uint32_t bulk_mps;
@@ -101,9 +115,8 @@ static int ctrl_in(dwc2_host_t *h, uint8_t bm_req, uint8_t b_req, uint16_t val,
 static int ctrl_out(dwc2_host_t *h, uint8_t bm_req, uint8_t b_req, uint16_t val,
                     uint16_t idx) {
     uint8_t setup[8];
-    uint8_t scratch[8];
     setup_req(setup, bm_req, b_req, val, idx, 0u);
-    return dwc2_ctrl_xfer(h, g_n.dev_addr, setup, scratch, 0u, NULL);
+    return dwc2_ctrl_xfer(h, g_n.dev_addr, setup, NULL, 0u, NULL);
 }
 
 /* Read one string descriptor and convert the iMACAddress ASCII hex string
@@ -111,10 +124,11 @@ static int ctrl_out(dwc2_host_t *h, uint8_t bm_req, uint8_t b_req, uint16_t val,
 static int read_mac_string(dwc2_host_t *h, uint8_t idx, uint8_t mac_out[6]) {
     uint8_t buf[USB_NET_ENUM_BUF];
     uint16_t act = 0u;
-    int rc =
-        ctrl_in(h, USB_DIR_IN, USB_REQ_GET_DESCRIPTOR,
-                (USB_DESC_STRING << 8) | idx, 0u, buf, USB_NET_ENUM_BUF, &act);
-    if (rc != DWC2_XFER_OK || act < 26u || buf[1] != USB_DESC_STRING) {
+    int rc = ctrl_in(h, USB_DIR_IN, USB_REQ_GET_DESCRIPTOR,
+                     (USB_DESC_STRING << 8) | idx, USB_LANGID_EN_US, buf,
+                     USB_NET_ENUM_BUF, &act);
+    if (rc != DWC2_XFER_OK || act < 26u || buf[0] < 26u ||
+        buf[1] != USB_DESC_STRING) {
         return -1;
     }
     for (int i = 0; i < 6; i++) {
@@ -159,7 +173,8 @@ static int parse_config(dwc2_host_t *h, uint8_t cfg_idx) {
     int rc =
         ctrl_in(h, USB_DIR_IN, USB_REQ_GET_DESCRIPTOR,
                 (USB_DESC_CONFIGURATION << 8) | cfg_idx, 0u, buf, 9u, &act);
-    if (rc != DWC2_XFER_OK || act < 9u) {
+    if (rc != DWC2_XFER_OK || act < 9u || buf[0] < 9u ||
+        buf[1] != USB_DESC_CONFIGURATION) {
         return -1;
     }
     uint16_t total = (uint16_t)(buf[2] | ((uint16_t)buf[3] << 8));
@@ -177,7 +192,12 @@ static int parse_config(dwc2_host_t *h, uint8_t cfg_idx) {
     int got_in = 0;
     int got_out = 0;
     int is_ethernet = 0;
+    int got_union = 0;
+    uint32_t in_mps = 0u;
+    uint32_t out_mps = 0u;
+    g_n.ctrl_if = 0u;
     g_n.data_if = 0u;
+    g_n.data_alt = 0u;
     g_n.mac_idx = 0u;
     g_n.config_value = buf[5];
     while (off + 2u <= (uint32_t)total) {
@@ -191,27 +211,36 @@ static int parse_config(dwc2_host_t *h, uint8_t cfg_idx) {
              * bNumEndpoints, bInterfaceClass, bInterfaceSubClass. */
             uint8_t if_num = buf[off + 2u];
             uint8_t alt = buf[off + 3u];
+            uint8_t num_eps = buf[off + 4u];
             uint8_t class_code = buf[off + 5u];
             uint8_t subclass = buf[off + 6u];
-            if (if_num == 0u && alt == 0u) {
-                is_ethernet = (class_code == USB_CLASS_CDC_CONTROL &&
-                               subclass == USB_CDC_SUBCLASS_ETHERNET);
+            if (!is_ethernet && alt == 0u &&
+                class_code == USB_CLASS_CDC_CONTROL &&
+                subclass == USB_CDC_SUBCLASS_ETHERNET) {
+                is_ethernet = 1;
+                g_n.ctrl_if = if_num;
             }
-            data_if_alt_active = (class_code == USB_CLASS_CDC_DATA &&
-                                  if_num == g_n.data_if && alt == 1u);
+            data_if_alt_active =
+                (got_union && class_code == USB_CLASS_CDC_DATA &&
+                 if_num == g_n.data_if && num_eps >= 2u);
+            if (data_if_alt_active) {
+                g_n.data_alt = alt;
+            }
         } else if (btype == USB_DESC_ENDPOINT && blen >= 7u &&
                    data_if_alt_active) {
             uint8_t ep_addr = buf[off + 2u];
             uint8_t attrs = buf[off + 3u];
             uint16_t mps =
-                (uint16_t)(buf[off + 4u] | ((uint16_t)buf[off + 5u] << 8));
+                (uint16_t)((buf[off + 4u] | ((uint16_t)buf[off + 5u] << 8)) &
+                           0x07FFu);
             if ((attrs & 0x03u) == USB_EP_TYPE_BULK) {
-                if (ep_addr & USB_DIR_IN) {
+                if ((ep_addr & USB_DIR_IN) != 0u) {
                     g_n.ep_bulk_in = (uint8_t)(ep_addr & 0x0Fu);
-                    g_n.bulk_mps = mps;
+                    in_mps = mps;
                     got_in = 1;
                 } else {
                     g_n.ep_bulk_out = (uint8_t)(ep_addr & 0x0Fu);
+                    out_mps = mps;
                     got_out = 1;
                 }
             }
@@ -219,30 +248,27 @@ static int parse_config(dwc2_host_t *h, uint8_t cfg_idx) {
             uint8_t subtype = buf[off + 2u];
             if (subtype == USB_CDC_SUBTYPE_ETHERNET && blen >= 6u) {
                 g_n.mac_idx = buf[off + 3u];
-            } else if (subtype == USB_CDC_SUBTYPE_UNION) {
-                /* The union descriptor names the master (control) interface and
-                 * the slave (data) interface that carries the bulk
-                 * endpoints. */
-                if (blen < 5u) {
-                    return -1;
-                }
+            } else if (subtype == USB_CDC_SUBTYPE_UNION && is_ethernet) {
                 uint8_t master = buf[off + 3u];
-                g_n.data_if = buf[off + 4u];
-                if (master != 0u) {
-                    return -1;
+                if (master == g_n.ctrl_if) {
+                    g_n.data_if = buf[off + 4u];
+                    got_union = 1;
                 }
             }
         }
         off += blen;
     }
-    if (!is_ethernet || !got_in || !got_out || g_n.mac_idx == 0u) {
+    if (!is_ethernet || !got_union || !got_in || !got_out ||
+        g_n.mac_idx == 0u) {
         return 1; /* Not a CDC Ethernet configuration; try the next one. */
     }
+    g_n.bulk_mps = (in_mps > 0u && out_mps > 0u)
+                       ? ((in_mps < out_mps) ? in_mps : out_mps)
+                       : (in_mps > 0u ? in_mps : out_mps);
     return 0;
 }
 
 int net_nic_init(int irq_chan, uint8_t mac_out[6]) {
-    (void)irq_chan;
     memset(&g_n, 0, sizeof(g_n));
 
     uint64_t dma_phys = 0ULL;
@@ -254,28 +280,45 @@ int net_nic_init(int irq_chan, uint8_t mac_out[6]) {
 
     if (dwc2_host_init(&g_n.usb, DWC2_BCM2711_BASE, DWC2_BCM2711_INTID,
                        dma_phys, dma_base, USB_NET_DMA_LEN) != 0) {
+        (void)VMUnmap((uintptr_t)dma_va, USB_NET_DMA_LEN);
         return -1;
     }
 
-    /* Chapter 9 enumeration against the root port device at address 0. */
+    /* Chapter 9 enumeration against the root port device at address 0: probe
+     * the first 8 bytes first (`USB20` Sec. 5.5.3) to learn bMaxPacketSize0 for
+     * 8-, 16-, 32-, or 64-byte full-speed devices before SET_ADDRESS. */
     uint8_t dev_desc[18];
     uint16_t act = 0u;
     int rc = ctrl_in(&g_n.usb, USB_DIR_IN, USB_REQ_GET_DESCRIPTOR,
-                     (USB_DESC_DEVICE << 8), 0u, dev_desc, 18u, &act);
-    if (rc != DWC2_XFER_OK || act < 18u) {
-        return -1;
+                     (USB_DESC_DEVICE << 8), 0u, dev_desc, 8u, &act);
+    if (rc != DWC2_XFER_OK || act < 8u || dev_desc[0] < 18u ||
+        dev_desc[1] != USB_DESC_DEVICE) {
+        goto fail;
     }
+    if (g_n.usb.port_speed == 0u) {
+        if (dev_desc[7] != DWC2_MPS_FS) {
+            goto fail;
+        }
+    } else if (dev_desc[7] != 8u && dev_desc[7] != 16u && dev_desc[7] != 32u &&
+               dev_desc[7] != DWC2_MPS_FS) {
+        goto fail;
+    }
+    g_n.usb.ep0_mps = dev_desc[7];
 
     rc = ctrl_out(&g_n.usb, 0x00u, USB_REQ_SET_ADDRESS, 5u, 0u);
     if (rc != DWC2_XFER_OK) {
-        return -1;
+        goto fail;
     }
+    /* USB 2.0 Sec. 9.2.6.3: allow at least 2 ms SET_ADDRESS recovery time. */
+    struct timespec addr_rcy = {.tv_sec = 0, .tv_nsec = 2000000L};
+    (void)nanosleep(&addr_rcy, NULL);
     g_n.dev_addr = 5u;
 
     rc = ctrl_in(&g_n.usb, USB_DIR_IN, USB_REQ_GET_DESCRIPTOR,
                  (USB_DESC_DEVICE << 8), 0u, dev_desc, 18u, &act);
-    if (rc != DWC2_XFER_OK || act < 18u) {
-        return -1;
+    if (rc != DWC2_XFER_OK || act < 18u || dev_desc[0] < 18u ||
+        dev_desc[1] != USB_DESC_DEVICE) {
+        goto fail;
     }
 
     /* Walk every configuration and select the CDC Ethernet one; devices may
@@ -285,42 +328,47 @@ int net_nic_init(int irq_chan, uint8_t mac_out[6]) {
         found = (parse_config(&g_n.usb, cfg) == 0);
     }
     if (!found) {
-        return -1;
+        goto fail;
     }
     if (read_mac_string(&g_n.usb, g_n.mac_idx, g_n.mac) != 0) {
-        return -1;
+        goto fail;
     }
 
-    /* Full-speed bulk endpoints carry at most 64-byte packets. */
-    if (g_n.bulk_mps == 0u || g_n.bulk_mps > DWC2_MPS_FS) {
-        g_n.bulk_mps = DWC2_MPS_FS;
+    /* Validate legal USB 2.0 Sec. 5.8.3 bulk wMaxPacketSize values: 512 B for
+     * high speed (HPRT0.PRTSPD == 0), or {8, 16, 32, 64} B for full speed. */
+    if (g_n.usb.port_speed == 0u) {
+        if (g_n.bulk_mps != DWC2_MPS_HS) {
+            goto fail;
+        }
+    } else {
+        if (g_n.bulk_mps != 8u && g_n.bulk_mps != 16u && g_n.bulk_mps != 32u &&
+            g_n.bulk_mps != DWC2_MPS_FS) {
+            goto fail;
+        }
     }
     g_n.usb.bulk_mps = g_n.bulk_mps;
 
     rc = ctrl_out(&g_n.usb, 0x00u, USB_REQ_SET_CONFIGURATION, g_n.config_value,
                   0u);
     if (rc != DWC2_XFER_OK) {
-        return -1;
+        goto fail;
     }
-    /* CDC data interface: switch from the endpoint-free alternate setting 0 to
-     * alternate setting 1 so the bulk endpoints go live. */
-    rc = ctrl_out(&g_n.usb, 0x01u, USB_REQ_SET_INTERFACE, 1u, g_n.data_if);
+    /* CDC data interface: switch to the bulk alternate setting. */
+    rc = ctrl_out(&g_n.usb, 0x01u, USB_REQ_SET_INTERFACE, g_n.data_alt,
+                  g_n.data_if);
     if (rc != DWC2_XFER_OK) {
-        return -1;
+        goto fail;
     }
-    /* CDC Ethernet packet filter: directed, multicast, broadcast. */
-    uint8_t pf_setup[8];
-    setup_req(pf_setup, 0x21u, USB_CDC_REQ_SET_ETHERNET_PACKET_FILTER, 0x000Du,
-              0u, 0u);
-    uint8_t scratch[8];
-    rc = dwc2_ctrl_xfer(&g_n.usb, g_n.dev_addr, pf_setup, scratch, 0u, NULL);
+    /* CDC Ethernet packet filter: directed, all-multicast, broadcast. */
+    rc = ctrl_out(&g_n.usb, 0x21u, USB_CDC_REQ_SET_ETHERNET_PACKET_FILTER,
+                  USB_CDC_PF_DEFAULT, g_n.ctrl_if);
     if (rc != DWC2_XFER_OK) {
-        return -1;
+        goto fail;
     }
 
     if (AttachIntrEvent(DWC2_BCM2711_INTID, irq_chan, PULSE_CODE_IRQ,
                         DWC2_BCM2711_INTID) != 0) {
-        return -1;
+        goto fail;
     }
 
     g_n.ready = 1;
@@ -336,6 +384,11 @@ int net_nic_init(int irq_chan, uint8_t mac_out[6]) {
            g_n.mac[0], g_n.mac[1], g_n.mac[2], g_n.mac[3], g_n.mac[4],
            g_n.mac[5]);
     return 0;
+
+fail:
+    dwc2_host_deinit(&g_n.usb);
+    (void)VMUnmap((uintptr_t)dma_va, USB_NET_DMA_LEN);
+    return -1;
 }
 
 int net_nic_is_ready(void) {
@@ -355,22 +408,19 @@ void net_nic_drain_rx(void) {
         uint32_t act = 0u;
         int rc = dwc2_poll_bulk_in(h, 2u, &act);
         if (rc <= 0) {
-            if (rc < 0) {
-                /* Stall or error: re-arm the channel and keep polling. */
+            if (rc == DWC2_XFER_STALL) {
+                /* USB 2.0 Sec. 9.4.1: clear endpoint halt and reset toggle to
+                 * DATA0 before re-arming the bulk IN channel. */
+                (void)ctrl_out(h, 0x02u, USB_REQ_CLEAR_FEATURE,
+                               USB_FEATURE_ENDPOINT_HALT,
+                               (uint16_t)(USB_DIR_IN | g_n.ep_bulk_in));
+                h->chan[2].next_pid = DWC2_PID_DATA0;
+                dwc2_arm_bulk_in(h, 2u, g_n.dev_addr, g_n.ep_bulk_in);
+            } else if (rc < 0) {
+                /* Non-stall error: re-arm the channel and keep polling. */
                 dwc2_arm_bulk_in(h, 2u, g_n.dev_addr, g_n.ep_bulk_in);
             }
             return;
-        }
-        /* A zero-length read still consumes one DATA toggle: it terminates a
-         * frame that ended on a packet boundary. */
-        uint32_t pkts = (act + g_n.bulk_mps - 1u) / g_n.bulk_mps;
-        if (act == 0u) {
-            pkts = 1u;
-        }
-        uint32_t pid = h->chan[2].next_pid;
-        if ((pkts & 1u) != 0u) {
-            h->chan[2].next_pid =
-                (pid == DWC2_PID_DATA1) ? DWC2_PID_DATA0 : DWC2_PID_DATA1;
         }
         if (act > 0u) {
             g_n.rx_packets++;
@@ -389,9 +439,10 @@ void net_nic_handle_irq(uint32_t irq_val) {
     }
     g_n.irq_count++;
     /* Drain first: the level-triggered DWC2 line stays asserted until the
-     * channel interrupt status is cleared and the channel is re-armed, so the
-     * unmask must come last. */
+     * channel interrupt status is cleared and the channel is re-armed. Sync
+     * posted DWC2 MMIO writes before unmasking GIC-400 SPI 73. */
     net_nic_drain_rx();
+    dwc2_sync_irq(&g_n.usb, 2u);
     (void)IntrUnmask(irq_val);
 }
 
@@ -403,6 +454,12 @@ int net_nic_tx(const uint8_t *frame, uint32_t len) {
         return -EINVAL;
     }
     int rc = dwc2_bulk_out(&g_n.usb, g_n.dev_addr, g_n.ep_bulk_out, frame, len);
+    if (rc == DWC2_XFER_STALL) {
+        (void)ctrl_out(&g_n.usb, 0x02u, USB_REQ_CLEAR_FEATURE,
+                       USB_FEATURE_ENDPOINT_HALT, (uint16_t)g_n.ep_bulk_out);
+        g_n.usb.chan[1].next_pid = DWC2_PID_DATA0;
+        return -EIO;
+    }
     if (rc != DWC2_XFER_OK) {
         return -EIO;
     }

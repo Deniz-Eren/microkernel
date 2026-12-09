@@ -55,12 +55,25 @@ typedef struct {
 typedef struct {
     volatile uint32_t *regs;
     uint64_t mmio_phys;
+    uintptr_t mmio_map_va;
     uint32_t intid;
     int port_enabled;
     uint32_t port_speed;
+    uint32_t ep0_mps;
     uint32_t bulk_mps;
     dwc2_chan_t chan[3];
 } dwc2_host_t;
+
+/**
+ * @brief Ensure posted DWC2 MMIO writes reach the peripheral before unmasking
+ *        GIC-400 SPI 73 (`BCM2711_PERIPH` Sec. 1.3).
+ */
+void dwc2_sync_irq(dwc2_host_t *h, uint8_t chan);
+
+/**
+ * @brief Disable controller interrupts and unmap the MMIO window.
+ */
+void dwc2_host_deinit(dwc2_host_t *h);
 
 /**
  * @brief Map the controller window, reset the core, and enable the port.

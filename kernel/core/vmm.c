@@ -89,21 +89,27 @@ static void unmap_range_and_free(uint64_t pml4_phys, uint64_t va,
     uint64_t i = 0;
     while (i < npages) {
         size_t nfreed = 0u;
+        int unmapped = 0;
         uint64_t lf = spin_lock_irqsave(&g_vm_alloc_lock);
         while (i < npages && nfreed < 64u) {
-            uint64_t old = vmm_unmap_page_to(pml4_phys, va + i * PAGE_SIZE);
+            uint64_t page_va = va + i * PAGE_SIZE;
+            uint64_t flags = vmm_get_flags_to(pml4_phys, page_va);
+            uint64_t old = vmm_unmap_page_to(pml4_phys, page_va);
             if (old) {
-                batch[nfreed++] = old;
+                unmapped = 1;
+                if ((flags & VMM_DEVICE) == 0ULL) {
+                    batch[nfreed++] = old;
+                }
             }
             i++;
         }
         spin_unlock_irqrestore(&g_vm_alloc_lock, lf);
 
-        if (nfreed > 0u) {
+        if (unmapped) {
             vmm_tlb_shootdown(pml4_phys, 0ULL);
-            for (size_t k = 0; k < nfreed; k++) {
-                pmm_free_frame(batch[k]);
-            }
+        }
+        for (size_t k = 0; k < nfreed; k++) {
+            pmm_free_frame(batch[k]);
         }
     }
 }

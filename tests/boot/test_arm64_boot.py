@@ -129,6 +129,10 @@ EXPECTATIONS = (
     r"shutdown verified",
     r"\[OK\] usb descriptors, EP0 enumeration, CDC, ring buffers, and DWC2 "
     r"core verified",
+    # Ring 3 OpenSSH Portable port binaries through the dynamic loader stage.
+    r"\[OK\] sshtest ssh-keygen Ed25519 keygen, public key, and fingerprint "
+    r"verified",
+    r"\[OK\] sshtest ssh-keygen RSA-2048 keygen and public key verified",
     # Ring 3 CDC-ECM usb-net NIC and TCP/IP/loopback network server.
     r"\[OK\] netserv usb-net ready: addr=",
     r"\[OK\] netserv registered /dev/net \(nic=usb-net\)",
@@ -138,6 +142,10 @@ EXPECTATIONS = (
     r"\[OK\] nettest IPv4 and IPv6 UDP bind/send/recv/poll verified",
     r"\[OK\] nettest IPv4 and IPv6 TCP handshake, data, FIN, and RST "
     r"verified",
+    r"\[OK\] <netinet/in\.h>, <netinet/tcp\.h>, <arpa/inet\.h>, <net/if\.h>, "
+    r"and <netdb\.h> verified",
+    r"\[OK\] POSIX AF_INET/AF_INET6 sockets, sendmsg/recvmsg, sockatmark, "
+    r"and multi-server select verified",
     # Shared sysroot port libraries load through the dynamic loader stage:
     # libz.so.1 and the OpenSSL libssl.so.3/libcrypto.so.3 pair.
     r"\[OK\] zlib 1\.3\.1 sysroot libz\.so\.1 dynamic compress, "

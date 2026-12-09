@@ -49,7 +49,7 @@
 #define HAVE_UNISTD_H 1
 #define HAVE_WCHAR_H 1
 
-/* LP64 x86-64 type sizes and structures. */
+/* LP64 x86-64 and AArch64 type sizes and structures. */
 #define SIZEOF_SHORT_INT 2
 #define SIZEOF_INT 4
 #define SIZEOF_LONG_INT 8

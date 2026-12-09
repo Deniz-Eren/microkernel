@@ -14,7 +14,7 @@ functions rather than raw IPC messages.
 | `/dev/pipe` | `pipeserv` | POSIX pipes and FIFOs |
 | `/dev/sock` | `sockserv` | `AF_UNIX` sockets and `SCM_RIGHTS` |
 | `/dev/blk` | `blkdrv` | Block storage (virtio-blk x86-64, EMMC2 arm64) |
-| `/dev/net` | `netserv` | TCP/IP stack and loopback (`e1000` `x86-64`) |
+| `/dev/net` | `netserv` | TCP/IP (virtio-net x86-64, usb-net arm64) |
 | `/dev/rtc` | `rtcdrv` | Clock IRQs (CMOS RTC / BCM2711 Timer) |
 | `/dev/echo` | `ipcserv` | Reference synchronous IPC echo service |
 | *(CDC-ACM)* | `usbserv` | USB 2.0 device stack (BCM2711 DWC2 PIO) |

@@ -872,6 +872,15 @@ static void ipc_monitor_thread(uint64_t arg) {
     arm64_spawn_and_wait("vfstest");
     arm64_spawn_and_wait("socktest");
     arm64_spawn_and_wait("usbtest");
+    /* Multi-core SMP, EMMC2/ext2 persistence, and CDC-ECM usb-net tests run
+     * before the large dynamic shell/utility suites so single-subsystem CTests
+     * (proc.smp_cores, ipc.blk_persist, ipc.vfs_persist) complete quickly. */
+    arm64_spawn_and_wait("smptest");
+    arm64_spawn_and_wait("blktest");
+    arm64_spawn_and_wait("ext2test");
+    arm64_spawn_and_wait("nettest");
+    /* Ring 3 OpenSSH ssh-keygen key generation and fingerprint test. */
+    arm64_spawn_and_wait("sshtest");
 
     /* Shared sysroot zlib and OpenSSL port libraries (libz.so.1,
      * libcrypto.so.3, and libssl.so.3) through the dynamic loader stage. */
@@ -917,15 +926,6 @@ static void ipc_monitor_thread(uint64_t arg) {
     arm64_spawn_and_wait("shtest");
     arm64_spawn_and_wait("utilstest");
     arm64_spawn_and_wait("jobtest");
-    /* Multi-core SMP concurrency (parallelism, futex, PMM/VMM/COW, IPC) over
-     * the 4-core raspi4b boot. */
-    arm64_spawn_and_wait("smptest");
-    /* Ring 3 CAP_SYS_INTR MMIO/DMA EPERM and /dev/blk EMMC2 persistence test
-     * plus the writable ext2 /mnt filesystem persistence test. */
-    arm64_spawn_and_wait("blktest");
-    arm64_spawn_and_wait("ext2test");
-    /* Ring 3 CDC-ECM usb-net NIC and TCP/IP/loopback network test. */
-    arm64_spawn_and_wait("nettest");
     arm64_spawn_and_wait("stresstest");
     test_thread_exit();
 }

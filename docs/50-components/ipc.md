@@ -283,12 +283,14 @@ and `libc/src/socket.c` give `AF_UNIX` `SCM_RIGHTS` FD messages
 
 `cmake/openssh.cmake`, `cmake/openssh_config.h`, and `cmake/openssh_compat/`
 download and compile OpenSSH Portable `9.9p2` (`sshd`, `sshd-session`,
-`ssh-keygen`) for Ring 3. They link these executables with sysroot OpenSSL
-`libcrypto.a` and `zlib` `libz.a` into `boot.tar`. `bin/utils/sshd_setup.c`
-initializes `/mnt/etc/ssh`, `/mnt/etc/passwd`, and Ed25519, ECDSA, and RSA host
-keys, and starts `/boot/sshd` with `Compression delayed` on the `init=sh`
-interactive boot process ({need}`ICD_IPC_0017`, {need}`ICD_IPC_0018`,
-{need}`SWR_IPC_0016`).
+`ssh-keygen`) for Ring 3 on x86-64 and arm64. They link each executable as an
+`ET_DYN` PIE image with PT_INTERP `/boot/ld.so`. The link records DT_NEEDED
+`libcrypto.so.3`, `libz.so.1`, and `libc.so` and installs into the sysroot and
+`boot.tar` with AArch64 `ELF64` ABI facts for `AAPCS64` and `AAELF64`.
+`bin/utils/sshd_setup.c` initializes `/mnt/etc/ssh`, `/mnt/etc/passwd`, and
+Ed25519, ECDSA, and RSA host keys. It starts `/boot/sshd` with `Compression
+delayed` on the `init=sh` interactive boot process ({need}`ICD_IPC_0017`,
+{need}`ICD_IPC_0018`, {need}`SWR_IPC_0016`).
 ```
 
 ```{comp} arm64 kernel-only IPC channel transport build

@@ -144,22 +144,6 @@ exchange on the Pi 400 over `tools/hil/` ({need}`ADR_0024`, {need}`WDR_0011`,
 {need}`SYS_IPC_0001`, {need}`SYS_LIBC_0001`).
 ```
 
-### TSK_0261 — Cross-compile OpenSSH (sshd and ssh-keygen) for arm64
-
-```{task} Cross-compile OpenSSH (sshd and ssh-keygen) for arm64
-:id: TSK_0261
-:status: open
-:traces: ADR_0024, WDR_0011, WDR_0012, SYS_LIBC_0001, SYS_IPC_0001
-
-Extend `cmake/openssh.cmake` to cross-compile `sshd` and `ssh-keygen`
-dynamically against `libc.so`, `libcrypto.so.3`, and `libz.so.1` for `arm64`.
-Install `sshd` and `ssh-keygen` into `build/arm64/sysroot/` and
-`build/arm64/boot.tar`. Verify dynamic ELF ABI and runtime alignment against
-`AAPCS64` and `AAELF64`. Add QEMU tests (`ssh-keygen` on `-M raspi4b` and
-`ipc.sshd_e2e` over `netserv` and PTYs) ({need}`ADR_0024`, {need}`WDR_0011`,
-{need}`WDR_0012`, {need}`SYS_LIBC_0001`, {need}`SYS_IPC_0001`).
-```
-
 ### TSK_0262 — Enable full arm64 QEMU CTest, POSIX gates, and coverage parity
 
 ```{task} Enable full arm64 QEMU CTest, POSIX gates, and coverage parity

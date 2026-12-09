@@ -116,9 +116,12 @@ skill](docs/skills/git/SKILL.md) gives each mode and its workflow.
 3. **Audit (before closing any `TSK_`):** Map every required specification
    clause to exact code and a falsifiable test that fails if that code is
    removed. Split any deferred clause into a new open `TSK_` and omit it from
-   `docs/manual/`. Run a read-only review using
-   [docs/agents/review.md](docs/agents/review.md) (through a review subagent or
-   a fresh self-audit pass) before committing.
+   `docs/manual/`. Run a read-only adversarial audit using
+   [docs/agents/review.md](docs/agents/review.md) through a `review` subagent
+   with fresh context before committing. Give the subagent only the active
+   `TSK_` ID, target specification URLs, and changed file paths (never your
+   implementation rationale or summary). Fall back to a self-audit only when the
+   host platform has no subagent tool.
 4. **Check (mandatory check):** Start `./scripts/build-agent.sh` and make sure
    that it writes `BUILD: PASS` with exit code `0`. This one command does all
    mandatory checks across the full repository (do not examine a subset of

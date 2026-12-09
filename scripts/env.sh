@@ -209,35 +209,6 @@ case "${1:-shell}" in
         shift
         ensure_image
         ensure_configured "$ARCH"
-        if [ "$ARCH" = "arm64" ]; then
-            echo "[env.sh] booting interactive arm64 Microkernel shell" \
-                "(Ctrl-A X to exit)"
-            crun_tty bash -c '
-                set -euo pipefail
-                BDIR="$1"
-                shift
-                if [ ! -f "${BDIR}/kernel.elf" ] || \
-                   [ ! -f "${BDIR}/boot.tar" ]; then
-                    cmake --build "${BDIR}" --target kernel.elf \
-                        --target boot_tar
-                fi
-                python3 tests/boot/test_arm64_boot.py \
-                    --write-dtb "${BDIR}/run.dtb" --bootargs "init=sh"
-                llvm-objcopy -O binary "${BDIR}/kernel.elf" \
-                    "${BDIR}/kernel8.img"
-                # The container qemu-system-aarch64 build ships no HMP monitor,
-                # so the mux chardev carries the Ctrl-A X escape instead of the
-                # mon:stdio backend.
-                exec qemu-system-aarch64 -M raspi4b \
-                    -kernel "${BDIR}/kernel8.img" -dtb "${BDIR}/run.dtb" \
-                    -initrd "${BDIR}/boot.tar" \
-                    -netdev user,id=net0 \
-                    -device usb-net,port=1,netdev=net0 \
-                    -chardev stdio,id=ser0,mux=on -serial chardev:ser0 \
-                    -display none -no-reboot "$@"
-            ' -- "$BUILD_DIR" "$@"
-            exit 0
-        fi
         NET_PORTS="${MICROKERNEL_NET_PORTS:-2222:22,8080:8080}"
         PODMAN_PORT_ARGS=()
         HOSTFWD_SPEC=""
@@ -252,6 +223,44 @@ case "${1:-shell}" in
                 )
                 HOSTFWD_SPEC="${HOSTFWD_SPEC},hostfwd=tcp::${_hp}-:${_gp}"
             done
+        fi
+        if [ "$ARCH" = "arm64" ]; then
+            echo "[env.sh] booting interactive arm64 Microkernel shell" \
+                "(Ctrl-A X to exit)"
+            if [ -n "$HOSTFWD_SPEC" ]; then
+                echo "[env.sh] host->guest localhost ports: $NET_PORTS"
+            fi
+            crun_tty "${PODMAN_PORT_ARGS[@]}" bash -c '
+                set -euo pipefail
+                BDIR="$1"
+                HOSTFWD_SPEC="$2"
+                shift 2
+                if [ ! -f "${BDIR}/kernel.elf" ] || \
+                   [ ! -f "${BDIR}/boot.tar" ]; then
+                    cmake --build "${BDIR}" --target kernel.elf \
+                        --target boot_tar
+                fi
+                python3 tests/boot/test_arm64_boot.py \
+                    --write-dtb "${BDIR}/run.dtb" --bootargs "init=sh"
+                llvm-objcopy -O binary "${BDIR}/kernel.elf" \
+                    "${BDIR}/kernel8.img"
+                if [ ! -f "${BDIR}/disk.img" ]; then
+                    dd if=/dev/zero of="${BDIR}/disk.img" bs=1M count=4 \
+                        status=none
+                fi
+                # The container qemu-system-aarch64 build ships no HMP monitor,
+                # so the mux chardev carries the Ctrl-A X escape instead of the
+                # mon:stdio backend.
+                exec qemu-system-aarch64 -M raspi4b \
+                    -kernel "${BDIR}/kernel8.img" -dtb "${BDIR}/run.dtb" \
+                    -initrd "${BDIR}/boot.tar" \
+                    -drive "file=${BDIR}/disk.img,if=sd,format=raw" \
+                    -netdev "user,id=net0${HOSTFWD_SPEC}" \
+                    -device usb-net,port=1,netdev=net0 \
+                    -chardev stdio,id=ser0,mux=on -serial chardev:ser0 \
+                    -display none -no-reboot "$@"
+            ' -- "$BUILD_DIR" "$HOSTFWD_SPEC" "$@"
+            exit 0
         fi
         echo "[env.sh] booting interactive Microkernel shell (Ctrl-A X to exit)"
         if [ -n "$HOSTFWD_SPEC" ]; then
@@ -581,6 +590,13 @@ PY
         fi
         if [ -f "$ROOT/build/arm64/CTestTestfile.cmake" ]; then
             ensure_image
+            # The full arm64 suite (boot, persistence cold boots, sshd e2e, and
+            # SMP cores) exceeds the default container timeout. This step gets
+            # the build-agent.sh budget unless the caller sets one.
+            if [ -z "${MICROKERNEL_CONTAINER_TIMEOUT:-}" ]; then
+                MICROKERNEL_CONTAINER_TIMEOUT=2400
+                export MICROKERNEL_CONTAINER_TIMEOUT
+            fi
             crun ctest --test-dir build/arm64 --output-on-failure || rc=1
         fi
         if [ "$rc" -eq 0 ]; then
