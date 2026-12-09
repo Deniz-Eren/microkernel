@@ -60,12 +60,13 @@ base64 frames through `arch_console_write()` with `-DMICROKERNEL_COVERAGE=ON`.
 :satisfies: SWR_DOCS_0008
 
 `formal/CMakeLists.txt` stages a symlinked Lake workspace inside `build/formal/`
-and compiles `Specs`, `Extracted`, `Kernel`, and exporter modules offline
-through `formal/cmake/FormalHelpers.cmake`. `formal/Specs/ExportNeeds.lean`
-emits `build/formal/needs.json` for `needs_external_needs` in
-`config/sphinx/conf.py`. `config/sphinx/needs_model.py` and
-`config/sphinx/need_tag_check.py` scan `.lean` files, `*Proof.lean` proof files,
-and in-code `SWR_` markers ({need}`ICD_DOCS_0001`, {need}`ARC_DOCS_0001`).
+and compiles `Common`, `Canonical`, `Extracted`, `Design`, `ExportNeeds`, and
+exporter modules offline through `formal/cmake/FormalHelpers.cmake`.
+`formal/ExportNeeds.lean` emits `build/formal/needs.json` for
+`needs_external_needs` in `config/sphinx/conf.py`.
+`config/sphinx/needs_model.py` and `config/sphinx/need_tag_check.py` scan
+`.lean` files, `*Proof.lean` proof files, and in-code `SWR_` markers
+({need}`ICD_DOCS_0001`, {need}`ARC_DOCS_0001`).
 ```
 
 ```{comp} Fail-closed LLVM 14 IR-to-Lean 4 extractor

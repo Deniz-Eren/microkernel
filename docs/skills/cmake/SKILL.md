@@ -122,4 +122,4 @@ Sphinx is absent:
 `formal/CMakeLists.txt` stages a symlinked Lake workspace inside
 `build/formal/lake-ws/` and emits `build/formal/needs.json` for Sphinx-Needs
 external ingestion. The rules and model layout are in
-[docs/README.md](../../README.md).
+[docs/00-overview/authoring.md](../../00-overview/authoring.md).

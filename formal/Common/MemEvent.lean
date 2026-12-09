@@ -1,9 +1,9 @@
 -- Copyright (c) 2026 Deniz Eren <deniz.eren@outlook.com>
 -- SPDX-License-Identifier: MIT
 
-namespace Specs
+namespace Common
 
-/-- Hardware memory-barrier kinds used in canonical hardware specifications. -/
+/-- Hardware memory-barrier kinds used in MMIO interaction traces. -/
 inductive BarrierKind where
   | dsbSy
   | dsbIshst
@@ -17,4 +17,4 @@ inductive MemEvent where
   | barrier (kind : BarrierKind)
   deriving Repr, DecidableEq
 
-end Specs
+end Common

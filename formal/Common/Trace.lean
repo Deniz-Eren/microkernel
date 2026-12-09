@@ -2,11 +2,12 @@
 -- SPDX-License-Identifier: MIT
 
 /-!
-Traceability record schema exported from `formal/Specs/` into
-`build/formal/needs.json` for Sphinx-Needs `needs_external_needs` (WDR_0017).
+Traceability record schema exported from `formal/Canonical/` and
+`formal/Design/` into `build/formal/needs.json` for Sphinx-Needs
+`needs_external_needs` (WDR_0017).
 -/
 
-namespace Specs
+namespace Common
 
 /-- One fine-grained requirement declared in Lean 4 and exported to Sphinx. -/
 structure FormalNeed where
@@ -76,4 +77,4 @@ def renderNeedsJson (items : List FormalNeed) : String :=
   "  }\n" ++
   "}\n"
 
-end Specs
+end Common

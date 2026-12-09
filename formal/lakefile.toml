@@ -3,19 +3,27 @@
 
 name = "microkernel-formal"
 defaultTargets = [
-  "Specs",
+  "Common",
+  "Canonical",
   "Extracted",
-  "Kernel",
+  "Design",
+  "ExportNeeds",
 ]
 
 [leanOptions]
 warningAsError = true
 
 [[lean_lib]]
-name = "Specs"
+name = "Common"
+
+[[lean_lib]]
+name = "Canonical"
 
 [[lean_lib]]
 name = "Extracted"
 
 [[lean_lib]]
-name = "Kernel"
+name = "Design"
+
+[[lean_lib]]
+name = "ExportNeeds"

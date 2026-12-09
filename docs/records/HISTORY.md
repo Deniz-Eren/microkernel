@@ -21,6 +21,27 @@ initial IDs or links.
 :columns: id; title; status; traces as "Traces to"; traces_back as "Traced by"
 ```
 
+### TSK_0273 — Restructure docs/formal indexes and split formal/ libraries
+
+```{task} Restructure docs/formal indexes and split formal/ libraries
+:id: TSK_0273
+:status: done
+:traces: RDM_0014, WDR_0017, ADR_0064, ADR_0065, COMP_DOCS_0005, COMP_DOCS_0006
+
+Move `docs/README.md` to `docs/00-overview/authoring.md` and remove
+`"README.md"` from `config/sphinx/conf.py` exclusions. Rename `formal/README.md`
+to `formal/index.md` so root `README.md` is the only `README.md`. Split
+`formal/` into `formal/Common/` (`MemEvent`, `Trace`, `TraceProof`),
+`formal/Canonical/` (external skill-derived specs), `formal/Design/` (mirrored
+OS trees with colocated `<Module>Spec.lean` internal specifications), and
+top-level `formal/ExportNeeds.lean` (`ADR_0065`, `CNV_0008`). Split Pilot 1 into
+canonical hardware rules in `formal/Canonical/BCM2711/PMWatchdog.lean`
+(`SWR_BOOT_0013`) and internal microkernel driver policy in
+`formal/Design/Kernel/Arch/Arm64/WatchdogSpec.lean` (`SWR_BOOT_0012`,
+`SWR_BOOT_0014`, `SWR_BOOT_0015`). Update `tools/llvm-lean`,
+`tools/formal/check_formal.py` multi-root `SWR_` checks, unit tests, and docs.
+```
+
 ### TSK_0272 — Refactor formal/ layout, acronyms, CMake, and tools/llvm-lean
 
 ```{task} Refactor formal/ layout, acronyms, CMake, and tools/llvm-lean

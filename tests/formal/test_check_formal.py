@@ -59,11 +59,17 @@ class CheckFormalTests(unittest.TestCase):
             self.assertEqual(check_source_clean(root), [])
             (root / ".lake").mkdir()
             (root / "watchdog.ll").write_text("", encoding="utf-8")
-            nested = root / "Kernel" / "__pycache__"
+            nested = root / "Design" / "Kernel" / "__pycache__"
             nested.mkdir(parents=True)
-            (root / "Kernel" / "stale.ll").write_text("", encoding="utf-8")
-            (root / "Kernel" / "x_vectors.h").write_text("", encoding="utf-8")
-            (root / "Kernel" / "stale.olean").write_text("", encoding="utf-8")
+            (root / "Design" / "Kernel" / "stale.ll").write_text(
+                "", encoding="utf-8"
+            )
+            (root / "Design" / "Kernel" / "x_vectors.h").write_text(
+                "", encoding="utf-8"
+            )
+            (root / "Design" / "Kernel" / "stale.olean").write_text(
+                "", encoding="utf-8"
+            )
             clean_errs = check_source_clean(root)
             self.assertEqual(len(clean_errs), 6)
             self.assertEqual(
@@ -86,22 +92,32 @@ class CheckFormalTests(unittest.TestCase):
             )
             self.assertTrue(len(check_needs_json(mismatch)) > 0)
 
-            specs = root / "Specs"
-            specs.mkdir()
-            (specs / "Sample.lean").write_text(
+            canonical = root / "Canonical"
+            canonical.mkdir()
+            (canonical / "Sample.lean").write_text(
                 '-- id := "SWR_BOOT_9997"\n'
                 'def sample := { id := "SWR_BOOT_9998" }\n',
+                encoding="utf-8",
+            )
+            design = root / "Design"
+            design.mkdir()
+            (design / "WatchdogSpec.lean").write_text(
+                'def internal := { id := "SWR_BOOT_9995" }\n',
                 encoding="utf-8",
             )
             valid_json = root / "valid.json"
             valid_json.write_text(
                 '{"project":"microkernel","current_version":"1.0",'
-                '"versions":{"1.0":{"needs_amount":1,'
-                '"needs":{"SWR_BOOT_9998":{"id":"SWR_BOOT_9998"}}}}}',
+                '"versions":{"1.0":{"needs_amount":2,'
+                '"needs":{"SWR_BOOT_9998":{"id":"SWR_BOOT_9998"},'
+                '"SWR_BOOT_9995":{"id":"SWR_BOOT_9995"}}}}}',
                 encoding="utf-8",
             )
             self.assertEqual(
-                check_needs_json(valid_json, specs_root=specs), []
+                check_needs_json(
+                    valid_json, specs_roots=[canonical, design]
+                ),
+                [],
             )
 
             missing_json = root / "needs.json"
@@ -110,17 +126,24 @@ class CheckFormalTests(unittest.TestCase):
                 '"versions":{"1.0":{"needs_amount":0,"needs":{}}}}',
                 encoding="utf-8",
             )
-            errs = check_needs_json(missing_json, specs_root=specs)
-            self.assertEqual(len(errs), 1)
+            errs = check_needs_json(
+                missing_json, specs_roots=[canonical, design]
+            )
+            self.assertEqual(len(errs), 2)
             self.assertIn("SWR_BOOT_9998", errs[0])
+            self.assertIn("Canonical/", errs[0])
+            self.assertIn("SWR_BOOT_9995", errs[1])
+            self.assertIn("Design/", errs[1])
 
-            nested_dir = specs / "POSIX2024"
+            nested_dir = canonical / "POSIX2024"
             nested_dir.mkdir()
             (nested_dir / "Trace.lean").write_text(
                 'def nested := { id := "SWR_BOOT_9996" }\n',
                 encoding="utf-8",
             )
-            nested_errs = check_needs_json(valid_json, specs_root=specs)
+            nested_errs = check_needs_json(
+                valid_json, specs_roots=[canonical, design]
+            )
             self.assertEqual(len(nested_errs), 1)
             self.assertIn("SWR_BOOT_9996", nested_errs[0])
 
@@ -134,7 +157,7 @@ class CheckFormalTests(unittest.TestCase):
             / "arm64-bcm2711-manifest.tsv"
         )
         real_spec = (
-            ROOT / "formal" / "Specs" / "BCM2711" / "PMWatchdog.lean"
+            ROOT / "formal" / "Canonical" / "BCM2711" / "PMWatchdog.lean"
         )
         self.assertEqual(check_manifest_audit(real_spec, manifest), [])
 

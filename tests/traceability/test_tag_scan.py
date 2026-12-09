@@ -169,7 +169,9 @@ class TagScanTests(unittest.TestCase):
             self.assertIn('A["[keep](docs/records/TASKS.md)"]', rewritten)
 
     def test_lean_markers_swr_in_code_and_proof_files(self) -> None:
-        self.assertEqual(get_comment_markers("formal/Specs/Foo.lean"), ("--",))
+        self.assertEqual(
+            get_comment_markers("formal/Canonical/Foo.lean"), ("--",)
+        )
         self.assertIn("SWR", CODE_ALLOWED_PREFIXES)
         self.assertNotIn("SWR", CODE_FORBIDDEN_PREFIXES)
         self.assertIn("SYS", CODE_FORBIDDEN_PREFIXES)
@@ -177,7 +179,7 @@ class TagScanTests(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            arm64 = root / "formal" / "Kernel" / "Arch" / "Arm64"
+            arm64 = root / "formal" / "Design" / "Kernel" / "Arch" / "Arm64"
             arm64.mkdir(parents=True)
             (arm64 / "Watchdog.lean").write_text(
                 "-- need:: COMP_BOOT_0011 SWR_BOOT_0007\ndef x := 1\n",
@@ -196,8 +198,8 @@ class TagScanTests(unittest.TestCase):
             self.assertEqual(
                 result.test_files,
                 (
-                    "formal/Kernel/Arch/Arm64/WatchdogIRProof.lean",
-                    "formal/Kernel/Arch/Arm64/WatchdogProof.lean",
+                    "formal/Design/Kernel/Arch/Arm64/WatchdogIRProof.lean",
+                    "formal/Design/Kernel/Arch/Arm64/WatchdogProof.lean",
                 ),
             )
 
@@ -216,7 +218,8 @@ class TagScanTests(unittest.TestCase):
                 '"needs":{"SWR_BOOT_9999":{"id":"SWR_BOOT_9999","type":"swr",'
                 '"title":"Sample","content":"Body","status":"draft",'
                 '"derives":["SWR_BOOT_0007"],"traces":["WDR_0017"],'
-                '"tags":[],"posix":"","docname":"formal/Specs/Trace.lean"}}}}}',
+                '"tags":[],"posix":"",'
+                '"docname":"formal/Common/Trace.lean"}}}}}',
                 encoding="utf-8",
             )
             self.assertEqual(check_needs_json(ext_json), [])

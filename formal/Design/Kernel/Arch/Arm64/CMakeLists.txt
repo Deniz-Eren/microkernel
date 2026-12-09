@@ -16,6 +16,6 @@ formal_add_llvm_lift(
 )
 
 formal_add_vector_export(
-    LEAN_MODULE Kernel.Arch.Arm64.WatchdogExportVectors
+    LEAN_MODULE Design.Kernel.Arch.Arm64.WatchdogExportVectors
     OUTPUT kernel/arch/arm64/watchdog_vectors.h
 )

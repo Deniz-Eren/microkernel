@@ -63,7 +63,6 @@ myst_fence_as_directive = ["mermaid"]
 myst_heading_anchors = 2
 
 exclude_patterns = [
-    "README.md",
     "_build",
     "Thumbs.db",
     ".DS_Store",

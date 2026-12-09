@@ -15,10 +15,11 @@ you know the core layout rules.
   out-of-tree ports for the Ring 3 sysroot.
 - `formal/CMakeLists.txt` builds `tools/llvm-lean/` into
   `build/formal/llvm-lean` and includes mirrored leaf `CMakeLists.txt` files
-  (`formal/Specs/BCM2711/`, `formal/Kernel/Arch/Arm64/`). It lifts LLVM IR into
-  `build/formal/ir/` and `build/formal/lake-ws/Extracted/`, compiles `Specs`,
-  `Extracted`, and `Kernel`, and emits `build/formal/needs.json` plus mirrored
-  headers under `build/formal/vectors/` (`WDR_0017`, `ADR_0063`, `ADR_0064`).
+  (`formal/Canonical/BCM2711/`, `formal/Design/Kernel/Arch/Arm64/`). It lifts
+  LLVM IR into `build/formal/ir/` and `build/formal/lake-ws/Extracted/`,
+  compiles `Common`, `Canonical`, `Extracted`, `Design`, and `ExportNeeds`, and
+  emits `build/formal/needs.json` plus mirrored headers under
+  `build/formal/vectors/` (`WDR_0017`, `ADR_0063`, `ADR_0064`, `ADR_0065`).
 - Key build outputs stay in symmetric `build/<arch>/` trees (`build/x86-64/` and
   `build/arm64/`):
   - Kernel ELF: `build/x86-64/kernel.elf` and `build/arm64/kernel.elf`

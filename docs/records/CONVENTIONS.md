@@ -32,8 +32,8 @@ Each convention shows below a `### CNV_<SUFFIX> — Title` title followed by one
 Put standalone `need:: <ID>` comments near code or in module docstrings,
 external to the Doxygen header. Tag headers with `ICD_`, source modules with
 `COMP_`, and tests or `*Proof.lean` files with `VER_`. Under {need}`WDR_0017`,
-fine-grained `SWR_` tags from `formal/Specs/` can also appear directly in
-`.lean` and `.c` files.
+fine-grained `SWR_` tags from `formal/Canonical/` and `formal/Design/` can also
+appear directly in `.lean` and `.c` files.
 
 Do not put `SYS_` IDs in code. Do not refer to temporary `TSK_` or `RDM_` IDs in
 source code or comments. All active `ICD_`, `COMP_`, and automatic `VER_` items
@@ -147,19 +147,22 @@ code short with a small number of comments that agree with active modules.
 ```{con} Formal verification directory layout and naming conventions
 :id: CNV_0008
 :status: active
-:traces: ADR_0063, ADR_0064, WDR_0017
+:traces: ADR_0063, ADR_0064, ADR_0065, WDR_0017
 
-Keep `formal/` pure Lean 4 and CMake with host tools in `tools/llvm-lean/` and
-`tools/formal/`. Keep shared external specifications in `formal/Specs/` and
-colocate each verified OS module under a mirrored path (`formal/Kernel/`,
-`formal/Servers/`, `formal/Libc/`, `formal/Bin/`). Name files with explicit role
-suffixes (`<Module>.lean`, `<Module>Proof.lean`, `<Module>IRProof.lean`,
-`<Module>ExportVectors.lean`) and uppercase acronyms (`IR`, `PM`, `BCM2711`,
-`POSIX2024`, `USB`, `UART`, `GIC`, `MMIO`). Use `Arm64` and `X86_64` for
-architecture folders.
+Keep `formal/` pure Lean 4 and CMake with `formal/index.md` as its guide and
+host tools in `tools/llvm-lean/` and `tools/formal/`. Keep shared primitives
+(`MemEvent`, `Trace`, `TraceProof`) in `formal/Common/` and external canonical
+specifications in `formal/Canonical/`. Put internal specifications and models
+under mirrored `formal/Design/` paths (`Design/Kernel/`, `Design/Servers/`,
+`Design/Libc/`, `Design/Bin/`). Name files with explicit role suffixes
+(`<Module>Spec.lean`, `<Module>.lean`, `<Module>Proof.lean`,
+`<Module>IRProof.lean`, `<Module>ExportVectors.lean`) and uppercase acronyms
+(`IR`, `PM`, `BCM2711`, `POSIX2024`, `USB`, `UART`, `GIC`, `MMIO`). Use `Arm64`
+and `X86_64` for architecture folders.
 
 Register lifts, vector exports, and `-- manifest::` audits in mirrored leaf
 `CMakeLists.txt` files through `formal/cmake/FormalHelpers.cmake`. Mirror
-generated outputs under `build/formal/ir/` and `build/formal/vectors/`, and
-aggregate `allNeeds` per `formal/Specs/` subtree.
+generated outputs under `build/formal/ir/` and `build/formal/vectors/`.
+Aggregate `allNeeds` across both `formal/Canonical/` and `formal/Design/`
+through top-level `formal/ExportNeeds.lean`.
 ```

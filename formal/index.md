@@ -2,19 +2,25 @@
 
 This directory holds the Lean 4 formal verification workspace for `microkernel`
 (refer to `docs/00-overview/formal-verification.md`,
-`docs/60-verification/formal-verification.md`, `WDR_0017`, `ADR_0063`, and
-`ADR_0064`).
+`docs/60-verification/formal-verification.md`, `WDR_0017`, `ADR_0063`,
+`ADR_0064`, and `ADR_0065`).
 
 ## Directory Structure
 
-- `Specs/`: Minimal, hand-authored Lean 4 specifications derived from the
+- `Common/`: Shared Lean 4 formal verification primitives (`MemEvent.lean`,
+  `Trace.lean`, and `TraceProof.lean`) used by `Canonical/`, `Design/`, and
+  lifted `Extracted/` modules.
+- `Canonical/`: Minimal, hand-authored Lean 4 specifications derived from the
   project reference skills (`arm64-bcm2711-hw`, `posix-issue8-os-dev`, and
-  `usb-device-host`), plus `Trace.lean`, `TraceProof.lean`, and
-  `ExportNeeds.lean`.
-- `Kernel/` (and future `Servers/`, `Libc/`, `Bin/`): Mirrored module trees that
-  colocate each module's Lean 4 design model (`<Module>.lean`), refinement proof
+  `usb-device-host`), audited via `-- manifest::` against skill `.tsv`
+  manifests.
+- `Design/`: Mirrored OS module trees (`Kernel/`, and future `Servers/`,
+  `Libc/`, `Bin/`) that colocate each module's internal design specification
+  (`<Module>Spec.lean`), Lean 4 design model (`<Module>.lean`), refinement proof
   (`<Module>Proof.lean`), LLVM IR equivalence proof (`<Module>IRProof.lean`),
   vector exporter (`<Module>ExportVectors.lean`), and leaf `CMakeLists.txt`.
+- `ExportNeeds.lean`: Top-level exporter that aggregates `Canonical.allNeeds ++
+  Design.allNeeds` into `build/formal/needs.json`.
 - `cmake/FormalHelpers.cmake`: Reusable CMake helpers for LLVM IR lifting,
   `copy_if_different` vector exports, and declarative `-- manifest::` audits.
 
@@ -25,7 +31,7 @@ Lean 4 and CMake with zero generated or cache files.
 ## Naming Rules
 
 Keep acronyms uppercase in directory, file, and Lean module names (for example
-`Specs/BCM2711/PMWatchdog.lean` and `WatchdogIRProof.lean`). Use `Arm64` for
+`Canonical/BCM2711/PMWatchdog.lean` and `WatchdogIRProof.lean`). Use `Arm64` for
 `arm64` paths and `X86_64` for future `x86-64` paths (`CNV_0008`).
 
 ## Out-of-Source Build

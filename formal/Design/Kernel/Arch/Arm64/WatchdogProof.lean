@@ -3,13 +3,15 @@
 
 -- need:: VER_BOOT_0013
 
-import Specs.BCM2711.PMWatchdog
-import Kernel.Arch.Arm64.Watchdog
+import Canonical.BCM2711.PMWatchdog
+import Design.Kernel.Arch.Arm64.WatchdogSpec
+import Design.Kernel.Arch.Arm64.Watchdog
 
-namespace Kernel.Arch.Arm64.WatchdogProof
+namespace Design.Kernel.Arch.Arm64.WatchdogProof
 
-open Specs.BCM2711.PMWatchdog
-open Kernel.Arch.Arm64.Watchdog
+open Canonical.BCM2711.PMWatchdog
+open Design.Kernel.Arch.Arm64.WatchdogSpec
+open Design.Kernel.Arch.Arm64.Watchdog
 
 private theorem ticks64_toNat (seconds : BitVec 32) :
     (BitVec.zeroExtend 64 seconds * 65536#64).toNat =
@@ -133,7 +135,7 @@ private theorem rstc_password_and_bits (initRstc : BitVec 32)
       BitVec.and_assoc, hClrKeep, hPwdKeep, hFullKeep]
     simp
 
-/-- `Kernel.Arch.Arm64.Watchdog.kick` refines `specValidKickTrace`. -/
+/-- `Design.Kernel.Arch.Arm64.Watchdog.kick` refines `specValidKickTrace`. -/
 theorem kick_refines_spec (seconds : BitVec 32) (initRstc : BitVec 32)
     (hPwd : validRstcReadback initRstc) :
     specValidKickTrace seconds initRstc (kick seconds initRstc) := by
@@ -153,7 +155,7 @@ theorem kick_refines_spec (seconds : BitVec 32) (initRstc : BitVec 32)
     exact hrstc.1
   · trivial
 
-/-- `Kernel.Arch.Arm64.Watchdog.rebootNow` refines `specValidRebootTrace`. -/
+/-- `Design.Kernel.Arch.Arm64.Watchdog.rebootNow` refines spec. -/
 theorem rebootNow_refines_spec :
     specValidRebootTrace rebootNow := by
   unfold specValidRebootTrace rebootNow
@@ -167,4 +169,4 @@ theorem rebootNow_refines_spec :
     decide
   · trivial
 
-end Kernel.Arch.Arm64.WatchdogProof
+end Design.Kernel.Arch.Arm64.WatchdogProof

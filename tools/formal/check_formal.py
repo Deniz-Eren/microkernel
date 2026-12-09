@@ -19,6 +19,7 @@ import re
 import subprocess
 import sys
 import tempfile
+from collections.abc import Sequence
 from pathlib import Path
 
 FORBIDDEN_RE = re.compile(r"\b(sorry|admit)\b")
@@ -113,7 +114,9 @@ def _strip_lean_comments_and_strings(text: str) -> str:
 
 
 def check_needs_json(
-    path: Path, specs_root: Path | None = None
+    path: Path,
+    specs_root: Path | None = None,
+    specs_roots: Sequence[Path] | None = None,
 ) -> list[str]:
     """Validate Sphinx-Needs 9 schema and `SWR_` export completeness."""
     errors: list[str] = []
@@ -143,15 +146,18 @@ def check_needs_json(
             f"({len(needs)})"
         )
 
+    roots: list[Path] = []
     if specs_root is not None:
-        if not specs_root.is_dir():
-            errors.append(f"missing specs root directory: {specs_root}")
-            return errors
-        skip_paths = {"Trace.lean", "TraceProof.lean", "ExportNeeds.lean"}
-        for lean_file in sorted(specs_root.rglob("*.lean")):
-            rel = lean_file.relative_to(specs_root).as_posix()
-            if rel in skip_paths:
-                continue
+        roots.append(specs_root)
+    if specs_roots is not None:
+        roots.extend(specs_roots)
+
+    for root in roots:
+        if not root.is_dir():
+            errors.append(f"missing specs root directory: {root}")
+            continue
+        for lean_file in sorted(root.rglob("*.lean")):
+            rel = lean_file.relative_to(root).as_posix()
             no_comments = _strip_lean_comments(
                 lean_file.read_text(encoding="utf-8"), strip_strings=False
             )
@@ -159,7 +165,7 @@ def check_needs_json(
                 swr_id = match.group(1)
                 if swr_id not in needs:
                     errors.append(
-                        f"Specs/{rel}: declared '{swr_id}' missing from "
+                        f"{root.name}/{rel}: declared '{swr_id}' missing from "
                         f"{path.name} (wire into subtree allNeeds)"
                     )
     return errors
@@ -541,7 +547,7 @@ def main(argv: list[str] | None = None) -> int:
 
     p_needs = sub.add_parser("needs")
     p_needs.add_argument("path", type=Path)
-    p_needs.add_argument("--specs-root", type=Path, default=None)
+    p_needs.add_argument("--specs-root", type=Path, action="append", default=[])
 
     p_sorry = sub.add_parser("no-sorry")
     p_sorry.add_argument("src_root", type=Path)
@@ -562,7 +568,7 @@ def main(argv: list[str] | None = None) -> int:
 
     args = parser.parse_args(argv)
     if args.cmd == "needs":
-        errors = check_needs_json(args.path, specs_root=args.specs_root)
+        errors = check_needs_json(args.path, specs_roots=args.specs_root)
     elif args.cmd == "no-sorry":
         errors = check_no_sorry(args.src_root)
     elif args.cmd == "manifest-audit":

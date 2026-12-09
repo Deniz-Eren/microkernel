@@ -3,17 +3,19 @@
 
 -- need:: VER_BOOT_0015
 
-import Specs.BCM2711.PMWatchdog
-import Kernel.Arch.Arm64.Watchdog
+import Canonical.BCM2711.PMWatchdog
+import Design.Kernel.Arch.Arm64.WatchdogSpec
+import Design.Kernel.Arch.Arm64.Watchdog
 import Extracted.Kernel.Arch.Arm64.Watchdog
-import Kernel.Arch.Arm64.WatchdogProof
+import Design.Kernel.Arch.Arm64.WatchdogProof
 
-namespace Kernel.Arch.Arm64.WatchdogIRProof
+namespace Design.Kernel.Arch.Arm64.WatchdogIRProof
 
-open Specs.BCM2711.PMWatchdog
-open Kernel.Arch.Arm64.Watchdog
+open Canonical.BCM2711.PMWatchdog
+open Design.Kernel.Arch.Arm64.WatchdogSpec
+open Design.Kernel.Arch.Arm64.Watchdog
 open Extracted.Kernel.Arch.Arm64.Watchdog
-open Kernel.Arch.Arm64.WatchdogProof
+open Design.Kernel.Arch.Arm64.WatchdogProof
 
 /-- Clang `-O3` range check matches `seconds == 0 || seconds ≥ 16`. -/
 private theorem clang_range_check_iff (seconds : BitVec 32) :
@@ -151,4 +153,4 @@ theorem extracted_rebootNow_refines_spec :
   rw [extracted_rebootNow_eq_model]
   exact rebootNow_refines_spec
 
-end Kernel.Arch.Arm64.WatchdogIRProof
+end Design.Kernel.Arch.Arm64.WatchdogIRProof

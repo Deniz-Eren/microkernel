@@ -90,7 +90,7 @@ output ({need}`SYS_BOOT_0001`).
 :id: SWR_BOOT_0007
 :status: active
 :derives: SYS_BOOT_0001
-:traces: ADR_0024, ADR_0063, WDR_0011, WDR_0017
+:traces: ADR_0024, ADR_0063, ADR_0065, WDR_0011, WDR_0017
 
 The `arm64` boot path must arm the BCM2711 hardware watchdog (`0xFE10001C` and
 `0xFE100024`) in the first instructions of `_start`. It must expose
@@ -99,9 +99,9 @@ under QEMU `-M raspi4b` with `-no-reboot`. The boot path must drop from `EL3` or
 `EL2` to `EL1` and park the secondary cores. The kernel must install the `EL1`
 exception vector table and map `0xFE100000` as `Device-nGnRnE`. It must also
 dispatch interrupts through the BCM2711 `GIC-400` and drive the ARM generic
-timer tick at `EL1`. Fine-grained BCM2711 hardware `SWR_` requirements derived
-from this anchor live inside Lean 4 `formal/Specs/` ({need}`SYS_BOOT_0001`,
-{need}`WDR_0017`).
+timer tick at `EL1`. Fine-grained BCM2711 hardware and internal driver `SWR_`
+requirements derived from this anchor live inside Lean 4 `formal/Canonical/` and
+`formal/Design/` ({need}`SYS_BOOT_0001`, {need}`WDR_0017`).
 ```
 
 ```{swr} Give the board-neutral host HIL runner in tools/hil/

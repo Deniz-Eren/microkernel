@@ -177,10 +177,11 @@ function(formal_finalize)
     )
 
     set(_lake_targets
-        Specs
+        Common
+        Canonical
         Extracted
-        Kernel
-        Specs.ExportNeeds
+        Design
+        ExportNeeds
         ${_exporter_modules}
     )
 
@@ -205,7 +206,7 @@ function(formal_finalize)
         BYPRODUCTS "${FORMAL_NEEDS_JSON}" "${_needs_tmp}"
         COMMAND
             "${LAKE_EXECUTABLE}" --dir "${FORMAL_WS_DIR}" env
-            lean --run Specs/ExportNeeds.lean "${_needs_tmp}"
+            lean --run ExportNeeds.lean "${_needs_tmp}"
         COMMAND
             "${CMAKE_COMMAND}" -E copy_if_different
             "${_needs_tmp}" "${FORMAL_NEEDS_JSON}"

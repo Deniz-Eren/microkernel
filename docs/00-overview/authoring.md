@@ -1,7 +1,7 @@
 # Document Author Instructions
 
 This document tells authors how the docs-as-code traceability model of
-`microkernel` operates. The Sphinx build does not include this file.
+`microkernel` operates.
 
 ## Layout and Model
 

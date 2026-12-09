@@ -22,6 +22,19 @@ a Changelog](https://keepachangelog.com).
 
 ### Changed
 
+- Restructured documentation index files and `formal/` libraries (`ADR_0065`,
+  `CNV_0008`, `TSK_0273`). Moved `docs/README.md` to
+  `docs/00-overview/authoring.md` (included in Sphinx) and renamed
+  `formal/README.md` to `formal/index.md` so root `README.md` is the sole
+  `README.md`. Separated `formal/` into `formal/Common/`, `formal/Canonical/`,
+  `formal/Design/` (moving `formal/Kernel/` to `formal/Design/Kernel/` with
+  colocated `<Module>Spec.lean` internal specifications), and top-level
+  `formal/ExportNeeds.lean`. Split Pilot 1 across
+  `formal/Canonical/BCM2711/PMWatchdog.lean` (`SWR_BOOT_0013`) and
+  `formal/Design/Kernel/Arch/Arm64/WatchdogSpec.lean` (`SWR_BOOT_0012`,
+  `SWR_BOOT_0014`, `SWR_BOOT_0015`), updated `tools/llvm-lean/llvm_lean.cpp`,
+  and extended `tools/formal/check_formal.py` to check `SWR_` completeness
+  across both `Canonical/` and `Design/`.
 - Refactored the `formal/` workspace to a scalable module-centric layout and
   renamed `tools/llvm-lifter/` to `tools/llvm-lean/` (`ADR_0064`, `CNV_0008`,
   `TSK_0272`). Replaced `formal/Models/`, `formal/Proofs/`, and `formal/Tools/`

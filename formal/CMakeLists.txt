@@ -53,15 +53,6 @@ foreach(_legacy
     Proofs.lean
     Proofs
     Tools
-)
-    if(IS_SYMLINK "${FORMAL_WS_DIR}/${_legacy}")
-        file(REMOVE "${FORMAL_WS_DIR}/${_legacy}")
-    endif()
-endforeach()
-
-foreach(_entry
-    lakefile.toml
-    lean-toolchain
     Specs.lean
     Specs
     Kernel.lean
@@ -72,6 +63,22 @@ foreach(_entry
     Libc
     Bin.lean
     Bin
+)
+    if(IS_SYMLINK "${FORMAL_WS_DIR}/${_legacy}")
+        file(REMOVE "${FORMAL_WS_DIR}/${_legacy}")
+    endif()
+endforeach()
+
+foreach(_entry
+    lakefile.toml
+    lean-toolchain
+    Common.lean
+    Common
+    Canonical.lean
+    Canonical
+    Design.lean
+    Design
+    ExportNeeds.lean
 )
     if(EXISTS "${FORMAL_SRC_DIR}/${_entry}")
         file(CREATE_LINK
@@ -85,8 +92,8 @@ endforeach()
 include("${FORMAL_SRC_DIR}/cmake/FormalHelpers.cmake")
 
 # Mirrored leaf module directories register lifts, vector exports, and audits.
-add_subdirectory(Specs/BCM2711)
-add_subdirectory(Kernel/Arch/Arm64)
+add_subdirectory(Canonical/BCM2711)
+add_subdirectory(Design/Kernel/Arch/Arm64)
 
 formal_finalize()
 
@@ -95,7 +102,8 @@ add_test(
     COMMAND
         "${Python3_EXECUTABLE}" "${FORMAL_CHECK_SCRIPT}"
         needs "${FORMAL_NEEDS_JSON}"
-        --specs-root "${FORMAL_SRC_DIR}/Specs"
+        --specs-root "${FORMAL_SRC_DIR}/Canonical"
+        --specs-root "${FORMAL_SRC_DIR}/Design"
     WORKING_DIRECTORY "${CMAKE_BINARY_DIR}"
 )
 set_tests_properties(

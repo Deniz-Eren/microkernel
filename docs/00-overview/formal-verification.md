@@ -18,14 +18,15 @@ canonical specifications to running machine code.
 
 1. **Specifications from canonical skills:** We read our clean-room reference
    skills (`arm64-bcm2711-hw`, `posix-issue8-os-dev`, and `usb-device-host`) and
-   write minimal Lean 4 definitions in `formal/Specs/`. Declarative `--
+   write minimal Lean 4 definitions in `formal/Canonical/`. Declarative `--
    manifest::` checks audit every register address, bit field, and constant
    against the skill `.tsv` manifests.
-2. **Colocated models and refinement proofs:** Each module places its design
-   model (`<Module>.lean`) and zero-`sorry` refinement proof
-   (`<Module>Proof.lean`) in a `formal/` directory mirroring the C source path
-   (for example `formal/Kernel/Arch/Arm64/`). Lean 4 proves that the design
-   model satisfies the specification for all inputs.
+2. **Colocated internal specs, models, and proofs:** Each module places its
+   internal specification (`<Module>Spec.lean`), design model (`<Module>.lean`),
+   and proof (`<Module>Proof.lean`) in `formal/Design/`. Each directory mirrors
+   the C source path (for example `formal/Design/Kernel/Arch/Arm64/`). Lean 4
+   proves that the design model satisfies both canonical and internal design
+   specifications for all inputs.
 3. **Differential tests in unmodified QEMU:** Each module's colocated exporter
    (`<Module>ExportVectors.lean`) generates deterministic test vectors into
    `build/formal/vectors/`. The unmodified C17 binary runs those vectors inside
@@ -40,8 +41,8 @@ canonical specifications to running machine code.
 ```mermaid
 flowchart TD
     SKILLS["Canonical Skills (arm64-bcm2711-hw, posix-issue8-os-dev, usb)"]
-    SPECS["formal/Specs/ (Minimal Lean 4 Specs + -- manifest:: Audit)"]
-    MODS["formal/Kernel/, Servers/, Libc/, Bin/ (Models + Proofs + Exporters)"]
+    SPECS["formal/Canonical/ (External Lean 4 Specs + -- manifest:: Audit)"]
+    MODS["formal/Design/ (Kernel, Servers, Libc, Bin: *Spec + Models + Proofs)"]
     CCODE["C17 Implementation (kernel/, servers/, libc/, bin/)"]
     QEMU["Unmodified QEMU Differential Tests (build/formal/vectors/)"]
     LLVM["Fail-Closed tools/llvm-lean/ (clang -emit-llvm -> Lean 4)"]
@@ -55,7 +56,8 @@ flowchart TD
     CCODE -->|"compile to IR"| LLVM
     LLVM --> EQPROOF
     MODS --> EQPROOF
-    SPECS -->|"export fine-grained SWR_"| TRACE
+    SPECS -->|"export canonical SWR_"| TRACE
+    MODS -->|"export design SWR_"| TRACE
     CCODE -->|"need:: SWR_ tags"| TRACE
     MODS -->|"VER_ (formal)"| TRACE
     QEMU -->|"VER_ (integration)"| TRACE
@@ -77,13 +79,14 @@ boundaries explicit prevents false assurance claims.
 
 Top-level system and software requirements stay in Markdown under
 `docs/20-system/` as architectural anchors. Each anchor notes where fine-grained
-hardware or POSIX.1-2024 requirements live inside `formal/Specs/`.
+canonical hardware, POSIX.1-2024, or internal design requirements live inside
+`formal/Canonical/` and `formal/Design/`.
 
-Lean 4 exports those fine-grained `SWR_` items into `build/formal/needs.json`.
-Sphinx-Needs loads them into the main traceability graph. Both `.lean` and `.c`
-files carry `need:: SWR_...` markers directly beside the implementing logic,
-while `VER_` items record Lean proofs (`formal` tag) and QEMU checks
-(`integration` tag).
+Top-level `formal/ExportNeeds.lean` exports those fine-grained `SWR_` items into
+`build/formal/needs.json`. Sphinx-Needs loads them into the main traceability
+graph. Both `.lean` and `.c` files carry `need:: SWR_...` markers directly
+beside the implementing logic, while `VER_` items record Lean proofs (`formal`
+tag) and QEMU checks (`integration` tag).
 
 ## Incremental Rollout
 
@@ -99,4 +102,4 @@ Electronic Engineers, Inc.
 For exact directory layout, traceability mechanics, QEMU differential rules, and
 the LLVM IR lifter contract, refer to [Formal Verification
 Specification](../60-verification/formal-verification.md), {need}`WDR_0017`,
-{need}`ADR_0063`, and {need}`ADR_0064`.
+{need}`ADR_0063`, {need}`ADR_0064`, and {need}`ADR_0065`.

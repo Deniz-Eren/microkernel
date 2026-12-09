@@ -9,6 +9,6 @@
 
 formal_add_manifest_audit(
     NAME bcm2711_pm_watchdog
-    SPEC_FILE Specs/BCM2711/PMWatchdog.lean
+    SPEC_FILE Canonical/BCM2711/PMWatchdog.lean
     MANIFEST docs/skills/arm64-bcm2711-hw/references/arm64-bcm2711-manifest.tsv
 )
