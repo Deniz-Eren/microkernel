@@ -22,6 +22,17 @@ a Changelog](https://keepachangelog.com).
 
 ### Added
 
+- Added the POSIX.1-2024 XCU `realpath` test suite
+  (`tests/utilstest/test_realpath.c`) with canonical resolution of existing
+  paths and symbolic links, the default `-E` expansion of a missing final
+  component and dangling symlinks, the `-e` rejections, the last-option-wins
+  precedence, the `--` end-of-options form, the usage and resolution error paths
+  with status `1`, the closed `stdout` error path, the `V1_chap08` environment
+  variables, and inherited `SIG_IGN` dispositions under `SWR_LIBC_0071` and
+  `VER_LIBC_0069`. The `realpath` utility now targets full compatibility with
+  the interfaces from the XCU specification, implements real `-E` and `-e`
+  canonicalization with last-option-wins behavior, and reports `stdout` write
+  errors with a diagnostic and exit status `1` (`TSK_0182`).
 - Added the POSIX.1-2024 XCU `readlink` test suite
   (`tests/utilstest/test_readlink.c`) with absolute, relative, chained, and
   dangling symbolic links, the `-n` option in repeated forms, the `--`

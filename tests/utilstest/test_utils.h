@@ -21,6 +21,7 @@
 /* need:: VER_LIBC_0061 VER_LIBC_0062 VER_LIBC_0063 */
 /* need:: VER_LIBC_0064 */
 /* need:: VER_LIBC_0065 VER_LIBC_0066 VER_LIBC_0067 VER_LIBC_0068 */
+/* need:: VER_LIBC_0069 */
 
 struct util_run {
     int status;
@@ -60,5 +61,6 @@ int test_tsort_utility(void);
 int test_true_utility(void);
 int test_tty_utility(void);
 int test_readlink_utility(void);
+int test_realpath_utility(void);
 
 #endif /* TEST_UTILS_H */

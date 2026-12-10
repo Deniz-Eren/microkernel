@@ -1017,3 +1017,21 @@ file, directory, missing path, trailing slash, and closed `stdout` error paths.
 It also covers the `V1_chap08` environment variables and asynchronous signal
 defaults ({need}`SWR_LIBC_0070`).
 ```
+
+```{ver} Test of the POSIX.1-2024 XCU realpath utility in QEMU
+:id: VER_LIBC_0069
+:status: active
+:tags: integration
+:verifies: SWR_LIBC_0071
+
+The QEMU test harness starts `utilstest` (`tests/utilstest/test_realpath.c`).
+This test does a check of existing files, directories, the root, dot paths, and
+symlinks with the exact canonical path and the exit status 0. It also covers the
+default `-E` expansion of a missing final component, dangling symlinks, and
+ignored trailing slashes. It also covers the `-e` rejections, the
+last-option-wins precedence, and the `--` end-of-options form. It also covers
+the intermediate, non-directory parent, dangling expanded prefix, symlink loop,
+empty operand, usage, and closed `stdout` error paths. It also covers the
+`V1_chap08` environment variables and asynchronous signal defaults
+({need}`SWR_LIBC_0071`).
+```

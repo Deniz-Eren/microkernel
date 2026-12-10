@@ -2285,5 +2285,8 @@ int main(void) {
     if (test_readlink_utility() != 0) {
         return 1;
     }
+    if (test_realpath_utility() != 0) {
+        return 1;
+    }
     return 0;
 }

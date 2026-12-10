@@ -1688,25 +1688,6 @@ Update `docs/manual/utilities/builtins/read.md` and
 `docs/manual/utilities/builtins/index.md` using the standard manual template.
 ```
 
-### TSK_0182 — Add `realpath` and do tests (POSIX.1-2024)
-
-```{task} Add realpath and do tests (POSIX.1-2024)
-:id: TSK_0182
-:status: open
-:traces: BDR_0003, SYS_LIBC_0001, RDM_0012
-
-Add the `realpath` utility for full POSIX.1-2024 (Issue 8) compatibility. Add a
-test suite for the full interface in the specification at
-`https://pubs.opengroup.org/onlinepubs/9799919799/utilities/realpath.html`.
-Include each command-line option, operand, and synopsis. Make sure that `stdin`,
-`stdout`, `stderr`, input files, output files, and `V1_chap08` environment
-parameters operate correctly. Do a check of asynchronous signal operation and
-the exit status for each condition.
-
-Update `docs/manual/utilities/realpath.md` and `docs/manual/utilities/index.md`
-using the standard manual template.
-```
-
 ### TSK_0183 — Add `renice` and do tests (POSIX.1-2024)
 
 ```{task} Add renice and do tests (POSIX.1-2024)
