@@ -57,7 +57,11 @@ The project has three QEMU boot modes:
   carries the `Ctrl-A X` escape.
 - **Coverage mode (`./scripts/env.sh coverage`):** This mode boots
   `build/x86-64-cov/microkernel.iso` with `--cov-out` and `--wait-cov`. The
-  harness parses base64 `.profraw` frames until `@@COV_COMPLETE@@`.
+  harness parses base64 `.profraw` frames until `@@COV_COMPLETE@@`. For `arm64`,
+  the mode boots `build/arm64-cov/kernel.elf` on `-M raspi4b` and runs the full
+  instrumented Ring 3 suite under TCG. The stresstest `COV_OP_DUMP_ALL` flush
+  emits every Ring 3 profile and the kernel profile. The instrumented `arm64`
+  boot takes roughly two to three hours.
 
 ## Server and Test Priority Scheduling
 
@@ -74,9 +78,9 @@ priorities (`98` down to `85`) to start after high-priority tests stop.
 `tests/test_runner.py` loads each non-comment line from `--expect` and
 `--expect-file` (default `scripts/qemu-expects.txt`) as a regular expression.
 Because tests operate at the same time on two SMP cores, lines come in
-non-deterministic sequences across processes. The reader thread does a check of
-each serial line against all unmatched patterns independently and keeps a
-200-line tail buffer.
+non-deterministic sequences across processes. The reader thread checks each
+serial line against one combined pattern filter first and then against the
+unmatched patterns individually. The reader keeps a 200-line tail buffer.
 
 - **`PASS` (exit code 0):** Each pattern matches before `--timeout` expires (and
   `@@COV_COMPLETE@@` comes when `--wait-cov` is active). The harness sends

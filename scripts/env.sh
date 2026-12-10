@@ -148,6 +148,12 @@ case "${1:-shell}" in
     ctest)
         shift
         ensure_image
+        if [ -z "${MICROKERNEL_CONTAINER_TIMEOUT:-}" ] && {
+            [ "$ARCH" = "arm64" ] || [[ "$*" == *"build/arm64"* ]]
+        }; then
+            MICROKERNEL_CONTAINER_TIMEOUT=2400
+            export MICROKERNEL_CONTAINER_TIMEOUT
+        fi
         if [ "${1:-}" = "--docs" ]; then
             shift
             crun ctest --test-dir build/docs --output-on-failure "$@"
@@ -172,9 +178,13 @@ case "${1:-shell}" in
         done
         ensure_image
         if [ "$ARCH" = "arm64" ]; then
+            if [ -z "${MICROKERNEL_CONTAINER_TIMEOUT:-}" ]; then
+                MICROKERNEL_CONTAINER_TIMEOUT=1500
+                export MICROKERNEL_CONTAINER_TIMEOUT
+            fi
             crun python3 tests/boot/test_arm64_boot.py \
                 --kernel "${BUILD_DIR}/kernel.elf" --qemu qemu-system-aarch64 \
-                "$@"
+                --timeout 1400 "$@"
         else
             crun python3 tests/test_runner.py --arch "$ARCH" "$@"
         fi
@@ -393,6 +403,13 @@ EOF
     coverage)
         shift
         ensure_image
+        # The coverage run builds the full instrumented userland and boots the
+        # whole QEMU suite (TCG on arm64, roughly 2 to 3 hours), so it needs a
+        # long container budget.
+        if [ -z "${MICROKERNEL_CONTAINER_TIMEOUT:-}" ]; then
+            MICROKERNEL_CONTAINER_TIMEOUT=16200
+            export MICROKERNEL_CONTAINER_TIMEOUT
+        fi
         crun bash -c '
             set -euo pipefail
             ARCH="$1"
@@ -407,11 +424,17 @@ EOF
             rm -rf "${CDIR}/coverage"
             mkdir -p "${CDIR}/coverage/raw"
             if [ "$ARCH" = "arm64" ]; then
+                # The arm64 coverage boot runs the full Ring 3 suite under QEMU
+                # -M raspi4b (TCG, no KVM) and waits for the stresstest
+                # COV_OP_DUMP_ALL profile flush. TCG and profile streaming make
+                # the instrumented boot roughly 15x slower than x86-64 under
+                # KVM, so it needs a multi-hour timeout.
                 python3 tests/test_runner.py \
                     --arch arm64 \
                     --kernel "${CDIR}/kernel.elf" \
-                    --timeout 420 \
-                    --expect "\[OK\] arm64 raspi4b GIC timer MMU IPC verified" \
+                    --boot-tar "${CDIR}/boot.tar" \
+                    --blk-img "${CDIR}/test-blk.img" \
+                    --timeout 12600 \
                     --cov-out "${CDIR}/coverage/raw" \
                     --wait-cov
             else

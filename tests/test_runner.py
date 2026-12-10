@@ -46,6 +46,7 @@ import shutil
 import signal
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 
@@ -60,8 +61,8 @@ _FATAL_PATTERNS = (
 )
 _SPAWN_RE = re.compile(r"spawned '([^']+)' pid=(\d+)")
 _ZOMBIE_RE = re.compile(r"pid (\d+) became zombie \(exit (-?\d+)\)")
-_RIP_RE = re.compile(r"\brip=([0-9a-fA-F]+)\b")
-_CR2_RE = re.compile(r"cr2\(fault addr\)=([0-9a-fA-F]+)")
+_RIP_RE = re.compile(r"\b(?:rip|ELR)=(?:0x)?([0-9a-fA-F]+)\b")
+_CR2_RE = re.compile(r"(?:cr2\(fault addr\)|\bFAR)=(?:0x)?([0-9a-fA-F]+)")
 _FAIL_LINE_RE = re.compile(r"\[FAIL\]")
 _CORE_SERVERS = frozenset(
     {
@@ -98,7 +99,7 @@ ARCH_QEMU_PROFILES = {
 }
 
 
-def build_cmd(args):
+def build_cmd(args, work_dir: Path | None = None):
     profile = ARCH_QEMU_PROFILES.get(args.arch)
     if profile is None:
         raise SystemExit(f"test_runner: unsupported --arch '{args.arch}'")
@@ -129,7 +130,8 @@ def build_cmd(args):
         from test_arm64_boot import build_test_dtb
 
         kernel_path = Path(args.kernel)
-        kernel_img = kernel_path.with_name("kernel8.img")
+        stage_dir = work_dir if work_dir is not None else kernel_path.parent
+        kernel_img = stage_dir / "kernel8.img"
         subprocess.run(
             ["llvm-objcopy", "-O", "binary", str(kernel_path),
              str(kernel_img)],
@@ -137,7 +139,7 @@ def build_cmd(args):
             capture_output=True,
             text=True,
         )
-        dtb = kernel_path.with_name("test-runner-arm64.dtb")
+        dtb = stage_dir / "test-runner-arm64.dtb"
         build_test_dtb(dtb)
         boot_tar = Path(args.boot_tar)
         cmd.extend([
@@ -200,7 +202,8 @@ def _load_expect_file(path: str) -> list[str]:
 
 
 def _print_crash_diagnostics(
-    iso_path: str,
+    arch: str,
+    kernel_elf: Path,
     spawned: dict[int, str],
     zombies: dict[int, str],
     fail_lines: list[str],
@@ -228,10 +231,11 @@ def _print_crash_diagnostics(
     if crash_rips:
         rip_hex = crash_rips[-1]
         rip_val = int(rip_hex, 16)
-        cr2_msg = f" cr2=0x{crash_cr2s[-1]}" if crash_cr2s else ""
-        print(f"[test_runner] crash address: rip=0x{rip_hex}{cr2_msg}")
-        if rip_val >= 0xFFFFFFFF80000000:
-            kernel_elf = Path(iso_path).resolve().parent / "kernel.elf"
+        pc_name = "ELR" if arch == "arm64" else "rip"
+        fault_name = "FAR" if arch == "arm64" else "cr2"
+        cr2_msg = f" {fault_name}=0x{crash_cr2s[-1]}" if crash_cr2s else ""
+        print(f"[test_runner] crash address: {pc_name}=0x{rip_hex}{cr2_msg}")
+        if rip_val >= 0xFFFF000000000000:
             addr2line = shutil.which("llvm-addr2line")
             if addr2line and kernel_elf.is_file():
                 res = subprocess.run(
@@ -255,17 +259,17 @@ def _print_crash_diagnostics(
                 off = rip_val - 0x18000000
                 print(
                     "[test_runner] Ring 3 interpreter fault hint: "
-                    f"rip-0x18000000=0x{off:x} -> "
+                    f"{pc_name}-0x18000000=0x{off:x} -> "
                     f"./scripts/env.sh llvm-addr2line -e "
-                    f"build/x86-64/ld.so -f -i 0x{off:x}"
+                    f"build/{arch}/ld.so -f -i 0x{off:x}"
                 )
             elif rip_val >= 0x400000:
                 off = rip_val - 0x400000
                 print(
                     "[test_runner] Ring 3 ET_DYN fault hint: "
-                    f"rip-0x400000=0x{off:x} -> "
+                    f"{pc_name}-0x400000=0x{off:x} -> "
                     "./scripts/env.sh llvm-addr2line -e "
-                    f"build/x86-64/<elf> -f -i 0x{off:x}"
+                    f"build/{arch}/<elf> -f -i 0x{off:x}"
                 )
 
 
@@ -274,7 +278,7 @@ def main() -> int:
     ap.add_argument("--arch", default="x86-64")
     ap.add_argument("--iso", default="build/x86-64/microkernel.iso")
     ap.add_argument("--kernel", default="build/arm64/kernel.elf")
-    ap.add_argument("--boot-tar", default="build/arm64/boot.tar")
+    ap.add_argument("--boot-tar", default=None)
     ap.add_argument("--timeout", type=float, default=120.0)
     ap.add_argument("--expect", action="append", default=[])
     ap.add_argument("--expect-file", action="append", default=[])
@@ -313,6 +317,8 @@ def main() -> int:
     ap.add_argument("--smp", type=int, default=2)
     ap.add_argument("--qemu", default=None)
     args = ap.parse_args()
+    if args.boot_tar is None:
+        args.boot_tar = str(Path(args.kernel).with_name("boot.tar"))
     if args.blk_img is None:
         args.blk_img = str(
             _ROOT / "build" / args.arch / "test-blk.img"
@@ -323,6 +329,21 @@ def main() -> int:
     if not dump_only:
         for ef in args.expect_file:
             expects.extend(_load_expect_file(ef))
+    if (
+        not dump_only
+        and not expects
+        and not args.expect_file
+        and args.arch == "arm64"
+    ):
+        # The arm64 boot suite mirrors the x86-64 qemu-expects.txt verdicts in
+        # tests/boot/test_arm64_boot.py, so that tuple is the default full
+        # expectation set for arm64 test_runner runs (coverage parity).
+        import sys as _sys
+
+        _sys.path.insert(0, str(_ROOT / "tests" / "boot"))
+        from test_arm64_boot import EXPECTATIONS as _ARM64_EXPECTATIONS
+
+        expects = list(_ARM64_EXPECTATIONS)
 
     if not dump_only and not expects:
         print("test_runner: no --expect patterns given", file=sys.stderr)
@@ -334,35 +355,54 @@ def main() -> int:
         CoverageStreamDecoder(Path(args.cov_out)) if args.cov_out else None
     )
     patterns = [re.compile(p) for p in expects]
-    cmd = build_cmd(args)
-    print(f"[test_runner] {' '.join(cmd)}")
+    # Coverage runs stream millions of base64 profile lines. One combined
+    # alternation pre-filter keeps the per-line Python cost to a single C-level
+    # regex scan; individual patterns still decide which expectation matched.
+    # Fall back to None when any pattern uses numeric backreferences or global
+    # inline flags that cannot be safely wrapped inside an alternation.
+    combined: re.Pattern[str] | None = None
+    if patterns and not any(
+        re.search(r"\\[1-9]|\(\?\([1-9]", p.pattern) for p in patterns
+    ):
+        try:
+            combined = re.compile(
+                "|".join(f"(?:{p.pattern})" for p in patterns)
+            )
+        except re.error:
+            combined = None
 
-    proc = subprocess.Popen(
-        cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-        stdin=subprocess.DEVNULL, text=True, errors="replace",
-    )
-
+    tmp_ctx = tempfile.TemporaryDirectory(prefix="microkernel-runner-")
+    proc: subprocess.Popen[str] | None = None
+    t: threading.Thread | None = None
     matched = [False] * len(patterns)
     matched_lines: list[str | None] = [None] * len(patterns)
     success = threading.Event()
     fatal_event = threading.Event()
     halt_seen = threading.Event()
     fatal_info: dict[str, object] = {"reason": None, "at": 0.0}
+    state_lock = threading.Lock()
     spawned: dict[int, str] = {}
     zombies: dict[int, str] = {}
     fail_lines: list[str] = []
     crash_rips: list[str] = []
     crash_cr2s: list[str] = []
-    tail = []
+    tail: list[str] = []
     start_ts = time.time()
     last_activity = [start_ts]
+    result: str | None = None
+    timed_out = False
 
     def reader():
+        assert proc is not None and proc.stdout is not None
         try:
             for line in proc.stdout:
                 last_activity[0] = time.time()
                 if decoder is not None and decoder.feed_line(line):
-                    if all(matched) and (not args.wait_cov or decoder.complete):
+                    if (
+                        not dump_only
+                        and all(matched)
+                        and (not args.wait_cov or decoder.complete)
+                    ):
                         success.set()
                     continue
                 sys.stdout.write(line)
@@ -371,10 +411,12 @@ def main() -> int:
                 del tail[:-200]
                 m_sp = _SPAWN_RE.search(line)
                 if m_sp:
-                    spawned[int(m_sp.group(2))] = m_sp.group(1)
+                    with state_lock:
+                        spawned[int(m_sp.group(2))] = m_sp.group(1)
                 m_zm = _ZOMBIE_RE.search(line)
                 if m_zm:
-                    zombies[int(m_zm.group(1))] = m_zm.group(2)
+                    with state_lock:
+                        zombies[int(m_zm.group(1))] = m_zm.group(2)
                 m_rip = _RIP_RE.search(line)
                 if m_rip:
                     crash_rips.append(m_rip.group(1))
@@ -384,12 +426,13 @@ def main() -> int:
                 if _FAIL_LINE_RE.search(line):
                     fail_lines.append(line)
                 line_expected = False
-                for i, pat in enumerate(patterns):
-                    if pat.search(line):
-                        line_expected = True
-                        if not matched[i]:
-                            matched[i] = True
-                            matched_lines[i] = line.strip()
+                if combined is None or combined.search(line):
+                    for i, pat in enumerate(patterns):
+                        if pat.search(line):
+                            line_expected = True
+                            if not matched[i]:
+                                matched[i] = True
+                                matched_lines[i] = line.strip()
                 if (
                     not dump_only
                     and all(matched)
@@ -422,59 +465,78 @@ def main() -> int:
         except (ValueError, OSError):
             pass
 
-    t = threading.Thread(target=reader, daemon=True)
-    t.start()
+    try:
+        cmd = build_cmd(args, Path(tmp_ctx.name))
+        print(f"[test_runner] {' '.join(cmd)}")
 
-    deadline = start_ts + args.timeout
-    result = None
-    while time.time() < deadline:
-        if success.is_set():
-            result = "PASS"
-            break
-        if fatal_event.is_set():
-            # Allow a brief window for register dump lines to flush after '!!!
-            # kernel exception' before terminating QEMU.
-            elapsed_fatal = time.time() - float(fatal_info["at"])
-            if halt_seen.is_set() or elapsed_fatal >= 0.5:
-                elapsed = time.time() - start_ts
-                result = (
-                    f"FAIL (fatal serial output after {elapsed:.1f}s: "
-                    f"{fatal_info['reason']})"
-                )
+        proc = subprocess.Popen(
+            cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+            stdin=subprocess.DEVNULL, text=True, errors="replace",
+        )
+        start_ts = time.time()
+        last_activity[0] = start_ts
+        t = threading.Thread(target=reader, daemon=True)
+        t.start()
+
+        deadline = start_ts + args.timeout
+        while time.time() < deadline:
+            if success.is_set():
+                result = "PASS"
                 break
-        if proc.poll() is not None:
-            result = "FAIL (qemu exited early, rc=%s)" % proc.returncode
-            break
-        if (
-            not dump_only
-            and not args.no_fail_fast
-            and not args.wait_cov
-            and len(spawned) >= 15
-            and "stresstest" in spawned.values()
-            and time.time() - last_activity[0] >= 2.0
-            and all(
-                pid in zombies
-                for pid, name in spawned.items()
-                if name not in _CORE_SERVERS
-            )
-        ):
-            elapsed = time.time() - start_ts
-            result = (
-                f"FAIL (all boot tests exited after {elapsed:.1f}s with "
-                "missing expectations)"
-            )
-            break
-        time.sleep(0.05)
+            if fatal_event.is_set():
+                # Allow a brief window for register dump lines to flush after
+                # '!!! kernel exception' before terminating QEMU.
+                elapsed_fatal = time.time() - float(fatal_info["at"])
+                if halt_seen.is_set() or elapsed_fatal >= 0.5:
+                    elapsed = time.time() - start_ts
+                    result = (
+                        f"FAIL (fatal serial output after {elapsed:.1f}s: "
+                        f"{fatal_info['reason']})"
+                    )
+                    break
+            if proc.poll() is not None:
+                result = "FAIL (qemu exited early, rc=%s)" % proc.returncode
+                break
+            if (
+                not dump_only
+                and not args.no_fail_fast
+                and not args.wait_cov
+                and time.time() - last_activity[0] >= 2.0
+            ):
+                with state_lock:
+                    spawned_snap = list(spawned.items())
+                    zombies_snap = set(zombies)
+                if (
+                    len(spawned_snap) >= 15
+                    and any(name == "stresstest" for _, name in spawned_snap)
+                    and all(
+                        pid in zombies_snap
+                        for pid, name in spawned_snap
+                        if name not in _CORE_SERVERS
+                    )
+                ):
+                    elapsed = time.time() - start_ts
+                    result = (
+                        f"FAIL (all boot tests exited after {elapsed:.1f}s "
+                        "with missing expectations)"
+                    )
+                    break
+            time.sleep(0.05)
 
-    if result is None:
-        result = "FAIL (timeout after %.0fs)" % args.timeout
-
-    if proc.poll() is None:
-        proc.send_signal(signal.SIGTERM)
-        try:
-            proc.wait(timeout=5)
-        except subprocess.TimeoutExpired:
-            proc.kill()
+        timed_out = result is None
+        if timed_out:
+            result = "FAIL (timeout after %.0fs)" % args.timeout
+    finally:
+        if proc is not None and proc.poll() is None:
+            proc.send_signal(signal.SIGTERM)
+            try:
+                proc.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                proc.kill()
+                proc.wait(timeout=5)
+        if t is not None:
+            t.join(timeout=2)
+        tmp_ctx.cleanup()
 
     missing = [expects[i] for i, m in enumerate(matched) if not m]
     if decoder is not None:
@@ -488,7 +550,11 @@ def main() -> int:
                 file=sys.stderr,
             )
             return 1
-    if dump_only and not fatal_event.is_set():
+    if (
+        dump_only
+        and not fatal_event.is_set()
+        and (timed_out or proc.returncode == 0)
+    ):
         print(f"[test_runner] DUMP complete ({args.timeout:.1f}s)")
         return 0
     if success.is_set():
@@ -501,8 +567,19 @@ def main() -> int:
     print(f"[test_runner] missing expectations: {missing}")
     if args.wait_cov and (decoder is None or not decoder.complete):
         print("[test_runner] missing @@COV_COMPLETE@@ coverage marker")
+    kernel_elf = (
+        Path(args.kernel).resolve()
+        if args.arch == "arm64"
+        else Path(args.iso).resolve().parent / "kernel.elf"
+    )
     _print_crash_diagnostics(
-        args.iso, spawned, zombies, fail_lines, crash_rips, crash_cr2s
+        args.arch,
+        kernel_elf,
+        spawned,
+        zombies,
+        fail_lines,
+        crash_rips,
+        crash_cr2s,
     )
     print("[test_runner] --- last serial output ---")
     for line in tail[-60:]:

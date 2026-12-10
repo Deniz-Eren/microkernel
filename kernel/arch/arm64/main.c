@@ -398,7 +398,10 @@ static void monitor_thread(uint64_t arg) {
     printk("[OK] arm64 sched_yield alternation verified\n");
     printk("[OK] arm64 priority preemption verified\n");
     printk("[OK] arm64 NEON/FP isolation verified\n");
-#ifdef MICROKERNEL_COVERAGE
+    /* Kernel-only coverage builds have no Ring 3 stresstest driver, so the boot
+     * self-test emits the kernel profile and the completion marker. Full
+     * userland coverage builds dump every profile through COV_OP_DUMP_ALL. */
+#if defined(MICROKERNEL_COVERAGE) && defined(MICROKERNEL_COV_KERNEL_ONLY)
     cov_dump_kernel();
     cov_emit_complete();
 #endif

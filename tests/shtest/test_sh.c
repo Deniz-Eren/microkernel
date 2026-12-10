@@ -1180,16 +1180,81 @@ static int test_net_cli_utils(void) {
         }
     }
 
+    /* Run the ICMPv4 loopback and gateway probes synchronously first. */
     int rc = run_sh_capture(
         "/boot/ping -c 1 127.0.0.1 | /boot/grep -q '1 packets received' && "
-        "/boot/ping -c 1 10.0.2.2 | /boot/grep -q '1 packets received' && "
-        "/boot/nc -l -e '/boot/tr a-z A-Z' 18080 & "
-        "pid=$!; "
-        "/boot/sleep 1; "
-        "/boot/printf 'netcat loopback\\n' | /boot/nc 127.0.0.1 18080 && "
-        "wait $pid",
+        "/boot/ping -c 1 10.0.2.2 | /boot/grep -q '1 packets received'",
         NULL, 0, out, sizeof(out), &len);
-    if (rc != 0 || strcmp(out, "NETCAT LOOPBACK\n") != 0) {
+    if (rc != 0) {
+        printf("[FAIL] shtest ping rc=%d out='%s'\n", rc, out);
+        return -1;
+    }
+
+    /* Spawn the nc listener directly with stdio redirected to /dev/null so it
+     * never inherits run_sh_capture()'s pipe, retry the client connect across
+     * slow TCG/coverage startup, and always reap the listener on exit. */
+    pid_t srv_pid = fork();
+    if (srv_pid < 0) {
+        printf("[FAIL] shtest nc listener fork failed\n");
+        return -1;
+    }
+    if (srv_pid == 0) {
+        int devnull = open("/dev/null", O_RDWR);
+        if (devnull >= 0) {
+            (void)dup2(devnull, STDIN_FILENO);
+            (void)dup2(devnull, STDOUT_FILENO);
+            (void)dup2(devnull, STDERR_FILENO);
+            if (devnull > STDERR_FILENO) {
+                (void)close(devnull);
+            }
+        }
+        char *const srv_argv[] = {"/boot/nc",         "-l",    "-e",
+                                  "/boot/tr a-z A-Z", "18080", NULL};
+        (void)execv("/boot/nc", srv_argv);
+        _exit(127);
+    }
+
+    int ok = 0;
+    for (int attempt = 0; attempt < 5; attempt++) {
+        struct timespec nap = {
+            .tv_sec = (attempt == 0) ? 0 : 1,
+            .tv_nsec = (attempt == 0) ? 300000000L : 0L,
+        };
+        (void)nanosleep(&nap, NULL);
+        out[0] = '\0';
+        len = 0;
+        rc = run_sh_capture(
+            "/boot/printf 'netcat loopback\\n' | /boot/nc -w 5 127.0.0.1 18080",
+            NULL, 0, out, sizeof(out), &len);
+        if (rc == 0 && strcmp(out, "NETCAT LOOPBACK\n") == 0) {
+            ok = 1;
+            break;
+        }
+    }
+
+    int st = 0;
+    pid_t w = 0;
+    int polls = ok ? 40 : 1;
+    for (int p = 0; p < polls; p++) {
+        do {
+            w = waitpid(srv_pid, &st, WNOHANG);
+        } while (w < 0 && errno == EINTR);
+        if (w != 0) {
+            break;
+        }
+        if (ok) {
+            struct timespec wait_nap = {.tv_sec = 0, .tv_nsec = 50000000L};
+            (void)nanosleep(&wait_nap, NULL);
+        }
+    }
+    if (w == 0) {
+        (void)kill(srv_pid, SIGTERM);
+        do {
+            w = waitpid(srv_pid, &st, 0);
+        } while (w < 0 && errno == EINTR);
+    }
+
+    if (!ok) {
         printf("[FAIL] shtest nc/ping rc=%d out='%s'\n", rc, out);
         return -1;
     }

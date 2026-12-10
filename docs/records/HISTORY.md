@@ -21,6 +21,24 @@ initial IDs or links.
 :columns: id; title; status; traces as "Traces to"; traces_back as "Traced by"
 ```
 
+### TSK_0262 — Enable full arm64 QEMU CTest, POSIX gates, and coverage parity
+
+```{task} Enable full arm64 QEMU CTest, POSIX gates, and coverage parity
+:id: TSK_0262
+:status: done
+:traces: ADR_0024, WDR_0011, SYS_BOOT_0001, SYS_MEM_0001, SYS_PROC_0001,
+    SYS_IPC_0001, SYS_LIBC_0001, SYS_SIG_0001
+
+Turn on all `arm64` CTests in `CMakeLists.txt` (`posix.*`, `boot.*`, `ipc.*`,
+`proc.*`, `libc.*`) and `tests/test_runner.py` to match `x86-64`. Extend
+`./scripts/env.sh --arch arm64 coverage` to collect Ring 3 and Ring 0 coverage
+in QEMU `-M raspi4b`. Make sure `arm64-bcm2711-hw` `--audit-repo` succeeds
+across the full `arm64` tree. Add full `arm64` QEMU tests to
+`./scripts/build-agent.sh` with zero faults ({need}`ADR_0024`, {need}`WDR_0011`,
+{need}`SYS_BOOT_0001`, {need}`SYS_MEM_0001`, {need}`SYS_PROC_0001`,
+{need}`SYS_IPC_0001`, {need}`SYS_LIBC_0001`, {need}`SYS_SIG_0001`).
+```
+
 ### TSK_0208 — Add `tsort` and do tests (POSIX.1-2024)
 
 ```{task} Add tsort and do tests (POSIX.1-2024)
@@ -77,7 +95,6 @@ the exit status for each condition.
 Update `docs/manual/utilities/uname.md` and `docs/manual/utilities/index.md`
 using the standard manual template.
 ```
-
 ### TSK_0261 — Cross-compile OpenSSH (sshd and ssh-keygen) for arm64
 
 ```{task} Cross-compile OpenSSH (sshd and ssh-keygen) for arm64

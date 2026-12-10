@@ -22,6 +22,15 @@ a Changelog](https://keepachangelog.com).
 
 ### Added
 
+- Added full arm64 QEMU CTest parity with x86-64: the `posix.*`, `boot.*`,
+  `ipc.*` (including `ipc.openssh_abi`, `ipc.sshd_e2e_arm64`, and
+  `ipc.net_hostfwd_arm64`), `proc.*`, and `libc.*` suites all run in the
+  `build/arm64` tree through `./scripts/build-agent.sh` (`TSK_0262`).
+- Added full Ring 3 and Ring 0 coverage collection for arm64 in QEMU `-M
+  raspi4b`: `./scripts/env.sh --arch arm64 coverage` boots the whole
+  instrumented suite, the stresstest `COV_OP_DUMP_ALL` flush emits every Ring 3
+  profile plus the kernel profile, and `el0test` joins the coverage `boot.tar`
+  (`TSK_0262`).
 - Added the POSIX.1-2024 XCU `tsort` test suite (`tests/utilstest/test_tsort.c`)
   with the DAG ordering, self-pairs, duplicate edges, empty inputs, the `file`
   operand, the `stdin` default and `-` forms, the `--` end-of-options form, the
@@ -214,6 +223,9 @@ a Changelog](https://keepachangelog.com).
 
 ### Changed
 
+- Changed `tests/test_runner.py` so arm64 runs default to the full boot-suite
+  expectations from `tests/boot/test_arm64_boot.py` and use one combined
+  alternation pre-filter for serial-line matching (`TSK_0262`).
 - Hardened developer scaffolding and review workflow (`scripts/env.sh`,
   `tests/boot/test_arm64_boot.py`, `AGENTS.md`, and `docs/agents/review.md`).
   Made `./scripts/env.sh check-fast` fail fast on format, text, and STE errors
@@ -290,6 +302,16 @@ a Changelog](https://keepachangelog.com).
 
 ### Fixed
 
+- Fixed the arm64 kernel coverage attribution: `kernel/arch/arm64/linker.ld`
+  keeps the `__llvm_prf_data`, `__llvm_prf_cnts`, and `__llvm_prf_names`
+  sections as separate `KEEP()` output sections after `.data` with `__data_end`
+  behind them, so `llvm-cov` matches the kernel profile to `kernel.elf` and the
+  W^X remap keeps the counters writable, matching the x86-64 layout
+  (`TSK_0262`).
+- Fixed the shtest `nc` loopback hang: `test_net_cli_utils()` runs the `ping`
+  checks synchronously, spawns `/boot/nc -l` with `/dev/null` stdio, retries the
+  client connect (`nc -w 5`, five attempts), and terminates and reaps the
+  listener on every path so slow TCG and coverage boots never hang (`TSK_0262`).
 - Hardened POSIX.1-2024 XCU compatibility, tests, and manuals for `sleep`,
   `tsort`, and `uname`. Checked `getopt()` return values in `sleep` so unknown
   options with trailing operands fail with exit status `1`, and checked

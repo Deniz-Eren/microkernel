@@ -439,9 +439,10 @@ set_property(GLOBAL APPEND PROPERTY MICROKERNEL_BOOT_DEPS ldso)
 
 #------------------------------------------------------------------------------
 # arm64 EL0 bring-up: the freestanding svc #0 test binary joins the shared
-# boot.tar bootfs packing in the userland stage below
+# boot.tar bootfs packing in the userland stage below. The explicit flags keep
+# it uninstrumented in coverage builds, and the arm64 boot halts without it.
 #------------------------------------------------------------------------------
-if(MICROKERNEL_ARCH STREQUAL "arm64" AND NOT MICROKERNEL_COVERAGE)
+if(MICROKERNEL_ARCH STREQUAL "arm64")
     add_executable(el0test EXCLUDE_FROM_ALL
         ${CMAKE_SOURCE_DIR}/tests/boot/arch/arm64/test_el0.c
     )
@@ -625,6 +626,11 @@ set_target_properties(kernel.elf PROPERTIES
     LINK_DEPENDS ${MICROKERNEL_KERNEL_LINKER_SCRIPT}
 )
 add_dependencies(kernel.elf install_headers)
+# Kernel-only coverage builds have no Ring 3 stresstest driver, so the arm64
+# boot self-test emits the kernel profile and the completion marker itself.
+if(MICROKERNEL_COVERAGE AND NOT MICROKERNEL_BUILD_USERLAND)
+    target_compile_definitions(kernel.elf PRIVATE MICROKERNEL_COV_KERNEL_ONLY=1)
+endif()
 
 #------------------------------------------------------------------------------
 # Stage 4: bootable ISO via grub-mkrescue
@@ -1028,7 +1034,8 @@ if(MICROKERNEL_ARCH STREQUAL "arm64" AND MICROKERNEL_BUILD_USERLAND
     )
 endif()
 
-if(MICROKERNEL_ARCH STREQUAL "arm64" AND NOT MICROKERNEL_COVERAGE)
+if(MICROKERNEL_ARCH STREQUAL "arm64" AND MICROKERNEL_BUILD_USERLAND
+   AND NOT MICROKERNEL_COVERAGE)
     add_test(
         NAME boot.arm64
         COMMAND
@@ -1036,11 +1043,12 @@ if(MICROKERNEL_ARCH STREQUAL "arm64" AND NOT MICROKERNEL_COVERAGE)
             "${CMAKE_SOURCE_DIR}/tests/boot/test_arm64_boot.py"
             --kernel "${CMAKE_BINARY_DIR}/kernel.elf"
             --qemu qemu-system-aarch64
+            --timeout 1400
         WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}"
     )
     set_tests_properties(
         boot.arm64
-        PROPERTIES LABELS "boot;arch" TIMEOUT 900
+        PROPERTIES LABELS "boot;arch" TIMEOUT 1500
     )
     add_test(
         NAME proc.smp_cores
@@ -1049,11 +1057,12 @@ if(MICROKERNEL_ARCH STREQUAL "arm64" AND NOT MICROKERNEL_COVERAGE)
             "${CMAKE_SOURCE_DIR}/tests/boot/test_arm64_boot.py"
             --kernel "${CMAKE_BINARY_DIR}/kernel.elf"
             --qemu qemu-system-aarch64
+            --timeout 360
             --expect
             "\\[microkernel\\] Microkernel \\(arm64, ARM64\\) booting"
             --expect "\\[OK\\] arm64 PM watchdog armed"
             --expect
-            "\\[sched\\] 256-level SMP bitmap scheduler ready \\\(fpu=528"
+            "\\[sched\\] 256-level SMP bitmap scheduler ready \\(fpu=528"
             --expect "\\[OK\\] SMP online: 4 CPUs ready"
             --expect "\\[OK\\] SMP SysStats reports 4 online CPUs"
             --expect "\\[OK\\] SMP multi-core atomic ping-pong"

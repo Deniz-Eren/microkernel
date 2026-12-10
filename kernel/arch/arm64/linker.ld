@@ -55,10 +55,6 @@ SECTIONS
         __rodata_start = .;
         *(.rodata .rodata.*)
         . = ALIGN(8);
-        __start___llvm_prf_names = .;
-        *(__llvm_prf_names)
-        __stop___llvm_prf_names = .;
-        . = ALIGN(8);
         PROVIDE_HIDDEN(__start___sancov_guards = .);
         *(sancov_guards)
         PROVIDE_HIDDEN(__stop___sancov_guards = .);
@@ -69,15 +65,32 @@ SECTIONS
     .data : AT(ADDR(.data) - KERNEL_OFFSET) {
         __data_start = .;
         *(.data .data.*)
-        __data_end = .;
-        . = ALIGN(8);
-        __start___llvm_prf_cnts = .;
-        *(__llvm_prf_cnts)
-        __stop___llvm_prf_cnts = .;
-        . = ALIGN(8);
+    }
+
+    /* LLVM source-based coverage sections (empty unless MICROKERNEL_COVERAGE).
+     * The x86-64 script uses the same separate KEEP() output sections so
+     * llvm-cov matches the kernel profile to the kernel.elf coverage mapping
+     * records. __data_end closes after the profile sections so the W^X remap
+     * keeps the writable counters inside the RW data range. */
+    . = ALIGN(8);
+    __llvm_prf_data : AT(ADDR(__llvm_prf_data) - KERNEL_OFFSET) {
         __start___llvm_prf_data = .;
-        *(__llvm_prf_data)
+        KEEP(*(__llvm_prf_data))
         __stop___llvm_prf_data = .;
+    }
+
+    . = ALIGN(8);
+    __llvm_prf_cnts : AT(ADDR(__llvm_prf_cnts) - KERNEL_OFFSET) {
+        __start___llvm_prf_cnts = .;
+        KEEP(*(__llvm_prf_cnts))
+        __stop___llvm_prf_cnts = .;
+    }
+
+    . = ALIGN(8);
+    __llvm_prf_names : AT(ADDR(__llvm_prf_names) - KERNEL_OFFSET) {
+        __start___llvm_prf_names = .;
+        KEEP(*(__llvm_prf_names))
+        __stop___llvm_prf_names = .;
         __data_end = .;
     }
 
