@@ -665,8 +665,16 @@ def main() -> int:
         extra_args=qemu_args,
     )
     joined = "".join(lines)
-    if fatal or _FATAL.search(joined):
-        print("[FAIL] boot.arm64 kernel fault on serial output")
+    fatal_match = _FATAL.search(joined)
+    if fatal or fatal_match:
+        detail = ""
+        if fatal_match:
+            line_start = joined.rfind("\n", 0, fatal_match.start()) + 1
+            line_end = joined.find("\n", fatal_match.end())
+            if line_end < 0:
+                line_end = len(joined)
+            detail = f": {joined[line_start:line_end].strip()}"
+        print(f"[FAIL] boot.arm64 fatal serial output{detail}")
         print(joined)
         return 1
 

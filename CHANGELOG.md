@@ -214,6 +214,16 @@ a Changelog](https://keepachangelog.com).
 
 ### Changed
 
+- Hardened developer scaffolding and review workflow (`scripts/env.sh`,
+  `tests/boot/test_arm64_boot.py`, `AGENTS.md`, and `docs/agents/review.md`).
+  Made `./scripts/env.sh check-fast` fail fast on format, text, and STE errors
+  and filter `arm64` CTest to fast non-QEMU checks (`posix.symbol_diff`). Made
+  `test-fast` accept optional `--fail-on-fail`, `--expect`, and `--timeout`
+  flags with a 240 s `arm64` default, added `./scripts/env.sh session-model`,
+  and included the matched serial line in `boot.arm64` fatal output. Updated
+  `AGENTS.md` and `docs/agents/review.md` with `check-ste`, large-file guidance,
+  live 2024 specification checks, `getopt()` return checks, and blind re-audit
+  rules.
 - Updated `AGENTS.md` and `docs/agents/review.md` to require a fresh-context
   read-only `review` subagent (without author rationale) before each commit, and
   added hardware, ABI, and boundary-case checks to `docs/agents/review.md`.

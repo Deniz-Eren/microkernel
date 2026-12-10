@@ -20,9 +20,9 @@ Obey these rules on each task before you examine files or start commands:
 - **Keep context small:** Use `read` with `offset` and `limit` as an alternative
   to `bash` `cat`, `head`, `tail`, or `sed`. Batch independent `read` calls and
   independent document or state edits in one turn, and keep plans short. Do not
-  read full large files (`ldso.c`, `proc.c`, `servers/vfsserv/main.c`) in one
-  call. To examine one task without all of `docs/records/TASKS.md`, start
-  `./scripts/env.sh task TSK_NNNN`.
+  read full large files (`ldso.c`, `proc.c`, `servers/vfsserv/main.c`,
+  `tests/utilstest/test_utils.c`) in one call. To examine one task without all
+  of `docs/records/TASKS.md`, start `./scripts/env.sh task TSK_NNNN`.
 - **Container commands:** Start toolchain and LLVM commands with
   `./scripts/env.sh <cmd...>` (for example `./scripts/env.sh llvm-readelf -d
   build/x86-64/ld.so`). Do not give commands to `./scripts/env.sh shell`. Do not
@@ -41,18 +41,20 @@ Obey these rules on each task before you examine files or start commands:
   `clang-tidy`, `./scripts/env.sh ctest [args...]` for targeted CTests,
   `./scripts/env.sh --arch arm64 test [--verbose|--dump <sec>]` for `arm64` QEMU
   boot tests, `./scripts/env.sh [--arch arm64] test-fast '<unique-phrase>'` for
-  fast QEMU debug tests (`--fail-on-fail`, give a unique phrase from the new
-  `[OK]` line), and `./scripts/env.sh [--arch arm64] libc-exports [regex]` to
-  list exported `libc.so` symbols. Use `./scripts/formatter-agent.sh --fix` for
-  C format and `./scripts/env.sh check-text --fix --changed` (or explicit
-  `<path...>`) for prose, comment packing, and trailing newlines (do not write
-  ad-hoc Python text-wrapping scripts). Do not write `TSK_` or `RDM_` IDs in C,
-  assembly, or CMake comments (Sphinx rejects planning IDs in code). Start
-  `./scripts/env.sh next-ids` for traceability IDs. Start `./scripts/env.sh
-  check-fast` and `./scripts/env.sh docs` until clean before you start
-  `./scripts/build-agent.sh` (do not loop `build-agent.sh` to repair prose, STE,
-  or docs errors). Use `./scripts/env.sh check-commit-msg --fix
-  build/commit-msg.txt` before `git commit`.
+  fast QEMU debug tests (`--fail-on-fail` is active by default, so give a unique
+  phrase from the new `[OK]` line), and `./scripts/env.sh [--arch arm64]
+  libc-exports [regex]` to list exported `libc.so` symbols. Use
+  `./scripts/formatter-agent.sh --fix` for C format, `./scripts/env.sh
+  check-text --fix --changed` (or explicit `<path...>`) for prose, comment
+  packing, and trailing newlines (do not write ad-hoc Python text-wrapping
+  scripts), and `./scripts/env.sh check-ste` for STE checks. Do not write `TSK_`
+  or `RDM_` IDs in C, assembly, or CMake comments (Sphinx rejects planning IDs
+  in code). Start `./scripts/env.sh next-ids` for traceability IDs and
+  `./scripts/env.sh session-model` for the active `Assisted-by:` model string.
+  Start `./scripts/env.sh check-fast` and `./scripts/env.sh docs` until clean
+  before you start `./scripts/build-agent.sh` (do not loop `build-agent.sh` to
+  repair prose, STE, or docs errors). Use `./scripts/env.sh check-commit-msg
+  --fix build/commit-msg.txt` before `git commit`.
 - **Architecture naming, task closure, and hardware accuracy:** Always use
   `x86-64` and `arm64` for directory, CMake, and document names (use `aarch64`
   only in LLVM target triples and `qemu-system-aarch64`). Read
@@ -68,7 +70,10 @@ Obey these rules on each task before you examine files or start commands:
   hardware or driver code runs only under QEMU or mocks, verify every register
   offset, bit position, and sequencing order against the canonical hardware
   specification (refer to `docs/skills/arm64-bcm2711-hw/` and
-  `docs/skills/usb-device-host/`) before you close the task.
+  `docs/skills/usb-device-host/`) before you close the task. For POSIX.1-2024
+  tasks, verify the live 2024 Open Group page or
+  `tests/posix/issue8-manifest.tsv` before you edit code. Do not rely on memory
+  or prompt summaries alone.
 - **Incremental `arm64` scope and bit constants:** Add only the
   `kernel/core/*.c` modules and targets named in the active `TSK_`. Do not pull
   unscheduled core modules into an earlier task to resolve linker symbols. Put
@@ -120,8 +125,8 @@ skill](docs/skills/git/SKILL.md) gives each mode and its workflow.
    [docs/agents/review.md](docs/agents/review.md) through a `review` subagent
    with fresh context before committing. Give the subagent only the active
    `TSK_` ID, target specification URLs, and changed file paths (never your
-   implementation rationale or summary). Fall back to a self-audit only when the
-   host platform has no subagent tool.
+   implementation rationale, summary, or re-audit claims). Fall back to a
+   self-audit only when the host platform has no subagent tool.
 4. **Check (mandatory check):** Start `./scripts/build-agent.sh` and make sure
    that it writes `BUILD: PASS` with exit code `0`. This one command does all
    mandatory checks across the full repository (do not examine a subset of

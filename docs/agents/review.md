@@ -13,8 +13,8 @@ active `TSK_`, canonical specifications, `git diff`, and the files on disk.
 ## Instructions
 
 1. Read `git diff` and every new or changed source, test, and manual file. Do
-   not change any file. Never accept commit messages, comments, or author
-   summaries as proof.
+   not change any file. Never accept commit messages, comments, re-audit claims,
+   or author summaries as proof.
 2. For each POSIX.1-2024 utility or API task, check all 8 XCU sections of the
    2024 target page (`Synopsis`, `Options`, `Operands`, `Input Files`,
    `Environment`, `Async Events`, `Output/Diagnostics`, `Exit Status`). Also
@@ -22,7 +22,9 @@ active `TSK_`, canonical specifications, `git diff`, and the files on disk.
    utilities with operands. Check XCU 2.8.1 non-interactive shell abort on
    special built-in and redirection errors and `command` suppression. Check XCU
    2.9.5 special built-in prefix assignment persistence, `R_OK` vs `X_OK`, and
-   `V1_chap08` (`LANG`, `LC_*`, `NLSPATH`).
+   `V1_chap08` (`LANG`, `LC_*`, `NLSPATH`). Verify `getopt()` never discards its
+   return value and that tests reject unknown options with valid trailing
+   operands (for example `util -z <operand>`).
 3. For hardware, driver, boot, or ABI tasks, verify every register offset, bit
    position, W1C/RMW hazard, and memory barrier. Also check DMA address widths
    and level-triggered IRQ unmask order against the canonical manifests

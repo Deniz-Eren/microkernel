@@ -13,8 +13,8 @@
 # Usage: ./scripts/env.sh [--arch x86-64|arm64]
 #                         <configure|build|build-code|docs|lint|ctest|test|
 #                          test-fast|run|coverage|clean|next-ids|task|
-#                          libc-exports|check-text|check-ste|check-fast|
-#                          check-commit-msg|shell|cmd...>
+#                          libc-exports|session-model|check-text|check-ste|
+#                          check-fast|check-commit-msg|shell|cmd...>
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -181,13 +181,97 @@ case "${1:-shell}" in
         ;;
     test-fast)
         shift
-        if [ "$#" -lt 1 ]; then
+        PAT=""
+        FAST_TIMEOUT=""
+        EXTRA_ARGS=()
+        while [ "$#" -gt 0 ]; do
+            case "$1" in
+                --)
+                    shift
+                    if [ "$#" -gt 0 ] && [ -z "$PAT" ]; then
+                        PAT="$1"
+                        shift
+                    fi
+                    while [ "$#" -gt 0 ]; do
+                        EXTRA_ARGS+=("$1")
+                        shift
+                    done
+                    ;;
+                --fail-on-fail)
+                    shift
+                    ;;
+                --expect)
+                    if [ "$#" -lt 2 ] || [ -z "$2" ]; then
+                        echo "[env.sh] error: --expect requires a regex" >&2
+                        exit 2
+                    fi
+                    if [ -z "$PAT" ]; then
+                        PAT="$2"
+                    else
+                        EXTRA_ARGS+=("--expect=$2")
+                    fi
+                    shift 2
+                    ;;
+                --expect=*)
+                    _val="${1#*=}"
+                    if [ -z "$_val" ]; then
+                        echo "[env.sh] error: --expect requires a regex" >&2
+                        exit 2
+                    fi
+                    if [ -z "$PAT" ]; then
+                        PAT="$_val"
+                    else
+                        EXTRA_ARGS+=("--expect=$_val")
+                    fi
+                    shift
+                    ;;
+                --timeout)
+                    if [ "$#" -lt 2 ] || [ -z "$2" ]; then
+                        echo "[env.sh] error: --timeout requires seconds" >&2
+                        exit 2
+                    fi
+                    FAST_TIMEOUT="$2"
+                    shift 2
+                    ;;
+                --timeout=*)
+                    _val="${1#*=}"
+                    if [ -z "$_val" ]; then
+                        echo "[env.sh] error: --timeout requires seconds" >&2
+                        exit 2
+                    fi
+                    FAST_TIMEOUT="$_val"
+                    shift
+                    ;;
+                --iso | --kernel | --boot-tar | --qemu | --objcopy | \
+                --blk-img | --expect-file | --cov-out | --extra-qemu-arg | \
+                --qemu-arg | --bootargs | --write-dtb | --cpu | --smp | \
+                --dump)
+                    if [ "$#" -lt 2 ]; then
+                        echo "[env.sh] error: $1 requires an argument" >&2
+                        exit 2
+                    fi
+                    EXTRA_ARGS+=("$1=$2")
+                    shift 2
+                    ;;
+                -*)
+                    EXTRA_ARGS+=("$1")
+                    shift
+                    ;;
+                *)
+                    if [ -z "$PAT" ]; then
+                        PAT="$1"
+                    else
+                        EXTRA_ARGS+=("$1")
+                    fi
+                    shift
+                    ;;
+            esac
+        done
+        if [ -z "$PAT" ]; then
             echo "[env.sh] usage: ./scripts/env.sh test-fast" \
                 "'<expect-regex>' [extra test_runner args...]" >&2
             exit 2
         fi
-        PAT="$1"
-        shift
         case "$PAT" in
             *'\[OK\]'*|*'[OK]'*)
                 ;;
@@ -197,12 +281,16 @@ case "${1:-shell}" in
         esac
         ensure_image
         if [ "$ARCH" = "arm64" ]; then
+            FAST_TIMEOUT="${FAST_TIMEOUT:-240}"
             crun python3 tests/boot/test_arm64_boot.py \
                 --kernel "${BUILD_DIR}/kernel.elf" --qemu qemu-system-aarch64 \
-                --timeout 45 --fail-on-fail --expect "$PAT" "$@"
+                --timeout "$FAST_TIMEOUT" --fail-on-fail "--expect=$PAT" \
+                "${EXTRA_ARGS[@]}"
         else
+            FAST_TIMEOUT="${FAST_TIMEOUT:-45}"
             crun python3 tests/test_runner.py --arch "$ARCH" \
-                --timeout 45 --fail-on-fail --expect "$PAT" "$@"
+                --timeout "$FAST_TIMEOUT" --fail-on-fail "--expect=$PAT" \
+                "${EXTRA_ARGS[@]}"
         fi
         ;;
     run)
@@ -512,6 +600,63 @@ PY
             exit 1
         fi
         ;;
+    session-model)
+        shift
+        python3 - <<'PY'
+import json
+import os
+from pathlib import Path
+
+model = ""
+for key in (
+    "AGENT_MODEL",
+    "AI_MODEL",
+    "ANTHROPIC_MODEL",
+    "OPENAI_MODEL",
+    "GEMINI_MODEL",
+    "LLM_MODEL",
+):
+    val = os.environ.get(key, "").strip()
+    if val:
+        model = val
+        break
+
+if not model:
+    for key, val in sorted(os.environ.items()):
+        if not key.endswith("_SESSION_FILE") or not val:
+            continue
+        p = Path(val)
+        if not p.is_file():
+            continue
+        try:
+            with p.open("r", encoding="utf-8", errors="ignore") as fh:
+                for raw in fh:
+                    raw = raw.strip()
+                    if not raw or not raw.startswith("{"):
+                        continue
+                    try:
+                        obj = json.loads(raw)
+                    except json.JSONDecodeError:
+                        continue
+                    if not isinstance(obj, dict):
+                        continue
+                    if obj.get("type") == "model_change" and obj.get("modelId"):
+                        model = str(obj["modelId"]).strip()
+                    elif obj.get("modelId") and not model:
+                        model = str(obj["modelId"]).strip()
+                    elif obj.get("model") and not model:
+                        model = str(obj["model"]).strip()
+        except OSError:
+            continue
+        if model:
+            break
+
+if model:
+    print(model)
+else:
+    print("unknown")
+PY
+        ;;
     check-ste)
         shift
         exec python3 "$ROOT/tools/check_ste.py" --root "$ROOT" "$@"
@@ -577,6 +722,10 @@ PY
         "$ROOT/scripts/formatter-agent.sh" || rc=1
         "$ROOT/scripts/env.sh" check-text || rc=1
         "$ROOT/scripts/env.sh" check-ste || rc=1
+        if [ "$rc" -ne 0 ]; then
+            echo "CHECK-FAST: FAIL (static format/text/STE gate)"
+            exit 1
+        fi
         if [ -f "$ROOT/build/x86-64/CTestTestfile.cmake" ]; then
             FAST_RE='^(posix\.symbol_diff|arch\.microkernel_boundary)$'
             ensure_image
@@ -590,14 +739,8 @@ PY
         fi
         if [ -f "$ROOT/build/arm64/CTestTestfile.cmake" ]; then
             ensure_image
-            # The full arm64 suite (boot, persistence cold boots, sshd e2e, and
-            # SMP cores) exceeds the default container timeout. This step gets
-            # the build-agent.sh budget unless the caller sets one.
-            if [ -z "${MICROKERNEL_CONTAINER_TIMEOUT:-}" ]; then
-                MICROKERNEL_CONTAINER_TIMEOUT=2400
-                export MICROKERNEL_CONTAINER_TIMEOUT
-            fi
-            crun ctest --test-dir build/arm64 --output-on-failure || rc=1
+            crun ctest --test-dir build/arm64 --output-on-failure \
+                -R '^posix\.symbol_diff$' || rc=1
         fi
         if [ "$rc" -eq 0 ]; then
             echo "CHECK-FAST: PASS"
