@@ -10,27 +10,31 @@ true
 
 ## Description
 
-`true` performs no action and exits immediately with status `0`.
+`true` performs no action and exits immediately with status `0`. The
+asynchronous events follow the default behavior.
 
 ## Options
 
-Accepts no command-line options in the current build.
+`true` accepts no command-line options.
 
 ## Operands
 
-`true` ignores all arguments.
+`true` ignores all arguments, including `--` and hyphenated words such as `-n`.
 
 ## Environment
 
-Uses no custom environment variables in the current build.
+`true` uses no environment variables.
 
 ## Input and Output
 
-Produces no output.
+`true` does not read `stdin`, input files, or output files. It writes nothing to
+`stdout` or `stderr`.
 
 ## Exit Status
 
-Always returns `0`.
+| Value | Meaning |
+| --- | --- |
+| `0` | `true` always exits with a zero status |
 
 ## Examples
 

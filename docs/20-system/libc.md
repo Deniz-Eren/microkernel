@@ -975,6 +975,19 @@ must honor the `V1_chap08` environment variables. The exit status must be `0` on
 success and `>0` on any error ({need}`SYS_LIBC_0001`).
 ```
 
+```{swr} Give the POSIX.1-2024 XCU true utility
+:id: SWR_LIBC_0068
+:status: active
+:posix: XCU/true (BASE)
+:derives: SYS_LIBC_0001
+:traces: BDR_0003
+
+User space must give the isolated Ring 3 `true` utility. It must perform no
+action and ignore every operand and the `V1_chap08` environment variables. It
+must read no `stdin` data and write no `stdout` or `stderr` output. The exit
+status must always be `0` ({need}`SYS_LIBC_0001`).
+```
+
 [xbd-13]:
   https://pubs.opengroup.org/onlinepubs/9799919799/basedefs/V1_chap13.html
 [xbd-14]:

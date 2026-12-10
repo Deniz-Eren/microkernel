@@ -31,6 +31,13 @@ a Changelog](https://keepachangelog.com).
   instrumented suite, the stresstest `COV_OP_DUMP_ALL` flush emits every Ring 3
   profile plus the kernel profile, and `el0test` joins the coverage `boot.tar`
   (`TSK_0262`).
+- Added the POSIX.1-2024 XCU `true` test suite (`tests/utilstest/test_true.c`)
+  with the bare synopsis, ignored operands, `--` and hyphenated operands, unread
+  `stdin` data, the zero-byte redirected output file, closed `stdin` and
+  `stdout`, the `V1_chap08` environment variables, inherited `SIG_IGN`
+  dispositions, and the always-zero exit status with empty `stdout` and `stderr`
+  under `SWR_LIBC_0068` and `VER_LIBC_0066`, and confirmed the existing `true`
+  implementation against the XCU specification (`TSK_0207`).
 - Added the POSIX.1-2024 XCU `tsort` test suite (`tests/utilstest/test_tsort.c`)
   with the DAG ordering, self-pairs, duplicate edges, empty inputs, the `file`
   operand, the `stdin` default and `-` forms, the `--` end-of-options form, the
