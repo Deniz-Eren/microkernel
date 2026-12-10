@@ -40,7 +40,7 @@ formal/
 ```
 
 Each mirrored `formal/Design/` module directory colocates `<Module>Spec.lean`
-(internal design specification), `<Module>.lean` (design model),
+(internal design specification), `<Module>Model.lean` (design model),
 `<Module>Proof.lean` (refinement proof), `<Module>IRProof.lean` (LLVM IR
 equivalence proof), `<Module>ExportVectors.lean` (QEMU vector exporter), and a
 leaf `CMakeLists.txt`. Acronyms stay uppercase (`IR`, `PM`, `BCM2711`,
@@ -95,16 +95,16 @@ details states that its fine-grained child `SWR_` items live in
 
 ```mermaid
 flowchart TD
-    MD_SYS["docs/20-system/*.md (SYS_ Anchor)"]
-    MD_SWR["docs/20-system/*.md (Top-Level SWR_ Anchor)"]
-    CANON_SPEC["formal/Canonical/*.lean (External SWR_ Items)"]
-    DESIGN_SPEC["formal/Design/**/*Spec.lean (Internal SWR_ Items)"]
-    JSON["build/formal/needs.json (formal/ExportNeeds.lean)"]
-    SPHINX["Sphinx-Needs (needs_external_needs + docs.audit)"]
-    LEAN_MOD["formal/Design/ (Kernel, Servers, Libc, Bin: need:: SWR_, COMP_)"]
-    C_SRC["C17 Source (need:: COMP_ + SWR_)"]
-    VER_F["VER_ (tags: formal -> Lean Refinement + IR Proof)"]
-    VER_Q["VER_ (tags: integration -> QEMU Differential Test)"]
+    MD_SYS["docs/20-system/*.md<br/>SYS_ Anchor"]
+    MD_SWR["docs/20-system/*.md<br/>Top-Level SWR_ Anchor"]
+    CANON_SPEC["formal/Canonical/**/*.lean<br/>External SWR_ Items"]
+    DESIGN_SPEC["formal/Design/**/*Spec.lean<br/>Internal SWR_ Items"]
+    JSON["build/formal/needs.json<br/>formal/ExportNeeds.lean"]
+    SPHINX["Sphinx-Needs<br/>needs_external_needs + docs.audit"]
+    LEAN_MOD["formal/Design/<br/>need:: SWR_, COMP_"]
+    C_SRC["C17 Source<br/>need:: COMP_ + SWR_"]
+    VER_F["VER_ (tags: formal)<br/>Lean Refinement + IR Proof"]
+    VER_Q["VER_ (tags: integration)<br/>QEMU Differential Test"]
 
     MD_SYS -->|"derives_back"| MD_SWR
     MD_SWR -->|"derives_back"| CANON_SPEC
@@ -178,8 +178,8 @@ target flags. It then translates the IR into Lean 4 definitions inside
   alias pattern, floating-point op, or unrecognized inline assembly, the lifter
   must exit with a non-zero error. It must never guess or skip instructions.
 - **Equivalence proof:** `<Module>IRProof.lean` proves that the lifted IR
-  matches `<Module>.lean` for all inputs with zero `sorry`. Both must produce
-  identical return values and MMIO or barrier traces.
+  matches `<Module>Model.lean` for all inputs with zero `sorry`. Both must
+  produce identical return values and MMIO or barrier traces.
 - **Trusted Computing Base (TCB):** The TCB consists of the Lean 4 kernel, the
   fail-closed lifter, and the `clang` frontend. It also includes the LLVM
   backend that lowers IR to `AArch64` machine code.
@@ -204,11 +204,11 @@ target flags. It then translates the IR into Lean 4 definitions inside
    exports `SWR_BOOT_0012`, `SWR_BOOT_0014`, and `SWR_BOOT_0015` derived from
    {need}`SWR_BOOT_0007`.
 3. **Design Model and Refinement Proof:**
-   `formal/Design/Kernel/Arch/Arm64/Watchdog.lean` models `arm64_watchdog_kick`
-   and `arm64_watchdog_reboot_now` over an explicit MMIO and barrier trace.
-   `formal/Design/Kernel/Arch/Arm64/WatchdogProof.lean` proves every canonical
-   and internal specification invariant for all `BitVec 32` inputs with zero
-   `sorry`.
+   `formal/Design/Kernel/Arch/Arm64/WatchdogModel.lean` models
+   `arm64_watchdog_kick` and `arm64_watchdog_reboot_now` over an explicit MMIO
+   and barrier trace. `formal/Design/Kernel/Arch/Arm64/WatchdogProof.lean`
+   proves every canonical and internal specification invariant for all `BitVec
+   32` inputs with zero `sorry`.
 4. **QEMU Differential Execution:**
    `formal/Design/Kernel/Arch/Arm64/WatchdogExportVectors.lean` generates test
    vectors covering `0`, `1`, `15`, `16`, and `0xFFFFFFFF` seconds into

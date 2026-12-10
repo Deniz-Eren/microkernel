@@ -29,6 +29,24 @@ _FENCE_RE = re.compile(r"^\s*(`{3,}|~{3,})")
 _LINK_RE = re.compile(r"(?<!!)\[([^\]]+)\]\(([^)\s]+)\)")
 _EXTERNAL_PREFIXES = ("http://", "https://", "mailto:", "#")
 _MERMAID_CDN = "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.min.js"
+_MERMAID_STYLE = (
+    "<style>\n"
+    'div.mermaid:not([data-processed="true"]) {\n'
+    "  white-space: pre;\n"
+    "  font-family: monospace;\n"
+    "  font-size: 0.9em;\n"
+    "}\n"
+    'div.mermaid[data-processed="true"] {\n'
+    "  white-space: normal;\n"
+    "  overflow-x: auto;\n"
+    "  margin: 15px 0;\n"
+    "}\n"
+    "div.body div.mermaid svg p {\n"
+    "  margin: 0;\n"
+    "  line-height: 1.25;\n"
+    "}\n"
+    "</style>\n"
+)
 
 
 def _is_excluded(rel_posix: str, exclude_patterns: list[str]) -> bool:
@@ -149,13 +167,23 @@ class MermaidDirective(Directive):
     def run(self) -> list[nodes.Node]:
         code = "\n".join(self.content)
         escaped = html.escape(code, quote=False)
-        raw_html = (
-            '<pre class="mermaid" '
-            'style="background: transparent; border: none;">\n'
-            f"{escaped}\n"
-            "</pre>\n"
-        )
+        raw_html = f'<div class="mermaid">\n{escaped}\n</div>\n'
         return [nodes.raw("", raw_html, format="html")]
+
+
+def _inject_mermaid_css(
+    app: Sphinx,
+    pagename: str,
+    templatename: str,
+    context: dict[str, Any],
+    doctree: Any,
+) -> None:
+    """Inject Mermaid container CSS so Alabaster theme rules do not clip SVG."""
+    del app, pagename, templatename, doctree
+    body = str(context.get("body", ""))
+    if 'class="mermaid"' in body:
+        existing = str(context.get("metatags") or "")
+        context["metatags"] = existing + _MERMAID_STYLE
 
 
 def _inject_root_readme(
@@ -186,6 +214,7 @@ def setup(app: Sphinx) -> dict[str, Any]:
     """Register README inclusion on `index` and Mermaid HTML rendering."""
     app.add_directive("mermaid", MermaidDirective)
     app.connect("source-read", _inject_root_readme)
+    app.connect("html-page-context", _inject_mermaid_css)
     app.add_js_file(_MERMAID_CDN, loading_method="defer")
     app.add_js_file(
         None,

@@ -7,7 +7,7 @@ import Common.MemEvent
 import Canonical.BCM2711.PMWatchdog
 import Design.Kernel.Arch.Arm64.WatchdogSpec
 
-namespace Design.Kernel.Arch.Arm64.Watchdog
+namespace Design.Kernel.Arch.Arm64.WatchdogModel
 
 open Canonical.BCM2711.PMWatchdog
 open Design.Kernel.Arch.Arm64.WatchdogSpec
@@ -59,4 +59,4 @@ def kickObservable (seconds : BitVec 32) : KickObservable :=
       expectedWdogMax := 0#32
       expectedRstcWrcfg := 0#32 }
 
-end Design.Kernel.Arch.Arm64.Watchdog
+end Design.Kernel.Arch.Arm64.WatchdogModel

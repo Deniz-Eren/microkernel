@@ -155,7 +155,7 @@ host tools in `tools/llvm-lean/` and `tools/formal/`. Keep shared primitives
 specifications in `formal/Canonical/`. Put internal specifications and models
 under mirrored `formal/Design/` paths (`Design/Kernel/`, `Design/Servers/`,
 `Design/Libc/`, `Design/Bin/`). Name files with explicit role suffixes
-(`<Module>Spec.lean`, `<Module>.lean`, `<Module>Proof.lean`,
+(`<Module>Spec.lean`, `<Module>Model.lean`, `<Module>Proof.lean`,
 `<Module>IRProof.lean`, `<Module>ExportVectors.lean`) and uppercase acronyms
 (`IR`, `PM`, `BCM2711`, `POSIX2024`, `USB`, `UART`, `GIC`, `MMIO`). Use `Arm64`
 and `X86_64` for architecture folders.

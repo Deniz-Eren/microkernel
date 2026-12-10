@@ -5,7 +5,7 @@
 
 import Canonical.BCM2711.PMWatchdog
 import Design.Kernel.Arch.Arm64.WatchdogSpec
-import Design.Kernel.Arch.Arm64.Watchdog
+import Design.Kernel.Arch.Arm64.WatchdogModel
 import Extracted.Kernel.Arch.Arm64.Watchdog
 import Design.Kernel.Arch.Arm64.WatchdogProof
 
@@ -13,7 +13,7 @@ namespace Design.Kernel.Arch.Arm64.WatchdogIRProof
 
 open Canonical.BCM2711.PMWatchdog
 open Design.Kernel.Arch.Arm64.WatchdogSpec
-open Design.Kernel.Arch.Arm64.Watchdog
+open Design.Kernel.Arch.Arm64.WatchdogModel
 open Extracted.Kernel.Arch.Arm64.Watchdog
 open Design.Kernel.Arch.Arm64.WatchdogProof
 

@@ -177,7 +177,7 @@ fails on a nonzero exit or a fault ({need}`SWR_LIBC_0042`,
 :verifies: SWR_BOOT_0012, SWR_BOOT_0013, SWR_BOOT_0014, SWR_BOOT_0015
 
 `formal/Design/Kernel/Arch/Arm64/WatchdogProof.lean` proves with zero `sorry`
-that `Design.Kernel.Arch.Arm64.Watchdog` refines
+that `Design.Kernel.Arch.Arm64.WatchdogModel` refines
 `Design.Kernel.Arch.Arm64.WatchdogSpec` and `Canonical.BCM2711.PMWatchdog` for
 all 32-bit inputs. CTest `formal.manifest_audit.bcm2711_pm_watchdog` checks
 every `-- manifest::` constant against `arm64-bcm2711-manifest.tsv`
@@ -209,7 +209,7 @@ read-back state ({need}`SWR_BOOT_0012`, {need}`SWR_BOOT_0014`).
 `kernel/arch/arm64/watchdog.c` with `clang -O3 -emit-llvm` and lifts
 `build/formal/ir/kernel/arch/arm64/watchdog.ll` through `llvm-lean`.
 `formal/Design/Kernel/Arch/Arm64/WatchdogIRProof.lean` proves with zero `sorry`
-that the lifted IR equals `Design.Kernel.Arch.Arm64.Watchdog` and refines
+that the lifted IR equals `Design.Kernel.Arch.Arm64.WatchdogModel` and refines
 `Design.Kernel.Arch.Arm64.WatchdogSpec` and `Canonical.BCM2711.PMWatchdog` for
 all 32-bit inputs ({need}`SWR_BOOT_0012`, {need}`SWR_BOOT_0013`,
 {need}`SWR_BOOT_0014`, {need}`SWR_BOOT_0015`).

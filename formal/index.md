@@ -16,9 +16,10 @@ This directory holds the Lean 4 formal verification workspace for `microkernel`
   manifests.
 - `Design/`: Mirrored OS module trees (`Kernel/`, and future `Servers/`,
   `Libc/`, `Bin/`) that colocate each module's internal design specification
-  (`<Module>Spec.lean`), Lean 4 design model (`<Module>.lean`), refinement proof
-  (`<Module>Proof.lean`), LLVM IR equivalence proof (`<Module>IRProof.lean`),
-  vector exporter (`<Module>ExportVectors.lean`), and leaf `CMakeLists.txt`.
+  (`<Module>Spec.lean`), Lean 4 design model (`<Module>Model.lean`), refinement
+  proof (`<Module>Proof.lean`), LLVM IR equivalence proof
+  (`<Module>IRProof.lean`), vector exporter (`<Module>ExportVectors.lean`), and
+  leaf `CMakeLists.txt`.
 - `ExportNeeds.lean`: Top-level exporter that aggregates `Canonical.allNeeds ++
   Design.allNeeds` into `build/formal/needs.json`.
 - `cmake/FormalHelpers.cmake`: Reusable CMake helpers for LLVM IR lifting,

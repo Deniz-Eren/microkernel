@@ -22,6 +22,18 @@ a Changelog](https://keepachangelog.com).
 
 ### Changed
 
+- Clarified formal verification methodology, Mermaid diagram rendering, and Lean
+  model naming (`CNV_0008`, `RDM_0014`). Expanded
+  `docs/00-overview/formal-verification.md` with manual-vs-automated
+  verification responsibilities, mandatory human audit boundaries, the
+  end-to-end verification gate, and TCB boundaries, linked `Lean 4 IR Proof` to
+  `VER_ (formal)`, and moved planned rollout phases into `RDM_0014` in
+  `docs/records/ROADMAP.md`. Switched `config/sphinx/readme_include.py` from
+  `<pre class="mermaid">` to `<div class="mermaid">` with Alabaster-safe CSS and
+  split formal verification Mermaid node labels onto multiple lines. Renamed
+  `formal/Design/Kernel/Arch/Arm64/Watchdog.lean` to `WatchdogModel.lean` and
+  updated `<Module>Model.lean` references across Lean sources, `CNV_0008`, docs,
+  and unit tests.
 - Restructured documentation index files and `formal/` libraries (`ADR_0065`,
   `CNV_0008`, `TSK_0273`). Moved `docs/README.md` to
   `docs/00-overview/authoring.md` (included in Sphinx) and renamed

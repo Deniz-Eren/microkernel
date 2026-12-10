@@ -30,7 +30,12 @@ from needs_model import (  # noqa: E402
     VER_METHOD_TAGS,
     get_comment_markers,
 )
-from readme_include import rewrite_readme_for_docs  # noqa: E402
+import readme_include  # noqa: E402
+from readme_include import (  # noqa: E402
+    MermaidDirective,
+    _inject_mermaid_css,
+    rewrite_readme_for_docs,
+)
 from tag_scan import extract_tags_from_line, scan_repository  # noqa: E402
 
 
@@ -181,7 +186,7 @@ class TagScanTests(unittest.TestCase):
             root = Path(tmp)
             arm64 = root / "formal" / "Design" / "Kernel" / "Arch" / "Arm64"
             arm64.mkdir(parents=True)
-            (arm64 / "Watchdog.lean").write_text(
+            (arm64 / "WatchdogModel.lean").write_text(
                 "-- need:: COMP_BOOT_0011 SWR_BOOT_0007\ndef x := 1\n",
                 encoding="utf-8",
             )
@@ -244,6 +249,73 @@ class TagScanTests(unittest.TestCase):
                     os.environ.pop("MICROKERNEL_FORMAL_NEEDS_JSON", None)
                 else:
                     os.environ["MICROKERNEL_FORMAL_NEEDS_JSON"] = old_env
+
+    def test_mermaid_directive_and_css_injection(self) -> None:
+        directive = object.__new__(MermaidDirective)
+        directive.content = [
+            "flowchart TD",
+            '    A["Line 1<br/>Line 2"] --> B["Target"]',
+        ]
+        result = directive.run()
+        self.assertEqual(len(result), 1)
+        html_out = result[0].astext()
+        self.assertTrue(html_out.startswith('<div class="mermaid">\n'))
+        self.assertTrue(html_out.endswith("\n</div>\n"))
+        self.assertNotIn("<pre", html_out)
+        self.assertNotIn("&quot;", html_out)
+        self.assertIn('A["Line 1&lt;br/&gt;Line 2"]', html_out)
+        self.assertIn("--&gt;", html_out)
+
+        ctx_none: dict[str, object] = {
+            "body": f"<p>Intro</p>{html_out}",
+            "metatags": None,
+        }
+        _inject_mermaid_css(
+            None, "page", "page.html", ctx_none, None  # type: ignore
+        )
+        css_none = str(ctx_none["metatags"])
+        self.assertTrue(css_none.startswith("<style>\n"))
+        self.assertIn('div.mermaid:not([data-processed="true"])', css_none)
+        self.assertIn('div.mermaid[data-processed="true"]', css_none)
+        self.assertIn("div.body div.mermaid svg p", css_none)
+
+        ctx_existing: dict[str, object] = {
+            "body": html_out,
+            "metatags": "<meta name='x'/>",
+        }
+        _inject_mermaid_css(
+            None, "page", "page.html", ctx_existing, None  # type: ignore
+        )
+        css_existing = str(ctx_existing["metatags"])
+        self.assertTrue(css_existing.startswith("<meta name='x'/><style>\n"))
+
+        ctx_plain: dict[str, object] = {
+            "body": "<p>No diagram here</p>",
+            "metatags": "<meta/>",
+        }
+        _inject_mermaid_css(
+            None, "page", "page.html", ctx_plain, None  # type: ignore
+        )
+        self.assertEqual(ctx_plain["metatags"], "<meta/>")
+
+        directives: dict[str, object] = {}
+        hooks: list[tuple[str, object]] = []
+        js_files: list[tuple[object, dict[str, object]]] = []
+
+        class _FakeApp:
+            def add_directive(self, name: str, cls: object) -> None:
+                directives[name] = cls
+
+            def connect(self, event: str, callback: object) -> None:
+                hooks.append((event, callback))
+
+            def add_js_file(self, filename: object, **kwargs: object) -> None:
+                js_files.append((filename, kwargs))
+
+        readme_include.setup(_FakeApp())  # type: ignore[arg-type]
+        self.assertIs(directives.get("mermaid"), MermaidDirective)
+        self.assertIn(("html-page-context", _inject_mermaid_css), hooks)
+        self.assertTrue(len(js_files) >= 2)
 
 
 if __name__ == "__main__":

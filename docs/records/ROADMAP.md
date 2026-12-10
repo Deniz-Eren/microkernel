@@ -127,22 +127,41 @@ four-step workflow ({need}`WDR_0011`, {need}`ADR_0024`).
 id: RDM_0014
 status: open
 traces: >
-  WDR_0017, ADR_0063, BDR_0003, SYS_DOCS_0001, SYS_BOOT_0001, SYS_MEM_0001,
-  SYS_PROC_0001, SYS_IPC_0001, SYS_LIBC_0001
+  WDR_0017, ADR_0063, ADR_0064, ADR_0065, BDR_0003, SYS_DOCS_0001,
+  SYS_BOOT_0001, SYS_MEM_0001, SYS_PROC_0001, SYS_IPC_0001, SYS_LIBC_0001
 ---
 
 Build a provable implementation of `microkernel` through a top-level `formal/`
-workspace built out-of-source into `build/formal/`. Derive minimal, clean Lean 4
-specifications from the canonical hardware and POSIX.1-2024 reference skills
-(`arm64-bcm2711-hw`, `posix-issue8-os-dev`, `usb-device-host`) and audit
-constants against their `.tsv` manifests. Maintain independent Lean 4 design
-models and C17 implementations with zero-`sorry` refinement proofs in Lean 4.
+workspace built out-of-source into `build/formal/`. Derive minimal Lean 4
+specifications in `formal/Canonical/` from the canonical hardware and
+POSIX.1-2024 reference skills (`arm64-bcm2711-hw`, `posix-issue8-os-dev`,
+`usb-device-host`) and audit constants against their `.tsv` manifests. Colocate
+internal design specifications, design models, zero-`sorry` proofs, and vector
+exporters under `formal/Design/`.
 
 Use hybrid traceability with top-level Markdown `SWR_` anchors and fine-grained
 Lean-exported `SWR_` tags in `.lean` and `.c` files. Verify runtime behavior
 with Lean-generated test vectors in unmodified QEMU, and close the compiler gap
-with a fail-closed LLVM IR lifter. Start with `kernel/arch/arm64/watchdog.c` as
-Pilot 1. Expand across `arm64` drivers, Ring 0 core, and Ring 3 servers. Also
-cover user space targeting compatibility with interfaces from POSIX.1-2024
-({need}`WDR_0017`, {need}`ADR_0063`, {need}`BDR_0003`).
+with the fail-closed `tools/llvm-lean/` LLVM IR lifter.
+
+Planned rollout phases (converted into specific tasks when each phase starts):
+
+1. **Phase 1 — Pilot 1 (complete):** `kernel/arch/arm64/watchdog.c` validates
+   the full four-layer pipeline from canonical hardware constants through
+   zero-`sorry` refinement proofs, LLVM IR equivalence proofs, and QEMU `-M
+   raspi4b` differential vectors.
+2. **Phase 2 — Hardware drivers and architecture HAL:** Expand to additional
+   `arm64` drivers (PL011 UART, Generic Timer, GIC-400 interrupt routing,
+   VMSAv8-64 page-table builders, and BCM2711 mailbox routines) and `x86-64`
+   low-level boundaries.
+3. **Phase 3 — Ring 0 microkernel invariants:** Verify core freestanding
+   algorithms in `kernel/core/` (priority scheduling, synchronous IPC bounds,
+   `W^X` virtual memory rules, and capability checks) while keeping the Ring 0
+   microkernel boundary strict (`CNV_0007`).
+4. **Phase 4 — Ring 3 servers, `libc`, and utilities:** Expand into
+   `formal/Design/Servers/`, `formal/Design/Libc/`, and `formal/Design/Bin/` for
+   IPC state machines, USB and network parsers, and `libc` routines. Cover
+   user-space components targeting compatibility with interfaces from
+   POSIX.1-2024 ({need}`WDR_0017`, {need}`ADR_0063`, {need}`ADR_0064`,
+   {need}`ADR_0065`, {need}`BDR_0003`).
 ```

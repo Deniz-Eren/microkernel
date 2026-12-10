@@ -3,7 +3,7 @@
 
 import Common.Trace
 import Design.Kernel.Arch.Arm64.WatchdogSpec
-import Design.Kernel.Arch.Arm64.Watchdog
+import Design.Kernel.Arch.Arm64.WatchdogModel
 import Design.Kernel.Arch.Arm64.WatchdogProof
 import Design.Kernel.Arch.Arm64.WatchdogIRProof
 
