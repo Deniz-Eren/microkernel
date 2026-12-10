@@ -141,11 +141,13 @@ def elf_has_covmap(path: Path) -> bool:
 
 
 def discover_cov_objects(build_dir: Path) -> list[Path]:
-    """Find kernel.elf and Ring 3 ELF binaries carrying __llvm_covmap."""
+    """Find kernel-test.elf/kernel.elf and Ring 3 ELFs with __llvm_covmap."""
     found: list[Path] = []
-    kernel_elf = build_dir / "kernel.elf"
-    if kernel_elf.is_file() and elf_has_covmap(kernel_elf):
-        found.append(kernel_elf)
+    for kname in ("kernel-test.elf", "kernel.elf"):
+        kernel_elf = build_dir / kname
+        if kernel_elf.is_file() and elf_has_covmap(kernel_elf):
+            found.append(kernel_elf)
+            break
 
     skip_suffixes = {".o", ".a", ".d", ".cmake", ".ninja", ".txt", ".json"}
     for subdir in ("servers", "bin", "tests"):

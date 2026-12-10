@@ -163,11 +163,13 @@ the kernel W^X `mprotect` rule ({need}`SWR_PROC_0013`).
 :tags: integration
 :verifies: SWR_PROC_0014
 
-The QEMU test `boot.arm64` (`tests/boot/test_arm64_boot.py`) boots the `arm64`
-kernel on `raspi4b`. `EL1` kernel threads alternate through `sys_sched_yield()`.
-A blocked thread forces preemption switches through `sched_unblock()`. The
-monotonic clock tracks four `CNTP` ticks. Two threads keep distinct `q0..q31`
-patterns and `FPCR` bits across context switches ({need}`SWR_PROC_0014`).
+The QEMU test `boot.arm64` (`tests/boot/test_arm64_boot.py`) runs shared Ring 3
+verification binaries on `raspi4b` with full `x86-64` parity. `smptest`
+(`tests/smptest/test_sched_prio.c`) verifies `sched_yield()` alternation and
+priority-200 preemption over priority-100 threads. `timetest` verifies
+`CLOCK_MONOTONIC` and `clock_nanosleep`, while `simdtest`
+(`tests/simdtest/arch/arm64/test_simd.c`) verifies `NEON` `q0..q31` and `FPCR`
+preemptive thread isolation ({need}`SWR_PROC_0014`).
 ```
 
 ```{ver} Test of arm64 EL0 entry, svc #0 syscalls, and bootfs load

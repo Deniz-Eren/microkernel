@@ -13,8 +13,13 @@
 
 #include <stddef.h>
 #include <stdint.h>
+#include <sys/intr.h>
+#include <sys/signal.h>
 #include <kernel/arch.h>
 #include <kernel/console.h>
+#include <kernel/cov.h>
+#include <kernel/kheap.h>
+#include <kernel/panic.h>
 #include <kernel/printk.h>
 #include <kernel/sched.h>
 #include <kernel/signal.h>
@@ -24,6 +29,7 @@
 #include <kernel/trapframe.h>
 #include <kernel/intr.h>
 #include <kernel/vmm.h>
+#include "core/channel.h"
 #include "arm64.h"
 
 /* ESR_EL1 exception classes and data-abort ISS fields (ARM_ARM D19.2.39). */
@@ -373,4 +379,162 @@ void arch_cpu_halt(void) {
     for (;;) {
         __asm__ volatile("wfi");
     }
+}
+
+static pcb_t *arm64_spawn_server(const char *name) {
+    pcb_t *p = proc_spawn_bootfs(name, 100);
+    if (!p) {
+        printk("!!! system halted arm64 %s spawn failed\n", name);
+        arch_cpu_halt();
+    }
+    return p;
+}
+
+static void arm64_spawn_and_wait_exit(const char *name, int expect_exit) {
+    pcb_t *p = proc_spawn_bootfs(name, 100);
+    if (!p) {
+        printk("!!! system halted arm64 spawn failed: %s\n", name);
+        arch_cpu_halt();
+    }
+    while (p->state == PROC_ALIVE) {
+        sys_sched_yield();
+    }
+    if (p->state != PROC_ZOMBIE || p->exit_code != expect_exit) {
+        printk("!!! system halted arm64 %s exited %d\n", name, p->exit_code);
+        arch_cpu_halt();
+    }
+}
+
+static void arm64_spawn_and_wait(const char *name) {
+    arm64_spawn_and_wait_exit(name, 0);
+}
+
+static void arm64_userland_init_thread(uint64_t arg) {
+    (void)arg;
+    for (;;) {
+        channel_t *name_svc = channel_get(1);
+        if (name_svc != NULL && name_svc->owner_pid == 1u) {
+            break;
+        }
+        sys_sched_yield();
+    }
+    printk("[OK] arm64 sysproc owns PID 1 and channel 1\n");
+
+    /* BCM2711 UART0 (PL011) at 0xFE201000: GIC-400 SPI 121 -> INTID 153. */
+    const char *tty_argv[] = {"ttyserv", "-p", "0xFE201000", "-i", "153"};
+    pcb_t *tty =
+        proc_spawn_bootfs_ex("ttyserv", tty_argv, 5, 105, CAP_SYS_INTR, 0);
+    if (!tty) {
+        printk("!!! system halted arm64 ttyserv spawn failed\n");
+        arch_cpu_halt();
+    }
+
+    arm64_spawn_server("pipeserv");
+    arm64_spawn_server("sockserv");
+    if (!proc_spawn_bootfs_ex("vfsserv", NULL, 0, 100, 0, 1)) {
+        printk("!!! system halted arm64 vfsserv spawn failed\n");
+        arch_cpu_halt();
+    }
+    arm64_spawn_server("ipcserv");
+
+    /* BCM2711 System Timer match 3 at 0xFE003000: SPI 67 -> INTID 99. */
+    const char *rtc_argv[] = {"rtcdrv", "-i", "99"};
+    pcb_t *drv =
+        proc_spawn_bootfs_ex("rtcdrv", rtc_argv, 3, 100, CAP_SYS_INTR, 0);
+    if (!drv) {
+        printk("!!! system halted arm64 rtcdrv spawn failed\n");
+        arch_cpu_halt();
+    }
+
+    /* BCM2711 EMMC2/SDHCI at 0xFE340000: GIC-400 SPI 126 -> INTID 158. */
+    pcb_t *blk = proc_spawn_bootfs_ex("blkdrv", NULL, 0, 102, CAP_SYS_INTR, 0);
+    if (!blk) {
+        printk("!!! system halted arm64 blkdrv spawn failed\n");
+        arch_cpu_halt();
+    }
+
+    /* BCM2711 DWC2 at 0xFE980000: GIC-400 SPI 73 -> INTID 105. */
+    pcb_t *net = proc_spawn_bootfs_ex("netserv", NULL, 0, 101, CAP_SYS_INTR, 0);
+    if (!net) {
+        printk("!!! system halted arm64 netserv spawn failed\n");
+        arch_cpu_halt();
+    }
+
+    if (kstrstr(arch_boot_cmdline(), "init=sh") != NULL) {
+        printk("[OK] interactive boot mode (init=sh): spawning /boot/sh\n");
+        arm64_spawn_server("sh");
+        thread_exit_current(0);
+    }
+
+#ifndef MICROKERNEL_COVERAGE
+    arm64_spawn_and_wait("el0test");
+#endif
+    arm64_spawn_and_wait("heaptest");
+    arm64_spawn_and_wait("mathtest");
+    arm64_spawn_and_wait("simdtest");
+    arm64_spawn_and_wait("ipccli");
+    arm64_spawn_and_wait("drvtest");
+    arm64_spawn_and_wait("vfstest");
+    arm64_spawn_and_wait("socktest");
+    arm64_spawn_and_wait("usbtest");
+    arm64_spawn_and_wait("smptest");
+    arm64_spawn_and_wait("blktest");
+    arm64_spawn_and_wait("ext2test");
+    arm64_spawn_and_wait("nettest");
+    arm64_spawn_and_wait("sshtest");
+    arm64_spawn_and_wait("zlibtest");
+    arm64_spawn_and_wait("openssltest");
+    arm64_spawn_and_wait("tztest");
+    arm64_spawn_and_wait("tartest");
+    arm64_spawn_and_wait_exit("sigtest", 128 + SIGUSR2);
+    arm64_spawn_and_wait("proctest");
+    arm64_spawn_and_wait("timetest");
+    arm64_spawn_and_wait("pthreadtest");
+    arm64_spawn_and_wait("forkpipetest");
+    arm64_spawn_and_wait("aiotest");
+    arm64_spawn_and_wait("canceltest");
+    arm64_spawn_and_wait("libctest");
+    arm64_spawn_and_wait("shmtest");
+    arm64_spawn_and_wait("ttytest");
+    arm64_spawn_and_wait("stdiotest");
+    arm64_spawn_and_wait("dlsoctest");
+    arm64_spawn_and_wait("dynlibctest");
+    arm64_spawn_and_wait("lddtest");
+    arm64_spawn_and_wait("shtest");
+    arm64_spawn_and_wait("utilstest");
+    arm64_spawn_and_wait("jobtest");
+    arm64_spawn_and_wait("stresstest");
+#ifdef MICROKERNEL_COVERAGE
+    cov_dump_kernel();
+    cov_emit_complete();
+#endif
+    thread_exit_current(0);
+}
+
+void arm64_boot_userland(void) {
+    pcb_t *sysproc = proc_spawn_bootfs("sysproc", 110);
+    if (!sysproc) {
+        panic("arm64 boot: sysproc spawn failed");
+    }
+    sysproc->caps |= CAP_SYS_INTR;
+    sched_activate();
+
+    pcb_t *init_proc = kzalloc(sizeof(pcb_t));
+    if (!init_proc) {
+        panic("arm64 boot: out of kernel memory for init thread");
+    }
+    init_proc->pid = proc_alloc_pid();
+    init_proc->pml4_phys = vmm_get_cr3();
+    tcb_t *t = thread_create_embryo(init_proc, 80);
+    if (!t) {
+        panic("arm64 boot: init thread_create_embryo failed");
+    }
+    uint64_t kernel_rsp;
+    (void)arch_thread_stack_init(
+        t->kstack_top, (uint64_t)arm64_kthread_trampoline, &kernel_rsp);
+    t->kernel_rsp = kernel_rsp;
+    uint64_t *frame = (uint64_t *)kernel_rsp;
+    frame[0] = (uint64_t)arm64_userland_init_thread;
+    frame[1] = 0;
+    sched_ready(t);
 }

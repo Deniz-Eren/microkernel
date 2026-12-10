@@ -134,7 +134,8 @@ TIDY_X64="run-clang-tidy -p build/x86-64 -quiet \$(find kernel libc servers"
 TIDY_X64="$TIDY_X64 bin tests -path '*/arch/arm64' -prune -o"
 TIDY_X64="$TIDY_X64 \( -name '*.c' -o -name '*.h' \) -print)"
 TIDY_ARM="run-clang-tidy -p build/arm64 -quiet \$(find kernel/arch/arm64"
-TIDY_ARM="$TIDY_ARM kernel/lib \( -name '*.c' -o -name '*.h' \))"
+TIDY_ARM="$TIDY_ARM kernel/lib tests/kernel/arch/arm64 tests/kernel/include"
+TIDY_ARM="$TIDY_ARM \( -name '*.c' -o -name '*.h' \))"
 "$ENV" bash -c "$TIDY_X64 && $TIDY_ARM" > "$LINT_LOG" 2>&1
 if grep -qE 'warning:|error:' "$LINT_LOG"; then
     echo "BUILD: FAIL (lint findings; log: $LINT_LOG)"

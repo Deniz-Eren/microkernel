@@ -571,6 +571,9 @@ file(GLOB KERNEL_CORE_SRCS CONFIGURE_DEPENDS
     ${CMAKE_SOURCE_DIR}/kernel/lib/*.c
     ${CMAKE_SOURCE_DIR}/kernel/arch/${MICROKERNEL_ARCH}/*.c
 )
+set(KERNEL_PROD_MAIN
+    "${CMAKE_SOURCE_DIR}/kernel/arch/${MICROKERNEL_ARCH}/main.c")
+list(REMOVE_ITEM KERNEL_CORE_SRCS "${KERNEL_PROD_MAIN}")
 if(MICROKERNEL_BUILD_USERLAND)
     file(GLOB KERNEL_CORE_GLOB CONFIGURE_DEPENDS
         ${CMAKE_SOURCE_DIR}/kernel/core/*.c)
@@ -583,8 +586,16 @@ else()
         list(APPEND KERNEL_CORE_SRCS ${CMAKE_SOURCE_DIR}/kernel/core/cov.c)
     endif()
 endif()
+file(GLOB KERNEL_TEST_SRCS CONFIGURE_DEPENDS
+    ${CMAKE_SOURCE_DIR}/tests/kernel/arch/${MICROKERNEL_ARCH}/*.c
+)
 if(MICROKERNEL_COVERAGE)
-    foreach(src IN LISTS KERNEL_CORE_SRCS)
+    set(KERNEL_COV_SRCS
+        ${KERNEL_CORE_SRCS}
+        ${KERNEL_PROD_MAIN}
+        ${KERNEL_TEST_SRCS}
+    )
+    foreach(src IN LISTS KERNEL_COV_SRCS)
         get_filename_component(fname "${src}" NAME)
         if(fname STREQUAL "cov.c")
             if(MICROKERNEL_BUILD_USERLAND)
@@ -605,27 +616,38 @@ endif()
 set(MICROKERNEL_FORMAL_BUILD_DIR "${CMAKE_SOURCE_DIR}/build/formal" CACHE PATH
     "Out-of-source Lean 4 formal build directory")
 
-add_executable(kernel.elf
-    ${KERNEL_CORE_SRCS}
-    ${MICROKERNEL_KERNEL_ASM_SRCS}
-)
-target_compile_options(kernel.elf PRIVATE ${KERNEL_CFLAGS})
-target_include_directories(kernel.elf PRIVATE
+set(KERNEL_COMMON_INCLUDES
     ${CMAKE_SOURCE_DIR}/kernel
     ${CMAKE_SOURCE_DIR}/kernel/include
     ${CMAKE_SOURCE_DIR}/kernel/arch/${MICROKERNEL_ARCH}
     ${CMAKE_SOURCE_DIR}/libc/include
     ${CMAKE_SOURCE_DIR}/libc/arch/${MICROKERNEL_ARCH}/include
-    ${MICROKERNEL_FORMAL_BUILD_DIR}/vectors
 )
-
-target_link_options(kernel.elf PRIVATE
+set(KERNEL_COMMON_LINK_OPTIONS
     -static
     --no-pie
     -T ${MICROKERNEL_KERNEL_LINKER_SCRIPT}
     --build-id=none
     -z max-page-size=0x1000
 )
+
+# Shared unmodified Ring 0 object files linked identically into both production
+# kernel.elf and verification kernel-test.elf (ADR_0066).
+add_library(kernel_objs OBJECT
+    ${KERNEL_CORE_SRCS}
+    ${MICROKERNEL_KERNEL_ASM_SRCS}
+)
+target_compile_options(kernel_objs PRIVATE ${KERNEL_CFLAGS})
+target_include_directories(kernel_objs PRIVATE ${KERNEL_COMMON_INCLUDES})
+add_dependencies(kernel_objs install_headers)
+
+add_executable(kernel.elf
+    $<TARGET_OBJECTS:kernel_objs>
+    ${KERNEL_PROD_MAIN}
+)
+target_compile_options(kernel.elf PRIVATE ${KERNEL_CFLAGS})
+target_include_directories(kernel.elf PRIVATE ${KERNEL_COMMON_INCLUDES})
+target_link_options(kernel.elf PRIVATE ${KERNEL_COMMON_LINK_OPTIONS})
 set_target_properties(kernel.elf PROPERTIES
     LINK_DEPENDS ${MICROKERNEL_KERNEL_LINKER_SCRIPT}
 )
@@ -635,6 +657,22 @@ add_dependencies(kernel.elf install_headers)
 if(MICROKERNEL_COVERAGE AND NOT MICROKERNEL_BUILD_USERLAND)
     target_compile_definitions(kernel.elf PRIVATE MICROKERNEL_COV_KERNEL_ONLY=1)
 endif()
+
+add_executable(kernel-test.elf
+    $<TARGET_OBJECTS:kernel_objs>
+    ${KERNEL_TEST_SRCS}
+)
+target_compile_options(kernel-test.elf PRIVATE ${KERNEL_CFLAGS})
+target_include_directories(kernel-test.elf PRIVATE
+    ${KERNEL_COMMON_INCLUDES}
+    ${CMAKE_SOURCE_DIR}/tests/kernel/include
+    ${MICROKERNEL_FORMAL_BUILD_DIR}/vectors
+)
+target_link_options(kernel-test.elf PRIVATE ${KERNEL_COMMON_LINK_OPTIONS})
+set_target_properties(kernel-test.elf PROPERTIES
+    LINK_DEPENDS ${MICROKERNEL_KERNEL_LINKER_SCRIPT}
+)
+add_dependencies(kernel-test.elf install_headers)
 
 #------------------------------------------------------------------------------
 # Stage 4: bootable ISO via grub-mkrescue
@@ -651,7 +689,22 @@ add_custom_target(iso ALL
     COMMAND grub-mkrescue -o ${CMAKE_BINARY_DIR}/microkernel.iso
             ${CMAKE_BINARY_DIR}/iso
     DEPENDS kernel.elf boot_tar
-    COMMENT "Stage 4: building bootable ISO"
+    COMMENT "Stage 4: building production bootable ISO"
+    VERBATIM
+)
+add_custom_target(iso_test ALL
+    COMMAND ${CMAKE_COMMAND} -E make_directory
+            ${CMAKE_BINARY_DIR}/iso-test/boot/grub
+    COMMAND ${CMAKE_COMMAND} -E copy ${CMAKE_SOURCE_DIR}/iso/boot/grub/grub.cfg
+            ${CMAKE_BINARY_DIR}/iso-test/boot/grub/grub.cfg
+    COMMAND ${CMAKE_COMMAND} -E copy ${CMAKE_BINARY_DIR}/kernel-test.elf
+            ${CMAKE_BINARY_DIR}/iso-test/boot/kernel.elf
+    COMMAND ${CMAKE_COMMAND} -E copy ${CMAKE_BINARY_DIR}/boot.tar
+            ${CMAKE_BINARY_DIR}/iso-test/boot/boot.tar
+    COMMAND grub-mkrescue -o ${CMAKE_BINARY_DIR}/microkernel-test.iso
+            ${CMAKE_BINARY_DIR}/iso-test
+    DEPENDS kernel-test.elf boot_tar
+    COMMENT "Stage 4: building Ring 0 verification bootable ISO"
     VERBATIM
 )
 endif() # MICROKERNEL_BUILD_USERLAND AND x86-64
@@ -1045,7 +1098,7 @@ if(MICROKERNEL_ARCH STREQUAL "arm64" AND MICROKERNEL_BUILD_USERLAND
         COMMAND
             "${Python3_EXECUTABLE}"
             "${CMAKE_SOURCE_DIR}/tests/boot/test_arm64_boot.py"
-            --kernel "${CMAKE_BINARY_DIR}/kernel.elf"
+            --kernel "${CMAKE_BINARY_DIR}/kernel-test.elf"
             --qemu qemu-system-aarch64
             --timeout 1400
         WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}"

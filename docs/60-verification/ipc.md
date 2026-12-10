@@ -257,14 +257,13 @@ EP0 stall path. The board adapter and the server entry point compile into the
 :tags: integration
 :verifies: SWR_IPC_0020
 
-CTest `boot.arm64` (`tests/boot/test_arm64_boot.py`) boots the `arm64` kernel on
-`raspi4b`. `EL1` kernel threads do a `MsgSend`, `MsgReceive`, and `MsgReply`
-round trip between private `VMM_USER` address spaces. The threads copy
-scatter-gather `IOV` segments through `ReadMsgV` and `WriteMsgV`, check the
-priority inheritance boost and restore, and wake a receive with a pulse. A
-`FUTEX_WAIT` blocks until a peer stores the word and calls `FUTEX_WAKE`. The
-verdicts also cover `-EFAULT` on invalid and read-only user pointers
-({need}`SWR_IPC_0020`).
+Both `boot.arm64` (`tests/boot/test_arm64_boot.py`) and `x86-64` QEMU runs start
+`ipccli` (`tests/ipccli/test_ipc_edge.c`). Ring 3 threads perform `SendMsg`,
+`ReceiveMsg`, and `ReplyMsg` round trips with `ReadMsgV` and `WriteMsgV`
+scatter-gather segments. They also check priority inheritance boost and restore
+via `ThreadGetCtx` and `SendPulse` delivery. Direct `SYS_FUTEX` checks cover
+`-EAGAIN`, `-EFAULT`, and matched wait and wake, alongside `-EFAULT` on invalid
+and read-only IPC buffers ({need}`SWR_IPC_0020`).
 ```
 
 ```{ver} Test of ttyserv raw-mode timing, flow control, and output processing

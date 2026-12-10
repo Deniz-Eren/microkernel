@@ -81,9 +81,15 @@ extern const uint8_t arm64_vectors[];
 /* vectors.S: shared Ring 3 resume path; sp points at the trapframe. */
 void arm64_eret_user(void);
 
-/* switch.S: NEON/FP image save/restore (q0..q31 + fpcr/fpsr, 528 bytes). */
+/* switch.S: NEON/FP image save/restore (q0..q31 + fpcr/fpsr, 528 bytes) and EL1
+ * kernel-thread trampoline. */
 void arm64_fpu_save(uint8_t *area);
 void arm64_fpu_restore(const uint8_t *area);
+void arm64_kthread_trampoline(void);
+
+/* arch.c: spawn PID 1 sysproc, Ring 3 servers, and either /boot/sh (init=sh) or
+ * the Ring 3 verification suite. */
+void arm64_boot_userland(void);
 
 /* boot.S: boot page-table builder and MMU enable primitive (identity-linked
  * boot code; not called from C). */

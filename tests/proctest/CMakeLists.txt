@@ -7,5 +7,5 @@
 # SPDX-License-Identifier: MIT
 #
 
-microkernel_add_user_executable(proctest main.c)
+microkernel_add_user_executable(proctest main.c test_pmm_kheap.c)
 microkernel_add_user_executable(procchild child.c)

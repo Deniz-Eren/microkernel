@@ -21,6 +21,30 @@ initial IDs or links.
 :columns: id; title; status; traces as "Traces to"; traces_back as "Traced by"
 ```
 
+### TSK_0274 — Symmetric kernel-test.elf and Ring 3 test parity
+
+```{task} Symmetric kernel-test.elf and Ring 3 test parity
+---
+id: TSK_0274
+status: done
+traces: >
+  RDM_0014, ADR_0066, VER_BOOT_0008, VER_BOOT_0014, VER_MEM_0001, VER_MEM_0002,
+  VER_MEM_0005, VER_PROC_0012, VER_IPC_0017
+---
+
+Split Ring 0 compilation into shared `kernel_objs`, production
+`build/<arch>/kernel.elf`, and verification `build/<arch>/kernel-test.elf` on
+both `x86-64` and `arm64` (`ADR_0066`). Place all test `.c` files under `tests/`
+and architecture-specific tests under `arch/<arch>/`. Add shared Ring 3 parity
+tests (`tests/proctest/test_pmm_kheap.c`, `tests/ipccli/test_ipc_edge.c`,
+`tests/smptest/test_sched_prio.c`). Retire eight redundant bring-up tests from
+`kernel/arch/arm64/main.c` and remove `kernel/arch/arm64/selftest.S`. Add
+`tests/kernel/arch/x86-64/test_wx.c` and fix huge-page splits and PTE walks in
+`kernel/arch/x86-64/vmm.c`. Move `arm64` `W^X` and watchdog tests into
+`tests/kernel/arch/arm64/` and replay Lean `Common.MemEvent` traces in QEMU
+(`test_watchdog_lean.c`).
+```
+
 ### TSK_0273 — Restructure docs/formal indexes and split formal/ libraries
 
 ```{task} Restructure docs/formal indexes and split formal/ libraries

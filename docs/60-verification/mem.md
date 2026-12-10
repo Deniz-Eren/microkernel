@@ -9,11 +9,12 @@ protection, and safe user memory copies.
 :tags: integration
 :verifies: SYS_MEM_0001, SWR_MEM_0001, SWR_MEM_0002, SWR_MEM_0003
 
-The QEMU test harness `tests/test_runner.py` operates with `-cpu
-qemu64,+smap,+smep`. This test makes sure that the kernel initializes the PMM
-and VMM. It also makes sure that the kernel makes safe user copies across
-address spaces during IPC and signal delivery ({need}`SYS_MEM_0001`,
-{need}`SWR_MEM_0001`, {need}`SWR_MEM_0002`, {need}`SWR_MEM_0003`).
+The QEMU test harness `tests/test_runner.py` boots `microkernel-test.iso`
+(`kernel-test.elf`) with `-cpu max`. `tests/kernel/arch/x86-64/test_wx.c`
+verifies `CR3` kernel image, `kheap`, and HHDM W^X PTE permissions. Ring 3 tests
+verify PMM initialization and safe user copies across address spaces during IPC
+and signal delivery ({need}`SYS_MEM_0001`, {need}`SWR_MEM_0001`,
+{need}`SWR_MEM_0002`, {need}`SWR_MEM_0003`).
 ```
 
 ```{ver} Test of VMMap, VMUnmap, VMCloneCow, W^X, and <sys/mman.h>
@@ -22,9 +23,11 @@ address spaces during IPC and signal delivery ({need}`SYS_MEM_0001`,
 :tags: integration
 :verifies: SWR_MEM_0004
 
-The QEMU test harness `tests/test_runner.py` starts `proctest` and `procchild`.
-These tests do a check of `mmap`, `mprotect`, `msync`, `munmap`, and
-`VMCloneCow` page faults, and make sure that the kernel rejects W^X mappings.
+The QEMU test harness starts `proctest` (`tests/proctest/main.c`,
+`tests/proctest/test_pmm_kheap.c`) and `procchild` on both `x86-64` and `arm64`.
+These tests verify `mmap`, `mprotect`, `msync`, `munmap`, `VMCloneCow` page
+faults, and W^X rejection. They also verify direct PMM 4 KiB frame reclamation
+via `SysStats`, unprivileged `DMAAlloc` `-EPERM`, and `kheap` free-list reuse.
 CTest `posix.headers` (`tests/posix/test_headers.py`) compiles `<sys/mman.h>`
 independently ({need}`SWR_MEM_0004`).
 ```
@@ -61,8 +64,9 @@ check of option macros ({need}`SWR_MEM_0005`).
 :tags: integration
 :verifies: SWR_MEM_0009
 
-CTest `boot.arm64` (`tests/boot/test_arm64_boot.py`) boots the arm64 kernel in
-QEMU `-M raspi4b`. It matches the higher-half, W^X, `TTBR0_EL1`, and
-copy-on-write markers and fails on kernel faults or timeouts
-({need}`SWR_MEM_0009`).
+CTest `boot.arm64` (`tests/boot/test_arm64_boot.py`) boots `kernel-test.elf` in
+QEMU `-M raspi4b`. `tests/kernel/arch/arm64/test_wx.c` checks higher-half
+execution and `TTBR1_EL1` W^X PTE bits across `.text`, `.rodata`, `.data`,
+`kheap`, HHDM, and MMIO. Ring 3 `proctest` verifies `TTBR0_EL1` and
+copy-on-write isolation ({need}`SWR_MEM_0009`).
 ```

@@ -2,10 +2,12 @@
 # SPDX-License-Identifier: MIT
 # Ordered regex expectations for headless QEMU serial test runs.
 \[OK\] CPU x86-64-v3 verified: XSAVE=.* bytes XCR0=0x
+\[OK\] x86-64 W\^X kernel page tables verified
 \[OK\] PMM/VMM/APIC initialized
 \[OK\] SMP online: 2 CPUs ready
 ACPI MADT discovered IOAPIC @ 0x
 name resolved /dev/echo
+IPC PI boost/restore, EFAULT, pulse, and futex edge cases verified
 sigaction rejects SIGKILL and SIGSTOP with EINVAL
 errno thread-local and preserved across success
 signal handler entered
@@ -34,6 +36,8 @@ popen/pclose reader and writer pipes verified
 SIGSTOP parked the child and waitid\(WSTOPPED\) reported it
 SIGCONT resumed the child and waitid\(WCONTINUED\) reported it
 SIGKILL terminated the resumed child
+PMM 4 KiB frame alloc, COW refcount, and reclamation verified
+kheap alloc and free-list reuse verified
 rtcdrv granted Ring 3 IOPL=3
 rtcdrv configured CMOS port=0x70 gsi=8
 rtcdrv handled 3 hardware IRQ 8 events via IPC
@@ -247,6 +251,7 @@ SMP multi-core atomic ping-pong
 SMP concurrent futex, mutex, condvar, and sem
 SMP concurrent PMM, VMM, TLB shootdown, and COW
 SMP concurrent IPC and XSAVE/FMA isolation
+sched_yield alternation and priority preemption verified
 <sys/select\.h> select, pselect, multi-server FDs, and sigmask
 cross-subsystem stress \(sh, VFS, pipes, TTY, sockets, SHM,
 zero PMM frame, FD, SHM, pipe, VFS, and socket handle leaks

@@ -22,9 +22,14 @@ you know the core layout rules.
   `build/formal/vectors/` (`WDR_0017`, `ADR_0063`, `ADR_0064`, `ADR_0065`).
 - Key build outputs stay in symmetric `build/<arch>/` trees (`build/x86-64/` and
   `build/arm64/`):
-  - Kernel ELF: `build/x86-64/kernel.elf` and `build/arm64/kernel.elf`
-  - Boot archive and ISO: `build/x86-64/boot.tar`,
-    `build/x86-64/microkernel.iso`
+  - Kernel ELFs: production `build/x86-64/kernel.elf` and
+    `build/arm64/kernel.elf`, plus Ring 0 verification kernels
+    `build/x86-64/kernel-test.elf` and `build/arm64/kernel-test.elf` linked from
+    the same unmodified `kernel_objs` (`ADR_0066`, test sources under
+    `tests/kernel/arch/<arch>/`)
+  - Boot archive and ISOs: `build/x86-64/boot.tar`,
+    `build/x86-64/microkernel.iso` (production), and
+    `build/x86-64/microkernel-test.iso` (Ring 0 verification)
   - Dynamic linker and C library: `build/x86-64/ld.so`, `build/x86-64/libc.so`,
     `build/x86-64/sysroot/usr/lib/libc.a`
   - Shared port libraries: `build/x86-64/libz.so.1`,

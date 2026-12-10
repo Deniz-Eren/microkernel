@@ -225,7 +225,7 @@ registered trademark of the Institute of Electrical and Electronic Engineers,
 Inc.
 
 For exact directory layout, traceability mechanics, QEMU differential rules, and
-the LLVM IR lifter contract, refer to [Formal Verification
-Specification](../60-verification/formal-verification.md), {need}`WDR_0017`,
-{need}`ADR_0063`, {need}`ADR_0064`, and {need}`ADR_0065`. For planned rollout
-phases, refer to [Roadmap](../records/ROADMAP.md).
+the lifter contract, refer to [Formal Verification
+Specification](../60-verification/formal-verification.md). Also refer to
+{need}`WDR_0017`, {need}`ADR_0063`, {need}`ADR_0064`, {need}`ADR_0065`,
+{need}`ADR_0066`, and [Roadmap](../records/ROADMAP.md).

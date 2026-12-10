@@ -7,7 +7,7 @@ do checks of serial output, and isolate errors. For debug commands, refer to the
 ## Testbed Architecture
 
 `scripts/env.sh test` starts `tests/test_runner.py` in the `microkernel-dev`
-Podman container. The harness boots `build/x86-64/microkernel.iso` with TCG
+Podman container. The harness boots `build/x86-64/microkernel-test.iso` with TCG
 software emulation and no host KVM dependency. It reads `COM1` serial output and
 does a check of each regex in `scripts/qemu-expects.txt`.
 
@@ -16,7 +16,8 @@ flowchart TD
     ENV["scripts/env.sh test (Podman microkernel-dev)"]
     RUNNER["tests/test_runner.py (Python harness)"]
     QEMU["qemu-system-x86_64 (-machine q35 -m 256M -smp 2 -cpu max)"]
-    ISO["build/x86-64/microkernel.iso (Multiboot2 + kernel.elf + boot.tar)"]
+    ISO["build/x86-64/microkernel-test.iso
+    (Multiboot2 + kernel-test.elf + boot.tar)"]
     BLK["build/x86-64/test-blk.img (2 MiB virtio-blk-pci disk)"]
     RING0["Ring 0 kernel (ACPI, LAPIC, IOAPIC, SMP, proc_spawn_init)"]
     RING3["Ring 3 servers and test executables (COM1 serial output)"]
@@ -46,22 +47,23 @@ then attaches that image as a modern `virtio-blk-pci` device
 The project has three QEMU boot modes:
 
 - **Automatic tests (`./scripts/env.sh test`):** This mode boots
-  `build/x86-64/microkernel.iso` with an empty command line. `proc_spawn_init()`
-  starts all Ring 3 servers and test executables.
+  `build/x86-64/microkernel-test.iso` (`kernel-test.elf`) with an empty command
+  line. Ring 0 checks run first, and `proc_spawn_init()` then starts all Ring 3
+  servers and test executables.
 - **Interactive shell (`./scripts/env.sh run`):** This mode boots
-  `build/x86-64/microkernel-shell.iso` with `init=sh` on `-serial mon:stdio`.
-  The kernel starts core servers and `/boot/sh`. For `arm64`, the mode boots
-  `build/arm64/kernel8.img` with a `raspi4b` DTB that carries `init=sh` in
-  `/chosen/bootargs` and `-initrd build/arm64/boot.tar`. The container
-  `qemu-system-aarch64` build ships no HMP monitor, so a mux `stdio` chardev
-  carries the `Ctrl-A X` escape.
+  `build/x86-64/microkernel-shell.iso` (production `kernel.elf`) with `init=sh`
+  on `-serial mon:stdio`. The kernel starts core servers and `/boot/sh`. For
+  `arm64`, the mode boots production `build/arm64/kernel8.img` (`kernel.elf`)
+  with a `raspi4b` DTB that carries `init=sh` in `/chosen/bootargs` and `-initrd
+  build/arm64/boot.tar`. The container `qemu-system-aarch64` build ships no HMP
+  monitor, so a mux `stdio` chardev carries the `Ctrl-A X` escape.
 - **Coverage mode (`./scripts/env.sh coverage`):** This mode boots
-  `build/x86-64-cov/microkernel.iso` with `--cov-out` and `--wait-cov`. The
+  `build/x86-64-cov/microkernel-test.iso` with `--cov-out` and `--wait-cov`. The
   harness parses base64 `.profraw` frames until `@@COV_COMPLETE@@`. For `arm64`,
-  the mode boots `build/arm64-cov/kernel.elf` on `-M raspi4b` and runs the full
-  instrumented Ring 3 suite under TCG. The stresstest `COV_OP_DUMP_ALL` flush
-  emits every Ring 3 profile and the kernel profile. The instrumented `arm64`
-  boot takes roughly two to three hours.
+  the mode boots `build/arm64-cov/kernel-test.elf` on `-M raspi4b` and runs the
+  full instrumented Ring 3 suite under TCG. The stresstest `COV_OP_DUMP_ALL`
+  flush emits every Ring 3 profile and the kernel profile. The instrumented
+  `arm64` boot takes roughly two to three hours.
 
 ## Server and Test Priority Scheduling
 
@@ -104,7 +106,8 @@ These symptoms show the first diagnostic step:
 
 - **`!!! kernel exception` or `PANIC:`:** This output shows a Ring 0 fault, an
   incorrect pointer, or a broken rule. `llvm-addr2line` maps `rip` to source
-  lines in `build/x86-64/kernel.elf`.
+  lines in `build/x86-64/kernel-test.elf` (or `kernel.elf` for production
+  boots).
 - **`[FAIL]` line from a Ring 3 test:** This output shows a user-space assertion
   error or a syscall interface mismatch. The test source and the related `libc`
   or kernel syscall show the cause.
@@ -121,14 +124,16 @@ When the serial output alone does not show the cause of an error, the
 `qemu-debug` skill (`docs/skills/qemu-debug/SKILL.md`) gives the full debug
 procedure. That skill shows how to examine live CPU registers through a QEMU
 Unix monitor socket. It also shows how to map kernel addresses and ticket
-spinlocks to `build/x86-64/kernel.elf` and add temporary rule traps safely.
+spinlocks to `build/x86-64/kernel-test.elf` (or `kernel.elf`) and add temporary
+rule traps safely.
 
 ## arm64 Boot Test Harness
 
 CTest `boot.arm64` (`tests/boot/test_arm64_boot.py`) in `build/arm64/` boots
-`build/arm64/kernel.elf` from the symmetric `arm64` CMake tree. The container
-image builds a minimal upstream QEMU `aarch64-softmmu` because the Debian
-`qemu-system-x86` package lacks the raspi4b machine. The test starts
-`qemu-system-aarch64` with `-M raspi4b` and `-serial stdio` and matches an
-ordered list of anchored serial expectations. It exits as soon as every pattern
-matches, and it fails on kernel faults or timeouts.
+`build/arm64/kernel-test.elf` (`kernel-test.img`) from the symmetric `arm64`
+CMake tree. Production boots and persistence CTests use `build/arm64/kernel.elf`
+(`kernel8.img`). The container image builds a minimal upstream QEMU
+`aarch64-softmmu` because the Debian `qemu-system-x86` package lacks the raspi4b
+machine. The test starts `qemu-system-aarch64` with `-M raspi4b` and `-serial
+stdio` and matches an ordered list of anchored serial expectations. It exits as
+soon as every pattern matches, and it fails on kernel faults or timeouts.

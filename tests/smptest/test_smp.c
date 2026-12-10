@@ -363,5 +363,9 @@ int main(void) {
     if (test_ipc_and_simd_smp() != 0) {
         return 1;
     }
+    extern int test_sched_yield_and_prio_preempt(void);
+    if (test_sched_yield_and_prio_preempt() != 0) {
+        return 1;
+    }
     return 0;
 }

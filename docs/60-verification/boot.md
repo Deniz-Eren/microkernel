@@ -99,11 +99,12 @@ evaluation, the failure reports, and the `tools/hil/hil.py` exit codes
 :tags: integration
 :verifies: SWR_BOOT_0009, SWR_MEM_0008
 
-CTest `boot.arm64` (`tests/boot/test_arm64_boot.py`) boots a raw `kernel8.img`
-and a device tree blob in QEMU `-M raspi4b`. It matches the higher-half, W^X,
-DTB discovery, PMM frame, kernel heap, `TTBR0_EL1`, and copy-on-write markers
-and fails on kernel faults or timeouts ({need}`SWR_BOOT_0009`,
-{need}`SWR_MEM_0008`).
+CTest `boot.arm64` (`tests/boot/test_arm64_boot.py`) boots `kernel-test.elf`
+(`kernel-test.img`) and a device tree blob in QEMU `-M raspi4b`. It verifies DTB
+RAM and initrd discovery plus higher-half W^X PTE maps
+(`tests/kernel/arch/arm64/`). Ring 3 `proctest`
+(`tests/proctest/test_pmm_kheap.c`) verifies direct PMM frame reclamation, COW
+refcounts, and `kheap` reuse ({need}`SWR_BOOT_0009`, {need}`SWR_MEM_0008`).
 ```
 
 ```{ver} Test of the static arm64 libc runtime and Ring 3 tests in QEMU
@@ -191,12 +192,15 @@ every `-- manifest::` constant against `arm64-bcm2711-manifest.tsv`
 :tags: integration
 :verifies: SWR_BOOT_0012, SWR_BOOT_0014
 
-`formal/Design/Kernel/Arch/Arm64/WatchdogExportVectors.lean` executes the
-verified Lean 4 watchdog model and writes
+`formal/Design/Kernel/Arch/Arm64/WatchdogExportVectors.lean` executes
+`Design.Kernel.Arch.Arm64.WatchdogModel` and writes vectors plus
+`Common.MemEvent` traces to
 `build/formal/vectors/kernel/arch/arm64/watchdog_vectors.h`. During `boot.arm64`
-in QEMU `-M raspi4b`, `arm64_watchdog_self_test()` runs unmodified
-`arm64_watchdog_kick()` on all 8 vectors and checks `PM_WDOG` and `PM_RSTC`
-read-back state ({need}`SWR_BOOT_0012`, {need}`SWR_BOOT_0014`).
+in QEMU `-M raspi4b`, `build/arm64/kernel-test.elf` runs unmodified
+`arm64_watchdog_kick()` (`tests/kernel/arch/arm64/test_watchdog.c`) on all 8
+vectors. `tests/kernel/arch/arm64/test_watchdog_lean.c` also replays Lean's
+`MemEvent` traces and checks `PM_WDOG` and `PM_RSTC` read-back state
+({need}`SWR_BOOT_0012`, {need}`SWR_BOOT_0014`).
 ```
 
 ```{ver} Lean 4 LLVM IR equivalence proof for compiled arm64 watchdog.c

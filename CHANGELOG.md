@@ -22,6 +22,19 @@ a Changelog](https://keepachangelog.com).
 
 ### Changed
 
+- Separated production `kernel.elf` from symmetric `kernel-test.elf` across
+  `x86-64` and `arm64` and achieved full Ring 3 test parity (`ADR_0066`,
+  `TSK_0274`). Compiled unmodified Ring 0 modules into shared `kernel_objs`,
+  moved Ring-0-only tests (`test_wx.c`, `test_watchdog.c`, and Lean 4 `MemEvent`
+  trace replay `test_watchdog_lean.c`) under `tests/kernel/arch/<arch>/`, and
+  retired the eight redundant bring-up self-tests plus
+  `kernel/arch/arm64/selftest.S` from production `kernel/arch/arm64/main.c`.
+  Added shared Ring 3 parity tests (`tests/proctest/test_pmm_kheap.c`,
+  `tests/ipccli/test_ipc_edge.c`, `tests/smptest/test_sched_prio.c`) covering
+  PMM reclamation, `kheap` reuse, IPC priority inheritance, IPC `EFAULT`,
+  `SendPulse`, `SYS_FUTEX`, and `sched_yield`/priority preemption on both
+  architectures, and fixed huge-page splitting and read-only PTE walks in
+  `kernel/arch/x86-64/vmm.c`.
 - Clarified formal verification methodology, Mermaid diagram rendering, and Lean
   model naming (`CNV_0008`, `RDM_0014`). Expanded
   `docs/00-overview/formal-verification.md` with manual-vs-automated

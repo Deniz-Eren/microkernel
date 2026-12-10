@@ -82,14 +82,15 @@ headers or host libraries in four steps:
 3. **User space:** CMake links Ring 3 servers (`servers/`), utilities (`bin/`),
    and test executables (`tests/`) against the sysroot and puts them into an
    uncompressed POSIX `ustar` archive (`build/x86-64/boot.tar`).
-4. **Kernel and ISO:** CMake links `build/<arch>/kernel.elf`. For `x86-64`,
-   `grub-mkrescue` puts `kernel.elf` and `boot.tar` into a bootable Multiboot2
-   ISO (`build/x86-64/microkernel.iso`).
+4. **Kernel and ISO:** CMake links production `build/<arch>/kernel.elf` and
+   verification `build/<arch>/kernel-test.elf` from the same `kernel_objs`
+   library. For `x86-64`, `grub-mkrescue` builds `build/x86-64/microkernel.iso`
+   (production) and `build/x86-64/microkernel-test.iso` (verification).
 
 ### 3. The Testbed (headless QEMU serial tests)
 
 **QEMU** (`x86-64` `q35`, Local APIC, IOAPIC, CMOS RTC) boots
-`build/x86-64/microkernel.iso` headless in the container with no KVM
+`build/x86-64/microkernel-test.iso` headless in the container with no KVM
 requirement. The Python harness (`tests/test_runner.py`) reads `COM1` serial
 output and makes sure that ordered `[OK]` patterns show. The test suite does
 tests for boot, W^X and COW page faults, IPC name lookup, and signals. It also
@@ -98,14 +99,15 @@ also does tests for `fork`, `execve`, `pipe2`, `ppoll`, `<aio.h>`, deferred
 cancellation, `<stdio.h>` mutexes, and Issue 8 C17 `libc`. A kernel panic or a
 missing pattern gives exit code 1.
 
-CTest `boot.arm64` in `build/arm64/` boots `build/arm64/kernel.elf` in QEMU `-M
-raspi4b` over `-serial stdio`. It checks the `EL1` boot, the GIC-400 dispatch,
-the timer tick, and the IPC round trip markers. It then loads the static
-`libc.a` runtime (`crt0.o`, `setjmp`, `fenv`, `math`) and verifies `heaptest`,
-`mathtest`, and `simdtest` at `EL0`. It also verifies the shared sysroot
-`libz.so.1`, `libcrypto.so.3`, and `libssl.so.3` libraries with the `zlibtest`
-and `openssltest` verdicts. It also verifies the shared sysroot `zic`, `zdump`,
-`tzselect`, and `tar` port binaries with the `tztest` and `tartest` verdicts.
+CTest `boot.arm64` in `build/arm64/` boots `build/arm64/kernel-test.elf` in QEMU
+`-M raspi4b` over `-serial stdio`. It checks the `EL1` boot, the GIC-400
+dispatch, the timer tick, and the IPC round trip markers. It then loads the
+static `libc.a` runtime (`crt0.o`, `setjmp`, `fenv`, `math`) and verifies
+`heaptest`, `mathtest`, and `simdtest` at `EL0`. It also verifies the shared
+sysroot `libz.so.1`, `libcrypto.so.3`, and `libssl.so.3` libraries with the
+`zlibtest` and `openssltest` verdicts. It also verifies the shared sysroot
+`zic`, `zdump`, `tzselect`, and `tar` port binaries with the `tztest` and
+`tartest` verdicts.
 
 The `arm64` boot also verifies the Ring 3 BCM2711 EMMC2/SDHCI storage stack.
 `blkdrv` probes the EMMC2 window (`0xFE340000`) over the GIC-400 SPI 126 (INTID

@@ -152,9 +152,11 @@ unmodified production C17 binary inside QEMU:
 - Each module's colocated `<Module>ExportVectors.lean` runs the verified Lean 4
   model on boundary, nominal, and adversarial inputs and writes deterministic
   test vectors into `build/formal/vectors/`.
-- For Ring 0 hardware drivers, the `arm64` QEMU `-M raspi4b` selftest runs the
-  unmodified C17 routines on those vectors and checks observable QEMU hardware
-  state.
+- For Ring 0 hardware drivers, `build/<arch>/kernel-test.elf` links the exact
+  same unmodified `kernel_objs` as production `kernel.elf` plus test files under
+  `tests/kernel/arch/<arch>/` ({need}`ADR_0066`). On `arm64`, QEMU `-M raspi4b`
+  runs unmodified `watchdog.c` (`test_watchdog.c`) and replays Lean `MemEvent`
+  traces (`test_watchdog_lean.c`) against emulated hardware.
 - For Ring 3 utilities, `libc`, and servers, QEMU test executables run the
   unmodified C17 binary on those vectors. They compare full outputs and exit
   codes.
@@ -211,10 +213,12 @@ target flags. It then translates the IR into Lean 4 definitions inside
    32` inputs with zero `sorry`.
 4. **QEMU Differential Execution:**
    `formal/Design/Kernel/Arch/Arm64/WatchdogExportVectors.lean` generates test
-   vectors covering `0`, `1`, `15`, `16`, and `0xFFFFFFFF` seconds into
-   `build/formal/vectors/kernel/arch/arm64/watchdog_vectors.h`. Unmodified
-   `watchdog.c` runs them in QEMU `-M raspi4b` and checks observable `PM_RSTC`
-   and `PM_WDOG` state.
+   vectors and `Common.MemEvent` traces covering `0`, `1`, `15`, `16`, and
+   `0xFFFFFFFF` seconds into
+   `build/formal/vectors/kernel/arch/arm64/watchdog_vectors.h`. Inside
+   `build/arm64/kernel-test.elf`, `tests/kernel/arch/arm64/test_watchdog.c` runs
+   unmodified `watchdog.c` and `test_watchdog_lean.c` replays Lean's `MemEvent`
+   traces in QEMU `-M raspi4b`, checking `PM_RSTC` and `PM_WDOG` state.
 5. **LLVM IR Equivalence Proof:** `tools/llvm-lean/` extracts
    `arm64_watchdog_kick` from `build/formal/ir/kernel/arch/arm64/watchdog.ll`
    into Lean 4. `formal/Design/Kernel/Arch/Arm64/WatchdogIRProof.lean` proves

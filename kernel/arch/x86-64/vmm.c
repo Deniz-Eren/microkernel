@@ -103,13 +103,19 @@ void vmm_tlb_shootdown_handler(void) {
 }
 
 /* Split a huge leaf entry into a child table of 512 smaller pages. */
-static uint64_t split_leaf_locked(uint64_t *table, uint64_t index, int level) {
+static uint64_t split_leaf_locked(uint64_t *table, uint64_t index, int level,
+                                  uint64_t userflag) {
     uint64_t leaf = table[index];
     if (!(leaf & VMM_PRESENT) || !(leaf & VMM_HUGE)) {
         return 0;
     }
-    uint64_t base_phys = leaf & PTE_ADDR_MASK;
-    uint64_t flags = leaf & ~(VMM_HUGE | 0xFFFULL);
+    uint64_t addr_mask =
+        (level == 1) ? 0x000FFFFFC0000000ULL : 0x000FFFFFFFE00000ULL;
+    uint64_t base_phys = leaf & addr_mask;
+    uint64_t flags = leaf & ~(PTE_ADDR_MASK | VMM_HUGE);
+    if (level == 1) {
+        flags |= VMM_HUGE;
+    }
     uint64_t child_size = (level == 1) ? (2ULL << 20) : PAGE_SIZE;
     uint64_t t_phys = pmm_alloc_frame();
     if (!t_phys) {
@@ -119,7 +125,8 @@ static uint64_t split_leaf_locked(uint64_t *table, uint64_t index, int level) {
     for (int i = 0; i < 512; i++) {
         t[i] = (base_phys + (uint64_t)i * child_size) | flags;
     }
-    table[index] = t_phys | (leaf & (0xFFFULL & ~VMM_HUGE));
+    table[index] =
+        t_phys | VMM_PRESENT | VMM_WRITE | (leaf & VMM_USER) | userflag;
     return t_phys;
 }
 
@@ -137,9 +144,9 @@ static uint64_t *walk_pml4_locked(uint64_t pml4_phys, uint64_t vaddr, int alloc,
 
     for (int l = 0; l < 3; l++) {
         uint64_t ent = levels[l][idxs[l]];
-        if (ent & VMM_HUGE) {
+        if (l >= 1 && (ent & VMM_HUGE)) {
             uint64_t t_phys =
-                split_leaf_locked(levels[l], idxs[l], l == 1 ? 1 : 2);
+                split_leaf_locked(levels[l], idxs[l], l, userflag);
             if (!t_phys) {
                 return NULL;
             }
@@ -206,12 +213,35 @@ static uint64_t unmap_page_to_locked(uint64_t pml4_phys, uint64_t vaddr) {
     return ent & PTE_ADDR_MASK;
 }
 
-static uint64_t get_pte_to_locked(uint64_t pml4_phys, uint64_t vaddr) {
-    uint64_t *pt = walk_pml4_locked(pml4_phys, vaddr, 0, 0);
-    if (!pt) {
-        return 0;
+static uint64_t get_pte_to_locked(uint64_t pml4_phys, uint64_t vaddr,
+                                  int *level_out) {
+    uint64_t *tbl = table_at(pml4_phys);
+    unsigned idxs[4] = {
+        (vaddr >> 39) & 0x1FF,
+        (vaddr >> 30) & 0x1FF,
+        (vaddr >> 21) & 0x1FF,
+        (vaddr >> 12) & 0x1FF,
+    };
+    for (int l = 0; l < 3; l++) {
+        uint64_t ent = tbl[idxs[l]];
+        if (!(ent & VMM_PRESENT)) {
+            if (level_out) {
+                *level_out = l;
+            }
+            return 0;
+        }
+        if (l >= 1 && (ent & VMM_HUGE)) {
+            if (level_out) {
+                *level_out = l;
+            }
+            return ent;
+        }
+        tbl = table_at(ent);
     }
-    return pt[(vaddr >> 12) & 0x1FF];
+    if (level_out) {
+        *level_out = 3;
+    }
+    return tbl[idxs[3]];
 }
 
 int vmm_map_page(uint64_t vaddr, uint64_t paddr, uint64_t flags) {
@@ -262,14 +292,14 @@ uint64_t vmm_get_phys(uint64_t vaddr) {
 
 uint64_t vmm_get_pte_to(uint64_t pml4_phys, uint64_t vaddr) {
     uint64_t lf = spin_lock_irqsave(&g_vmm_lock);
-    uint64_t pte = get_pte_to_locked(pml4_phys, vaddr);
+    uint64_t pte = get_pte_to_locked(pml4_phys, vaddr, NULL);
     spin_unlock_irqrestore(&g_vmm_lock, lf);
     return pte;
 }
 
 uint64_t vmm_get_flags_to(uint64_t pml4_phys, uint64_t vaddr) {
     uint64_t lf = spin_lock_irqsave(&g_vmm_lock);
-    uint64_t pte = get_pte_to_locked(pml4_phys, vaddr);
+    uint64_t pte = get_pte_to_locked(pml4_phys, vaddr, NULL);
     spin_unlock_irqrestore(&g_vmm_lock, lf);
     uint64_t flags = pte & (VMM_PRESENT | VMM_WRITE | VMM_USER | VMM_HUGE |
                             VMM_COW | VMM_SHARED | VMM_LOCKED | VMM_NX);
@@ -280,16 +310,20 @@ uint64_t vmm_get_flags_to(uint64_t pml4_phys, uint64_t vaddr) {
 }
 
 uint64_t vmm_get_phys_to(uint64_t pml4_phys, uint64_t vaddr) {
+    int level = 3;
     uint64_t lf = spin_lock_irqsave(&g_vmm_lock);
-    uint64_t ent = get_pte_to_locked(pml4_phys, vaddr);
+    uint64_t ent = get_pte_to_locked(pml4_phys, vaddr, &level);
     spin_unlock_irqrestore(&g_vmm_lock, lf);
     if (!(ent & VMM_PRESENT)) {
         return 0;
     }
-    if (ent & VMM_HUGE) {
-        return (ent & PTE_ADDR_MASK) + (vaddr & 0x1FFFFF);
+    if (level == 1) {
+        return (ent & 0x000FFFFFC0000000ULL) + (vaddr & 0x3FFFFFFFULL);
     }
-    return (ent & PTE_ADDR_MASK) + (vaddr & 0xFFF);
+    if (level == 2) {
+        return (ent & 0x000FFFFFFFE00000ULL) + (vaddr & 0x1FFFFFULL);
+    }
+    return (ent & PTE_ADDR_MASK) + (vaddr & 0xFFFULL);
 }
 
 /* Create a fresh user PML4 sharing the kernel's higher-half entries. */
@@ -427,7 +461,8 @@ int arch_vmm_protect_range(uint64_t pml4_phys, uint64_t va, uint64_t npages,
                            uint64_t want_flags, int want_write) {
     uint64_t lf = spin_lock_irqsave(&g_vmm_lock);
     for (uint64_t i = 0; i < npages; i++) {
-        if (!(get_pte_to_locked(pml4_phys, va + i * PAGE_SIZE) & VMM_PRESENT)) {
+        if (!(get_pte_to_locked(pml4_phys, va + i * PAGE_SIZE, NULL) &
+              VMM_PRESENT)) {
             spin_unlock_irqrestore(&g_vmm_lock, lf);
             return -ENOMEM;
         }
@@ -491,7 +526,7 @@ int arch_vmm_set_range_lock(uint64_t pml4_phys, uint64_t start, uint64_t end,
                             int lock) {
     uint64_t lf = spin_lock_irqsave(&g_vmm_lock);
     for (uint64_t pg = start; pg < end; pg += PAGE_SIZE) {
-        if (!(get_pte_to_locked(pml4_phys, pg) & VMM_PRESENT)) {
+        if (!(get_pte_to_locked(pml4_phys, pg, NULL) & VMM_PRESENT)) {
             spin_unlock_irqrestore(&g_vmm_lock, lf);
             return -ENOMEM;
         }

@@ -7,4 +7,4 @@
 # SPDX-License-Identifier: MIT
 #
 
-microkernel_add_user_executable(ipccli main.c)
+microkernel_add_user_executable(ipccli main.c test_ipc_edge.c)

@@ -123,13 +123,14 @@ case "${1:-shell}" in
         fi
         ensure_configured "$ARCH"
         if [ "$ARCH" = "x86-64" ]; then
-            crun cmake --build "$BUILD_DIR" --target iso "$@"
+            crun cmake --build "$BUILD_DIR" --target iso --target iso_test "$@"
         elif grep -q '^build boot_tar:' "$ROOT/$BUILD_DIR/build.ninja" \
             2>/dev/null; then
             crun cmake --build "$BUILD_DIR" --target kernel.elf \
-                --target boot_tar "$@"
+                --target kernel-test.elf --target boot_tar "$@"
         else
-            crun cmake --build "$BUILD_DIR" --target kernel.elf "$@"
+            crun cmake --build "$BUILD_DIR" --target kernel.elf \
+                --target kernel-test.elf "$@"
         fi
         ;;
     formal)
@@ -164,7 +165,8 @@ case "${1:-shell}" in
             crun run-clang-tidy -p "$BUILD_DIR" -quiet "$@"
         elif [ "$ARCH" = "arm64" ]; then
             crun bash -c 'run-clang-tidy -p build/arm64 -quiet \
-                $(find kernel/arch/arm64 kernel/lib \
+                $(find kernel/arch/arm64 kernel/lib tests/kernel/arch/arm64 \
+                tests/kernel/include \
                 \( -name "*.c" -o -name "*.h" \))'
         else
             crun bash -c 'run-clang-tidy -p build/x86-64 -quiet \
@@ -214,8 +216,8 @@ case "${1:-shell}" in
                 export MICROKERNEL_CONTAINER_TIMEOUT
             fi
             crun python3 tests/boot/test_arm64_boot.py \
-                --kernel "${BUILD_DIR}/kernel.elf" --qemu qemu-system-aarch64 \
-                --timeout 1400 "$@"
+                --kernel "${BUILD_DIR}/kernel-test.elf" \
+                --qemu qemu-system-aarch64 --timeout 1400 "$@"
         else
             crun python3 tests/test_runner.py --arch "$ARCH" "$@"
         fi
@@ -324,7 +326,8 @@ case "${1:-shell}" in
         if [ "$ARCH" = "arm64" ]; then
             FAST_TIMEOUT="${FAST_TIMEOUT:-240}"
             crun python3 tests/boot/test_arm64_boot.py \
-                --kernel "${BUILD_DIR}/kernel.elf" --qemu qemu-system-aarch64 \
+                --kernel "${BUILD_DIR}/kernel-test.elf" \
+                --qemu qemu-system-aarch64 \
                 --timeout "$FAST_TIMEOUT" --fail-on-fail "--expect=$PAT" \
                 "${EXTRA_ARGS[@]}"
         else
@@ -468,7 +471,7 @@ EOF
                 # KVM, so it needs a multi-hour timeout.
                 python3 tests/test_runner.py \
                     --arch arm64 \
-                    --kernel "${CDIR}/kernel.elf" \
+                    --kernel "${CDIR}/kernel-test.elf" \
                     --boot-tar "${CDIR}/boot.tar" \
                     --blk-img "${CDIR}/test-blk.img" \
                     --timeout 12600 \
@@ -477,7 +480,7 @@ EOF
             else
                 python3 tests/test_runner.py \
                     --arch "$ARCH" \
-                    --iso "${CDIR}/microkernel.iso" \
+                    --iso "${CDIR}/microkernel-test.iso" \
                     --blk-img "${CDIR}/test-blk.img" \
                     --timeout 420 \
                     --expect-file scripts/qemu-expects.txt \

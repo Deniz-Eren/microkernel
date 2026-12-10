@@ -95,5 +95,4 @@ set(MICROKERNEL_KERNEL_ASM_SRCS
     ${CMAKE_SOURCE_DIR}/kernel/arch/arm64/boot.S
     ${CMAKE_SOURCE_DIR}/kernel/arch/arm64/vectors.S
     ${CMAKE_SOURCE_DIR}/kernel/arch/arm64/switch.S
-    ${CMAKE_SOURCE_DIR}/kernel/arch/arm64/selftest.S
 )

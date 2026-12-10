@@ -9,49 +9,48 @@
 
 """Boot the arm64 kernel in QEMU -M raspi4b and assert serial output.
 
-The test converts the arm64 kernel ELF into a raw ``kernel8.img`` with
-``llvm-objcopy``, builds a device tree blob with a ``/memory`` node, a
-``/memreserve/`` entry, and a ``/reserved-memory`` child, and boots both in QEMU
-``-M raspi4b`` with ``-dtb`` so the kernel receives the standard ``x0`` DTB
-pointer. The ``-initrd`` option loads the ``boot.tar`` ustar bootfs; QEMU
-publishes its physical window through ``/chosen`` ``linux,initrd-start`` and
-``linux,initrd-end``, which the kernel DTB parser reads. The bootfs also carries
-the static arm64 ``libc.a`` Ring 3 tests (``heaptest``, ``mathtest``,
-``simdtest``), which the kernel spawns and waits for after the ``EL0`` test. It
-pipes the PL011 serial output (``-serial stdio``) and matches a list of anchored
-expectations unordered, because the SMP server startup verdicts interleave
-across the four cores. The expectations cover the boot path, the W^X memory map,
-the ``EL1`` scheduler self tests (``sys_sched_yield`` alternation, forced
-preemption switches, the ``CNTP``-driven monotonic clock, and ``NEON/FP`` state
-isolation across context switches), and the ``EL0`` port: the ELF64 loader maps
-the ``el0test`` binary from ``boot.tar`` and the binary enters Ring 3 and
-exercises ``svc #0`` syscalls. The bootfs also carries the static Ring 3 server
-stack: ``sysproc`` owns PID 1 and channel 1 as the name server, ``ttyserv``
-verifies the PL011 GIC-400 SPI 121 (INTID 153) pulse path, ``rtcdrv`` receives
-three BCM2711 System Timer SPI 67 (INTID 99) pulses, and ``pipeserv``,
-``sockserv``, ``vfsserv``, and ``ipcserv`` record their service paths. The
-static Ring 3 tests ``ipccli``, ``drvtest``, ``vfstest``, ``socktest``, and
-``usbtest`` run against that stack with their stdout flowing through
-``/dev/tty``. The shared sysroot port libraries ``libz.so.1``,
-``libcrypto.so.3``, and ``libssl.so.3`` load through the dynamic loader stage
-for the ``zlibtest`` and ``openssltest`` verdicts, and the shared sysroot port
-binaries ``zic``, ``zdump``, ``tzselect``, and ``tar`` back the ``tztest`` and
-``tartest`` verdicts. The static Ring 3 port tests ``sigtest``, ``proctest``,
-``timetest``, ``pthreadtest``, ``forkpipetest``, ``aiotest``, ``canceltest``,
-``libctest``, ``shmtest``, ``ttytest``, and ``stdiotest`` then exercise the
-portable signal, fork/execve/COW, timer, pthreads, AIO, cancellation, SHM, and
-stdio core modules; the dynamically linked ``sh``, ``true``, ``false``, and
-``exechelper`` bootfs helpers back the ``proctest`` and
-``forkpipetest``/``stdiotest`` exec and ``system()`` probes. The boot carries a
-raw ``-drive if=sd`` SD image: the Ring 3 ``blkdrv`` server probes the BCM2711
-EMMC2/SDHCI windows over the GIC-400 SPI 126 (INTID 158) pulse path, registers
-``/dev/blk``, and ``vfsserv`` mounts the writable ``ext2`` filesystem on
-``/mnt``. The ``blktest`` and ``ext2test`` verdicts check the storage stack. The
-dynamic loader stage maps ``/boot/ld.so`` and the shared ``libc.so`` for the
-dynamically linked ``sh`` and ``bin/`` utilities, and the ``shtest``,
-``utilstest``, ``jobtest``, and ``stresstest`` verdicts close the run. It
-terminates QEMU immediately once every expectation matches or a fatal fault
-appears, and fails on QEMU errors, timeouts, or missing lines.
+The test boots ``build/arm64/kernel-test.elf`` (or an explicit ``--kernel``
+image) as a raw ``kernel8.img`` converted with ``llvm-objcopy``, builds a device
+tree blob with a ``/memory`` node, a ``/memreserve/`` entry, and a
+``/reserved-memory`` child, and boots both in QEMU ``-M raspi4b`` with ``-dtb``
+so the kernel receives the standard ``x0`` DTB pointer. The ``-initrd`` option
+loads the ``boot.tar`` ustar bootfs; QEMU publishes its physical window through
+``/chosen`` ``linux,initrd-start`` and ``linux,initrd-end``, which the kernel
+DTB parser reads. The bootfs also carries the static arm64 ``libc.a`` Ring 3
+tests (``heaptest``, ``mathtest``, ``simdtest``), which the kernel spawns and
+waits for after the ``EL0`` test. It pipes the PL011 serial output (``-serial
+stdio``) and matches a list of anchored expectations unordered, because the SMP
+server startup verdicts interleave across the four cores. The expectations cover
+the boot path, the ``EL1`` Ring 0 checks in ``kernel-test.elf`` (W^X memory map,
+C BCM2711 watchdog self-test, and Lean 4 ``MemEvent`` replay on BCM2711
+hardware), and the ``EL0`` port: the ELF64 loader maps the ``el0test`` binary
+from ``boot.tar`` and the binary enters Ring 3 and exercises ``svc #0``
+syscalls. The bootfs also carries the static Ring 3 server stack: ``sysproc``
+owns PID 1 and channel 1 as the name server, ``ttyserv`` verifies the PL011
+GIC-400 SPI 121 (INTID 153) pulse path, ``rtcdrv`` receives three BCM2711 System
+Timer SPI 67 (INTID 99) pulses, and ``pipeserv``, ``sockserv``, ``vfsserv``, and
+``ipcserv`` record their service paths. The static Ring 3 tests ``ipccli``,
+``drvtest``, ``vfstest``, ``socktest``, and ``usbtest`` run against that stack
+with their stdout flowing through ``/dev/tty``. The shared sysroot port
+libraries ``libz.so.1``, ``libcrypto.so.3``, and ``libssl.so.3`` load through
+the dynamic loader stage for the ``zlibtest`` and ``openssltest`` verdicts, and
+the shared sysroot port binaries ``zic``, ``zdump``, ``tzselect``, and ``tar``
+back the ``tztest`` and ``tartest`` verdicts. The static Ring 3 port tests
+``sigtest``, ``proctest``, ``timetest``, ``pthreadtest``, ``forkpipetest``,
+``aiotest``, ``canceltest``, ``libctest``, ``shmtest``, ``ttytest``, and
+``stdiotest`` then exercise the portable signal, fork/execve/COW, timer,
+pthreads, AIO, cancellation, SHM, and stdio core modules; the dynamically linked
+``sh``, ``true``, ``false``, and ``exechelper`` bootfs helpers back the
+``proctest`` and ``forkpipetest``/``stdiotest`` exec and ``system()`` probes.
+The boot carries a raw ``-drive if=sd`` SD image: the Ring 3 ``blkdrv`` server
+probes the BCM2711 EMMC2/SDHCI windows over the GIC-400 SPI 126 (INTID 158)
+pulse path, registers ``/dev/blk``, and ``vfsserv`` mounts the writable ``ext2``
+filesystem on ``/mnt``. The ``blktest`` and ``ext2test`` verdicts check the
+storage stack. The dynamic loader stage maps ``/boot/ld.so`` and the shared
+``libc.so`` for the dynamically linked ``sh`` and ``bin/`` utilities, and the
+``shtest``, ``utilstest``, ``jobtest``, and ``stresstest`` verdicts close the
+run. It terminates QEMU immediately once every expectation matches or a fatal
+fault appears, and fails on QEMU errors, timeouts, or missing lines.
 """
 
 # need:: VER_BOOT_0005 VER_BOOT_0006 VER_BOOT_0008 VER_BOOT_0009 VER_BOOT_0010
@@ -74,30 +73,21 @@ from pathlib import Path
 EXPECTATIONS = (
     r"\[microkernel\] Microkernel \(arm64, ARM64\) booting",
     r"\[OK\] arm64 PM watchdog Lean differential vectors verified \(8 cases\)",
+    r"\[OK\] arm64 PM watchdog Lean MemEvent trace replay verified \(8 cases\)",
     r"\[OK\] arm64 PM watchdog armed",
-    r"\[OK\] arm64 higher-half kernel image verified",
-    r"\[OK\] arm64 W\^X VMSAv8-64 maps verified",
     r"\[OK\] arm64 DTB RAM discovery",
     r"\[OK\] arm64 DTB initrd at phys",
-    r"\[OK\] arm64 PMM 4 KiB frame allocator verified",
-    r"\[OK\] arm64 kheap alloc and free verified",
-    r"\[OK\] arm64 TTBR0_EL1 address space lifecycle verified",
-    r"\[OK\] arm64 COW data abort and copy verified",
-    r"\[OK\] arm64 IPC channel round trip verified",
+    r"\[OK\] arm64 higher-half kernel image verified",
+    r"\[OK\] arm64 W\^X VMSAv8-64 maps verified",
+    r"\[OK\] arm64 GIC-400 interrupt controller initialized",
     r"\[microkernel\] arm64 timer tick 3 delivered",
-    r"\[OK\] arm64 raspi4b GIC timer MMU IPC verified",
-    r"\[OK\] arm64 monotonic clock tracks CNTP ticks",
+    r"\[OK\] arm64 raspi4b GIC timer MMU verified",
     r"\[sched\] 256-level SMP bitmap scheduler ready \(fpu=528 align=16\)",
     r"\[OK\] SMP online: 4 CPUs ready",
     r"\[proc\] spawned 'sysproc' pid=1",
-    r"\[OK\] arm64 sched_yield alternation verified",
-    r"\[OK\] arm64 priority preemption verified",
-    r"\[OK\] arm64 NEON/FP isolation verified",
-    r"\[OK\] arm64 cross-address-space IPC round trip verified",
-    r"\[OK\] arm64 scatter-gather IOV IPC copy verified",
-    r"\[OK\] arm64 IPC priority inheritance verified",
-    r"\[OK\] arm64 IPC pulse wakeup verified",
-    r"\[OK\] arm64 futex wait and wake verified",
+    r"\[OK\] arm64 sysproc owns PID 1 and channel 1",
+    r"\[OK\] ttyserv handled UART0 IRQ 153 pulse via GIC-400",
+    r"\[OK\] ttyserv registered /dev/tty \(chanid=",
     r"\[elf\] load seg va=",
     r"\[proc\] spawned 'el0test' pid=",
     r"\[OK\] arm64 EL0 svc #0 debug log verified",
@@ -116,10 +106,9 @@ EXPECTATIONS = (
     r"\[proc\] spawned 'simdtest' pid=",
     r"\[OK\] arm64 NEON vectors, FMA, and FP rounding verified",
     r"\[OK\] preemptive FPCR and NEON q-register thread isolation verified",
-    r"\[OK\] arm64 sysproc owns PID 1 and channel 1",
-    r"\[OK\] ttyserv handled UART0 IRQ 153 pulse via GIC-400",
-    r"\[OK\] ttyserv registered /dev/tty \(chanid=",
     r"\[OK\] name resolved /dev/echo -> pid=",
+    r"\[OK\] IPC PI boost/restore, EFAULT, pulse, and futex edge cases "
+    r"verified",
     r"\[OK\] ipc client done",
     r"\[OK\] unprivileged IOPLSet and AttachIntrEvent rejected with "
     r"EPERM",
@@ -130,6 +119,7 @@ EXPECTATIONS = (
     r"shutdown verified",
     r"\[OK\] usb descriptors, EP0 enumeration, CDC, ring buffers, and DWC2 "
     r"core verified",
+    r"\[OK\] sched_yield alternation and priority preemption verified",
     # Ring 3 OpenSSH Portable port binaries through the dynamic loader stage.
     r"\[OK\] sshtest ssh-keygen Ed25519 keygen, public key, and fingerprint "
     r"verified",
@@ -176,6 +166,8 @@ EXPECTATIONS = (
     r"\[OK\] system ran /bin/sh -c and reported the exit status",
     r"\[OK\] popen/pclose reader and writer pipes verified",
     r"\[OK\] SIGKILL terminated the resumed child",
+    r"\[OK\] PMM 4 KiB frame alloc, COW refcount, and reclamation verified",
+    r"\[OK\] kheap alloc and free-list reuse verified",
     r"\[OK\] CLOCK_MONOTONIC, CLOCK_REALTIME, and clock_nanosleep verified",
     r"\[OK\] POSIX timer_create/timer_settime fired [0-9]+ SIGUSR1 ticks",
     r"\[OK\] Base time\.h calendar, tzset/tzname, mktime, asctime/ctime,",
@@ -577,7 +569,7 @@ def run_qemu(
 
 def main() -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--kernel", default="build/arm64/kernel.elf")
+    ap.add_argument("--kernel", default="build/arm64/kernel-test.elf")
     ap.add_argument("--boot-tar", default="build/arm64/boot.tar")
     ap.add_argument("--qemu", default="qemu-system-aarch64")
     ap.add_argument("--objcopy", default="llvm-objcopy")
@@ -648,7 +640,7 @@ def main() -> int:
         print(f"[FAIL] boot.arm64 missing boot.tar {boot_tar}")
         return 1
 
-    kernel_img = kernel.with_name("kernel8.img")
+    kernel_img = kernel.with_suffix(".img")
     dtb = kernel.with_name("test-arm64-boot.dtb")
     try:
         subprocess.run(

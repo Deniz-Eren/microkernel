@@ -160,3 +160,20 @@ arch_first_switch:
     add     sp, sp, #96
     ret
 .size arch_first_switch, . - arch_first_switch
+
+/*
+ * EL1 kernel-thread trampoline: x19 = entry, x20 = arg. Finalizes the outgoing
+ * switch state, enables IRQs, and invokes the EL1 thread entry.
+ */
+.globl arm64_kthread_trampoline
+.type arm64_kthread_trampoline, %function
+arm64_kthread_trampoline:
+    stp     x29, x30, [sp, #-16]!
+    bl      sched_post_switch
+    msr     daifclr, #2
+    ldp     x29, x30, [sp], #16
+    mov     x0, x20
+    blr     x19
+1:  wfe
+    b       1b
+.size arm64_kthread_trampoline, . - arm64_kthread_trampoline

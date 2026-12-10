@@ -363,5 +363,9 @@ int main(void) {
         return 1;
     }
     printf("[OK] SIGKILL terminated the resumed child\n");
+    extern int test_pmm_kheap_direct(void);
+    if (test_pmm_kheap_direct() != 0) {
+        return 1;
+    }
     return 0;
 }

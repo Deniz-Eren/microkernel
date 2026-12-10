@@ -74,6 +74,11 @@ int main(void) {
         return 1;
     }
 
+    extern int test_ipc_edge_cases(void);
+    if (test_ipc_edge_cases() != 0) {
+        return 1;
+    }
+
     printf("[OK] ipc client done\n");
     return 0;
 }

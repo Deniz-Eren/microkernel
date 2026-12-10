@@ -153,6 +153,10 @@ class CoveragePipelineTests(unittest.TestCase):
             found = discover_cov_objects(bdir)
             self.assertEqual(found, [k, s])
 
+            kt = bdir / "kernel-test.elf"
+            kt.write_bytes(_make_fake_elf64([b".text", b"__llvm_covmap"]))
+            self.assertEqual(discover_cov_objects(bdir), [kt, s])
+
     def test_build_llvm_commands(self) -> None:
         out = Path("/tmp/cov-out")
         cmds = build_llvm_commands(

@@ -29,15 +29,16 @@
 # need:: VER_DOCS_0005 VER_DOCS_0006
 """Headless QEMU serial-output assertion harness for Microkernel.
 
-Boots build/x86-64/microkernel.iso (or build/arm64/kernel.elf with --arch arm64)
-with KVM acceleration when /dev/kvm is available and automatic TCG fallback,
-pipes the serial console to stdout, and asserts that an ordered list of regex
-patterns appears on the serial line. Exits 0 on success.
+Boots build/x86-64/microkernel-test.iso (or build/arm64/kernel-test.elf with
+--arch arm64) with KVM acceleration when /dev/kvm is available and automatic TCG
+fallback, pipes the serial console to stdout, and asserts that an ordered list
+of regex patterns appears on the serial line. Exits 0 on success.
 
 Usage:
-    test_runner.py [--arch x86-64|arm64] [--iso build/x86-64/microkernel.iso]
-                   [--kernel build/arm64/kernel.elf] [--timeout 120] --expect
-                   'regex' [--expect-file path] [--cov-out dir --wait-cov]
+    test_runner.py [--arch x86-64|arm64]
+                   [--iso build/x86-64/microkernel-test.iso] [--kernel
+                   build/arm64/kernel-test.elf] [--timeout 120] --expect 'regex'
+                   [--expect-file path] [--cov-out dir --wait-cov]
                    [--extra-qemu-arg '...']
 """
 import argparse
@@ -123,7 +124,7 @@ def build_cmd(args, work_dir: Path | None = None):
     else:
         if cpu_model:
             cmd.extend(["-cpu", cpu_model])
-        # The raspi4b boot needs the raw kernel8.img, a DTB with the RAM and
+        # The raspi4b boot needs the raw .img binary, a DTB with the RAM and
         # initrd reservation nodes, and the boot.tar bootfs window (the same
         # preparation as the boot.arm64 CTest).
         import sys as _sys
@@ -133,7 +134,7 @@ def build_cmd(args, work_dir: Path | None = None):
 
         kernel_path = Path(args.kernel)
         stage_dir = work_dir if work_dir is not None else kernel_path.parent
-        kernel_img = stage_dir / "kernel8.img"
+        kernel_img = stage_dir / f"{kernel_path.stem}.img"
         subprocess.run(
             ["llvm-objcopy", "-O", "binary", str(kernel_path),
              str(kernel_img)],
@@ -253,7 +254,7 @@ def _print_crash_diagnostics(
                     text=True,
                 )
                 if res.returncode == 0 and res.stdout.strip():
-                    print("[test_runner] llvm-addr2line (kernel.elf):")
+                    print(f"[test_runner] llvm-addr2line ({kname}):")
                     for ln in res.stdout.strip().splitlines():
                         print("    " + ln)
         else:
@@ -278,8 +279,8 @@ def _print_crash_diagnostics(
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--arch", default="x86-64")
-    ap.add_argument("--iso", default="build/x86-64/microkernel.iso")
-    ap.add_argument("--kernel", default="build/arm64/kernel.elf")
+    ap.add_argument("--iso", default="build/x86-64/microkernel-test.iso")
+    ap.add_argument("--kernel", default="build/arm64/kernel-test.elf")
     ap.add_argument("--boot-tar", default=None)
     ap.add_argument("--timeout", type=float, default=120.0)
     ap.add_argument("--expect", action="append", default=[])
@@ -569,11 +570,16 @@ def main() -> int:
     print(f"[test_runner] missing expectations: {missing}")
     if args.wait_cov and (decoder is None or not decoder.complete):
         print("[test_runner] missing @@COV_COMPLETE@@ coverage marker")
-    kernel_elf = (
-        Path(args.kernel).resolve()
-        if args.arch == "arm64"
-        else Path(args.iso).resolve().parent / "kernel.elf"
-    )
+    if args.arch == "arm64":
+        kernel_elf = Path(args.kernel).resolve()
+    else:
+        iso_p = Path(args.iso).resolve()
+        kname = (
+            "kernel-test.elf"
+            if "microkernel-test" in iso_p.name
+            else "kernel.elf"
+        )
+        kernel_elf = iso_p.parent / kname
     _print_crash_diagnostics(
         args.arch,
         kernel_elf,
