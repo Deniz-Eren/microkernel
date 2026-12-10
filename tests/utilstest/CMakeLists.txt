@@ -15,5 +15,5 @@ microkernel_add_user_executable(utilstest test_utils.c test_cat.c
                                 test_head.c test_unexpand.c test_wc.c
                                 test_split.c test_tail.c test_tr.c
                                 test_uname.c test_sleep.c test_tsort.c
-                                test_true.c test_tty.c)
+                                test_true.c test_tty.c test_readlink.c)
 microkernel_add_user_shared_library(dltest BOOT_NAME libdltest.so dlplugin.c)

@@ -1001,3 +1001,19 @@ diagnostics with status 2, and the closed `stdout` error path. It also covers
 the `V1_chap08` environment variables and asynchronous signal defaults
 ({need}`SWR_LIBC_0069`).
 ```
+
+```{ver} Test of the POSIX.1-2024 XCU readlink utility in QEMU
+:id: VER_LIBC_0068
+:status: active
+:tags: integration
+:verifies: SWR_LIBC_0070
+
+The QEMU test harness starts `utilstest` (`tests/utilstest/test_readlink.c`).
+This test does a check of absolute, relative, chained, and dangling symbolic
+links with the exact raw target and the exit status 0. It also covers the `-n`
+option with repeated forms, the `--` end-of-options form with a leading-hyphen
+link name, and the usage diagnostics with status 1. It also covers the regular
+file, directory, missing path, trailing slash, and closed `stdout` error paths.
+It also covers the `V1_chap08` environment variables and asynchronous signal
+defaults ({need}`SWR_LIBC_0070`).
+```

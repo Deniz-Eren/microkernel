@@ -22,6 +22,16 @@ a Changelog](https://keepachangelog.com).
 
 ### Added
 
+- Added the POSIX.1-2024 XCU `readlink` test suite
+  (`tests/utilstest/test_readlink.c`) with absolute, relative, chained, and
+  dangling symbolic links, the `-n` option in repeated forms, the `--`
+  end-of-options form with a leading-hyphen link name, the usage diagnostics and
+  link read error paths with status `1`, the closed `stdout` error path, the
+  `V1_chap08` environment variables, and inherited `SIG_IGN` dispositions under
+  `SWR_LIBC_0070` and `VER_LIBC_0068`. The `readlink` utility now targets full
+  compatibility with the interfaces from the XCU specification, grows its link
+  buffer dynamically without truncation, and reports `stdout` write errors with
+  a diagnostic and exit status `1` (`TSK_0181`).
 - Added the POSIX.1-2024 XCU `tty` test suite (`tests/utilstest/test_tty.c`)
   with a real PTY slave on `stdin`, the `--` end-of-options form, pipe and
   `/dev/null` `stdin` with the `not a tty` message and status `1`, unread

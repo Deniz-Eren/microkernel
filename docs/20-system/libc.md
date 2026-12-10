@@ -1004,6 +1004,21 @@ exit status must be `0` for a terminal, `1` for a non-terminal `stdin`, and `>1`
 on any error ({need}`SYS_LIBC_0001`).
 ```
 
+```{swr} Give the POSIX.1-2024 XCU readlink utility
+:id: SWR_LIBC_0070
+:status: active
+:posix: XCU/readlink
+:derives: SYS_LIBC_0001
+:traces: BDR_0003
+
+User space must give the isolated Ring 3 `readlink` utility. It must write the
+raw contents of the `file` operand symbolic link to `stdout` and must not follow
+the link. The `-n` option must suppress the trailing newline. The utility must
+grow its buffer for a long link target without truncation. It must honor the
+`V1_chap08` environment variables. The exit status must be `0` for success and
+`1` for any error ({need}`SYS_LIBC_0001`).
+```
+
 [xbd-13]:
   https://pubs.opengroup.org/onlinepubs/9799919799/basedefs/V1_chap13.html
 [xbd-14]:

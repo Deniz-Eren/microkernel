@@ -307,6 +307,8 @@ EXPECTATIONS = (
     r"\[OK\] true environment, streams, and signal defaults verified",
     r"\[OK\] tty utility PTY, options, operands, and exit status verified",
     r"\[OK\] tty environment, streams, and signal defaults verified",
+    r"\[OK\] readlink utility targets, options, and exit status verified",
+    r"\[OK\] readlink environment, streams, and signal defaults verified",
     r"\[OK\] setpgid, getpgid, setsid, waitpid\(-pgid\), and kill\(-pgid\)",
     r"\[OK\] TTY ISIG Ctrl-C SIGINT and tcgetpgrp/tcsetpgrp verified",
     r"\[OK\] Ring 3 core utilities \(mkdir, rm, cp, mv, uname, env, wc, "

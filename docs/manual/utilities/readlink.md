@@ -1,6 +1,6 @@
 # readlink
 
-Display the target of a symbolic link.
+Display the contents of a symbolic link.
 
 ## Synopsis
 
@@ -10,40 +10,63 @@ readlink [-n] file
 
 ## Description
 
-`readlink` reads the target string stored in a symbolic link and writes it to
-`stdout`.
+`readlink` reads the value stored in the symbolic link `file` and writes the raw
+target string to `stdout`. The utility does not follow the link and does not
+require the target to exist. Without `-n`, the output ends with one newline. The
+asynchronous events follow the default behavior. If `file` is not a symbolic
+link or cannot be read, `readlink` writes a diagnostic to `stderr` and gives a
+non-zero exit status.
 
 ## Options
 
 | Option | Behavior |
 | --- | --- |
-| `-n` | Suppress the trailing newline |
+| `-n` | Do not output the trailing newline. This option can repeat |
+| `--` | End option processing. Every argument after `--` counts as an operand |
+
+The `--` form supports a link name that starts with a hyphen, for example
+`readlink -- -link`. An unknown option, a missing operand, or an extra operand
+writes `readlink: usage: readlink [-n] file` to `stderr` and gives exit status
+`1`.
 
 ## Operands
 
-`file` is the symbolic link path to inspect.
+`file` is the pathname of a symbolic link to read.
 
 ## Environment
 
-Uses no custom environment variables in the current build.
+`readlink` calls `setlocale(LC_ALL, "")` to honor `LANG`, `LC_ALL`, `LC_CTYPE`,
+and `LC_MESSAGES`. `readlink` defines no message catalogs.
 
 ## Input and Output
 
-Writes the link target to `stdout` and errors to `stderr`.
+`readlink` reads no `stdin` data and writes no output files. It writes the raw
+link target to `stdout` and a growing heap buffer holds the target, so a long
+target never truncates. A `stdout` write error writes a `stdout` diagnostic to
+`stderr`.
 
 ## Exit Status
 
-`0` on success. Non-zero if `file` is not a symbolic link or cannot be read.
+| Value | Meaning |
+| --- | --- |
+| `0` | The link target printed successfully |
+| `1` | An option, operand, link read, or `stdout` error occurred |
 
 ## Examples
 
 ```sh
-readlink /bin
-readlink /usr/bin/ldd
+ln -s /usr/bin/ldd /tmp/ldd-link
+readlink /tmp/ldd-link
+readlink -n /tmp/ldd-link
+readlink -- -link
 ```
+
+The first example creates a link and prints its target with a trailing newline.
+The second example prints the same target without the newline. The third example
+reads a link named `-link` after the end-of-options marker.
 
 ## See Also
 
-- [realpath](realpath.md)
 - [ln](ln.md)
+- [realpath](realpath.md)
 - [Utilities Reference](index.md)
