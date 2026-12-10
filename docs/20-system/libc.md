@@ -988,6 +988,22 @@ must read no `stdin` data and write no `stdout` or `stderr` output. The exit
 status must always be `0` ({need}`SYS_LIBC_0001`).
 ```
 
+```{swr} Give the POSIX.1-2024 XCU tty utility
+:id: SWR_LIBC_0069
+:status: active
+:posix: XCU/tty
+:derives: SYS_LIBC_0001
+:traces: BDR_0003
+
+User space must give the isolated Ring 3 `tty` utility. It must write the
+terminal pathname of `stdin` in the format `"%s\n"`, or `not a tty\n` when
+`stdin` is not a terminal. The utility must examine `stdin` and read no input
+data from it, and it must reject any option and any operand with a usage
+diagnostic. The utility must honor the `V1_chap08` environment variables. The
+exit status must be `0` for a terminal, `1` for a non-terminal `stdin`, and `>1`
+on any error ({need}`SYS_LIBC_0001`).
+```
+
 [xbd-13]:
   https://pubs.opengroup.org/onlinepubs/9799919799/basedefs/V1_chap13.html
 [xbd-14]:

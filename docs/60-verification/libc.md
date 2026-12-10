@@ -985,3 +985,19 @@ exit status 0 with no output. It also covers the `V1_chap08` environment
 variables, unread `stdin` data, the empty output file, closed `stdin` and
 `stdout`, and asynchronous signal defaults ({need}`SWR_LIBC_0068`).
 ```
+
+```{ver} Test of the POSIX.1-2024 XCU tty utility in QEMU
+:id: VER_LIBC_0067
+:status: active
+:tags: integration
+:verifies: SWR_LIBC_0069
+
+The QEMU test harness starts `utilstest` (`tests/utilstest/test_tty.c`). This
+test does a check of a real PTY slave on `stdin` with the exact terminal
+pathname, the `--` form, and the exit status 0. It also covers pipe and
+`/dev/null` `stdin` with the `not a tty` message and status 1. It also covers
+unread `stdin` data, the unknown option, operand, and `--` operand usage
+diagnostics with status 2, and the closed `stdout` error path. It also covers
+the `V1_chap08` environment variables and asynchronous signal defaults
+({need}`SWR_LIBC_0069`).
+```

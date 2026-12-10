@@ -2279,5 +2279,8 @@ int main(void) {
     if (test_true_utility() != 0) {
         return 1;
     }
+    if (test_tty_utility() != 0) {
+        return 1;
+    }
     return 0;
 }

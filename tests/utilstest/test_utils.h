@@ -20,7 +20,7 @@
 /* need:: VER_LIBC_0060 */
 /* need:: VER_LIBC_0061 VER_LIBC_0062 VER_LIBC_0063 */
 /* need:: VER_LIBC_0064 */
-/* need:: VER_LIBC_0065 VER_LIBC_0066 */
+/* need:: VER_LIBC_0065 VER_LIBC_0066 VER_LIBC_0067 */
 
 struct util_run {
     int status;
@@ -58,5 +58,6 @@ int test_uname_utility(void);
 int test_sleep_utility(void);
 int test_tsort_utility(void);
 int test_true_utility(void);
+int test_tty_utility(void);
 
 #endif /* TEST_UTILS_H */

@@ -22,6 +22,15 @@ a Changelog](https://keepachangelog.com).
 
 ### Added
 
+- Added the POSIX.1-2024 XCU `tty` test suite (`tests/utilstest/test_tty.c`)
+  with a real PTY slave on `stdin`, the `--` end-of-options form, pipe and
+  `/dev/null` `stdin` with the `not a tty` message and status `1`, unread
+  `stdin` data, the unknown option, operand, and `--` operand usage diagnostics
+  with status `2`, the closed `stdout` error path, the `V1_chap08` environment
+  variables, and inherited `SIG_IGN` dispositions under `SWR_LIBC_0069` and
+  `VER_LIBC_0067`. The `tty` utility now targets full compatibility with the
+  interfaces from the XCU specification and reports `stdout` write errors with a
+  diagnostic and exit status `2` (`TSK_0209`).
 - Added full arm64 QEMU CTest parity with x86-64: the `posix.*`, `boot.*`,
   `ipc.*` (including `ipc.openssh_abi`, `ipc.sshd_e2e_arm64`, and
   `ipc.net_hostfwd_arm64`), `proc.*`, and `libc.*` suites all run in the
