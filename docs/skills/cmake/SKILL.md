@@ -53,14 +53,35 @@ Each step gives its output to the next step:
    (early Ring 3 servers link statically with
    `microkernel_add_user_executable`). `scripts/mk_boot_tar.py` puts the
    binaries and libraries into `build/<arch>/boot.tar` (ustar).
-4. **Kernel and ISO.** The linker links `build/<arch>/kernel.elf` with
-   `kernel/arch/<arch>/linker.ld`. On `x86-64`, `grub-mkrescue` makes
-   `build/x86-64/microkernel.iso` with `iso/boot/grub/grub.cfg`.
+4. **Kernel and ISO.** `kernel/CMakeLists.txt` compiles shared `kernel_objs` and
+   links production `build/<arch>/kernel.elf` with
+   `kernel/arch/<arch>/linker.ld`. `tests/kernel/CMakeLists.txt` links
+   `build/<arch>/kernel-test.elf` from the same `kernel_objs` plus
+   `tests/kernel/arch/<arch>/*.c`. On `x86-64`, `cmake/BootImages.cmake` builds
+   `build/x86-64/microkernel.iso` (production) and
+   `build/x86-64/microkernel-test.iso` (verification).
+
+## Modular CMake layout
+
+Root `CMakeLists.txt` delegates each subsystem to its own `CMakeLists.txt` or
+`cmake/` module:
+
+- `cmake/UserTargets.cmake`, `cmake/KernelTargets.cmake`, `cmake/Ports.cmake`,
+  and `cmake/BootImages.cmake` hold shared helpers, ports, and image packaging.
+- `libc/CMakeLists.txt` and `libc/ldso/CMakeLists.txt` build sysroot headers,
+  `libc.a`, `crt0.o`, `libc.so`, and `/boot/ld.so`.
+- `servers/CMakeLists.txt` and `bin/CMakeLists.txt` build Ring 3 servers and
+  utilities.
+- `kernel/CMakeLists.txt` builds `kernel_objs` and production `kernel.elf`.
+- `tests/CMakeLists.txt` delegates to `tests/kernel/`, `tests/boot/`,
+  `tests/posix/`, `tests/arch/`, `tests/coverage/`, `tests/hil/`, and each Ring
+  3 suite under `tests/<suite>/`.
 
 ## Test harness
 
-`tests/test_runner.py` boots the ISO in QEMU with no display, reads serial
-output, and does a check of regex patterns. Exit code 0 shows that all patterns
+`tests/test_runner.py` boots `build/x86-64/microkernel-test.iso` (or
+`build/arm64/kernel-test.elf` with `--arch arm64`) headless in QEMU. It reads
+serial output and checks regex patterns. Exit code 0 shows that all patterns
 matched before the timeout:
 
 ```bash
@@ -82,7 +103,7 @@ matched before the timeout:
 
 1. Make `tests/<name>/main.c` and `tests/<name>/CMakeLists.txt` based on
    `tests/sigtest/`.
-2. In `CMakeLists.txt` at the root, add `add_subdirectory(tests/<name>)`. The
+2. In `tests/CMakeLists.txt`, add `add_subdirectory(<name>)`. The
    `microkernel_add_user_executable` function adds the executable to `boot.tar`
    automatically.
 3. Add the copyright header to each new file (refer to
@@ -104,7 +125,11 @@ linter uses:
 Refer to the [clang-tidy skill](../clang-tidy/SKILL.md) for the checks and
 suppression rules.
 
-## Documents and traceability
+## Formal vectors, documents, and traceability
+
+On `arm64`, `tests/kernel/CMakeLists.txt` includes generated headers from
+`build/formal/vectors/`. Run `./scripts/env.sh formal` before a clean `arm64`
+`kernel-test.elf` build so those vector headers exist.
 
 Architecture-independent Sphinx traceability documents build one time into
 `build/docs/html` through `docs/CMakeLists.txt` with CTest checks (unit tests,

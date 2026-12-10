@@ -21,16 +21,34 @@ initial IDs or links.
 :columns: id; title; status; traces as "Traces to"; traces_back as "Traced by"
 ```
 
+### TSK_0275 — Modularize root CMakeLists.txt into subdirectories
+
+```{task} Modularize root CMakeLists.txt into subdirectories
+:id: TSK_0275
+:status: done
+:traces: ADR_0024, ADR_0066, COMP_DOCS_0001
+
+Replace the monolithic root `CMakeLists.txt` with modular component and test
+CMake files (`cmake/UserTargets.cmake`, `cmake/KernelTargets.cmake`,
+`cmake/Ports.cmake`, `cmake/BootImages.cmake`, `libc/CMakeLists.txt`,
+`libc/ldso/CMakeLists.txt`, `kernel/CMakeLists.txt`, `servers/CMakeLists.txt`,
+`tests/CMakeLists.txt`, `tests/kernel/CMakeLists.txt`,
+`tests/boot/CMakeLists.txt`, `tests/posix/CMakeLists.txt`,
+`tests/arch/CMakeLists.txt`, `tests/coverage/CMakeLists.txt`, and
+`tests/hil/CMakeLists.txt`). Colocate host and port CTest registrations inside
+`tests/{usbtest,sshtest,zlibtest,openssltest,tztest,tartest}/CMakeLists.txt`.
+Update `docs/skills/cmake/SKILL.md`, `docs/00-overview/codebase-map.md`, and
+`docs/60-verification/formal-verification.md` to document the modular CMake
+layout, formal vector build order, and Lean `MemEvent` QEMU trace replay.
+```
+
 ### TSK_0274 — Symmetric kernel-test.elf and Ring 3 test parity
 
 ```{task} Symmetric kernel-test.elf and Ring 3 test parity
----
-id: TSK_0274
-status: done
-traces: >
-  RDM_0014, ADR_0066, VER_BOOT_0008, VER_BOOT_0014, VER_MEM_0001, VER_MEM_0002,
-  VER_MEM_0005, VER_PROC_0012, VER_IPC_0017
----
+:id: TSK_0274
+:status: done
+:traces: RDM_0014, ADR_0066, VER_BOOT_0008, VER_BOOT_0014, VER_MEM_0001,
+  VER_MEM_0002, VER_MEM_0005, VER_PROC_0012, VER_IPC_0017
 
 Split Ring 0 compilation into shared `kernel_objs`, production
 `build/<arch>/kernel.elf`, and verification `build/<arch>/kernel-test.elf` on

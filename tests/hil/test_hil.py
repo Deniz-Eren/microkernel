@@ -33,9 +33,9 @@ from tools.hil.backends import (  # noqa: E402
 from tools.hil.config import ConfigError, load_board_config  # noqa: E402
 from tools.hil.runner import HilRunner  # noqa: E402
 
-REPO_ROOT = os.path.dirname(os.path.abspath(__file__))
-while not os.path.isfile(os.path.join(REPO_ROOT, "CMakeLists.txt")):
-    REPO_ROOT = os.path.dirname(REPO_ROOT)
+REPO_ROOT = os.path.abspath(
+    os.path.join(os.path.dirname(__file__), "..", "..")
+)
 BOARD_CONFIG = os.path.join(REPO_ROOT, "boards", "rpi400.yaml")
 
 

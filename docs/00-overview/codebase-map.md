@@ -6,13 +6,18 @@ you know the core layout rules.
 
 ## Build Targets and Output Paths
 
-- Root `CMakeLists.txt` compiles `libc`, `libc.so`, `crt0.o`, `ld.so`,
-  `boot.tar`, `kernel.elf`, and `microkernel.iso`. There is no
-  `libc/CMakeLists.txt` file.
+- Root `CMakeLists.txt` sets project options and delegates every stage to
+  modular CMake files:
+  `cmake/{UserTargets,KernelTargets,Ports,BootImages}.cmake`,
+  `libc/CMakeLists.txt` (`libc/ldso/CMakeLists.txt`), `servers/CMakeLists.txt`,
+  `bin/CMakeLists.txt`, `kernel/CMakeLists.txt`, and `tests/CMakeLists.txt`
+  (which delegates to `tests/kernel/`, `tests/boot/`, `tests/posix/`,
+  `tests/arch/`, `tests/coverage/`, `tests/hil/`, and each `tests/<suite>/`).
 - `bin/CMakeLists.txt` compiles the shell (`sh`) and Ring 3 utilities with
   `microkernel_add_user_dynamic_executable`.
-- `cmake/zlib.cmake`, `cmake/openssl.cmake`, and `cmake/openssh.cmake` compile
-  out-of-tree ports for the Ring 3 sysroot.
+- `cmake/Ports.cmake` includes `cmake/zlib.cmake`, `cmake/openssl.cmake`,
+  `cmake/tzcode.cmake`, `cmake/tar.cmake`, and `cmake/openssh.cmake` for the
+  Ring 3 sysroot.
 - `formal/CMakeLists.txt` builds `tools/llvm-lean/` into
   `build/formal/llvm-lean` and includes mirrored leaf `CMakeLists.txt` files
   (`formal/Canonical/BCM2711/`, `formal/Design/Kernel/Arch/Arm64/`). It lifts
@@ -160,7 +165,7 @@ When you add a native Ring 3 utility in `bin/` or a new QEMU test in `tests/`:
 3. Put each new utility test in `tests/utilstest/test_<util>.c` with
    `tests/utilstest/test_utils.h`. Put each new shell built-in test in
    `tests/shtest/test_<builtin>.c` with `tests/shtest/test_sh.h` and link it in
-   its `CMakeLists.txt`. Only add a new test directory in root `CMakeLists.txt`
+   its `CMakeLists.txt`. Only add a new test directory in `tests/CMakeLists.txt`
    and `proc_spawn_init()` in `kernel/core/proc.c` for a distinct boot binary.
    Capture child `stdout` through pipes, files, or PTYs inside the Ring 3 test.
    Add each `[OK]` verdict regex to `scripts/qemu-expects.txt`, mirror it in
@@ -189,11 +194,13 @@ When you add an out-of-tree Ring 3 port in `cmake/<pkg>.cmake` (`WDR_0012`):
 3. Start `./scripts/env.sh libc-exports` to list exported `libc.so` symbols
    before you write `cmake/<pkg>_config.h`. Make sure that every undefined
    dynamic symbol resolves in `libc.so` and `DT_NEEDED` libraries.
-4. Add `include(cmake/<pkg>.cmake)`, `add_subdirectory(tests/<pkg>test)`, and
-   CTest `libc.<pkg>` (`tests/boot/test_<pkg>.py`) in `CMakeLists.txt` inside
-   `x86-64 AND NOT MICROKERNEL_COVERAGE`. Add the `/usr/bin/<name>` symlink in
-   `servers/vfsserv/main.c`, start the test in `kernel/core/proc.c`, and change
-   `scripts/qemu-expects.txt` and `tests/test_runner.py`.
+4. Add `include("${CMAKE_SOURCE_DIR}/cmake/<pkg>.cmake")` in `cmake/Ports.cmake`
+   and `add_subdirectory(<pkg>test)` in `tests/CMakeLists.txt`. Put CTest
+   `libc.<pkg>` (`tests/boot/test_<pkg>.py`) in `tests/<pkg>test/CMakeLists.txt`
+   inside `MICROKERNEL_BUILD_<PKG>` and `NOT MICROKERNEL_COVERAGE`. Add the
+   `/usr/bin/<name>` symlink in `servers/vfsserv/main.c`, start the test in
+   `kernel/core/proc.c`, and update `scripts/qemu-expects.txt`,
+   `tests/boot/test_arm64_boot.py`, and `tests/test_runner.py`.
 5. Keep the same upstream URL in `cmake/<pkg>.cmake` and
    `docs/THIRD-PARTY-NOTICES.md` (use a canonical URL up to 78 characters for
    the 80-column text check). Write a short Section 2 summary (`Function`,

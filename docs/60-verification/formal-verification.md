@@ -152,11 +152,18 @@ unmodified production C17 binary inside QEMU:
 - Each module's colocated `<Module>ExportVectors.lean` runs the verified Lean 4
   model on boundary, nominal, and adversarial inputs and writes deterministic
   test vectors into `build/formal/vectors/`.
-- For Ring 0 hardware drivers, `build/<arch>/kernel-test.elf` links the exact
-  same unmodified `kernel_objs` as production `kernel.elf` plus test files under
-  `tests/kernel/arch/<arch>/` ({need}`ADR_0066`). On `arm64`, QEMU `-M raspi4b`
-  runs unmodified `watchdog.c` (`test_watchdog.c`) and replays Lean `MemEvent`
-  traces (`test_watchdog_lean.c`) against emulated hardware.
+- For Ring 0 hardware drivers, `tests/kernel/CMakeLists.txt` links
+  `build/<arch>/kernel-test.elf` from the exact same `kernel_objs` as production
+  `kernel.elf` plus test files under `tests/kernel/arch/<arch>/`
+  ({need}`ADR_0066`). Run `./scripts/env.sh formal` before a clean `arm64`
+  `kernel-test.elf` build so `build/formal/vectors/` exists.
+- Lean 4's compiled C runtime depends on a hosted OS, garbage collector, and C
+  library, so it cannot execute natively in bare-metal `EL1`. Instead,
+  `WatchdogExportVectors.lean` evaluates `WatchdogModel.kick` at build time to
+  emit concrete `Common.MemEvent` traces. On `arm64`, CTest `boot.arm64` runs
+  both unmodified `watchdog.c` (`test_watchdog.c`) and Lean trace replay
+  (`test_watchdog_lean.c`) against emulated BCM2711 hardware in QEMU `-M
+  raspi4b`.
 - For Ring 3 utilities, `libc`, and servers, QEMU test executables run the
   unmodified C17 binary on those vectors. They compare full outputs and exit
   codes.

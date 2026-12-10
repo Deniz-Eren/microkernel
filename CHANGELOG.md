@@ -22,6 +22,17 @@ a Changelog](https://keepachangelog.com).
 
 ### Changed
 
+- Modularized the build system out of the monolithic root `CMakeLists.txt` into
+  dedicated `cmake/` helpers and subdirectory `CMakeLists.txt` files
+  (`TSK_0275`). Moved shared Ring 3, Ring 0, port, and packaging rules into
+  `cmake/{UserTargets,KernelTargets,Ports,BootImages}.cmake`, moved stage builds
+  into `libc/`, `libc/ldso/`, `kernel/`, and `servers/`, and moved all test
+  targets and CTest registrations into `tests/` (`tests/kernel/`, `tests/boot/`,
+  `tests/posix/`, `tests/arch/`, `tests/coverage/`, `tests/hil/`, and existing
+  `tests/<suite>/` files). Updated `docs/skills/cmake/SKILL.md`,
+  `docs/00-overview/codebase-map.md`, and
+  `docs/60-verification/formal-verification.md` with the modular CMake layout,
+  formal vector build order, and Lean `MemEvent` QEMU trace replay rationale.
 - Separated production `kernel.elf` from symmetric `kernel-test.elf` across
   `x86-64` and `arm64` and achieved full Ring 3 test parity (`ADR_0066`,
   `TSK_0274`). Compiled unmodified Ring 0 modules into shared `kernel_objs`,
