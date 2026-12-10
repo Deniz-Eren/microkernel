@@ -967,7 +967,7 @@ ordering that follows all edges. A self-pair must record the node without a
 dependency edge, and duplicate edges must count once.
 
 An odd token count must give a diagnostic, empty `stdout`, and exit status `1`.
-A cycle must give a diagnostic that names a node inside the cycle, break the
+A cycle must give a diagnostic that names the nodes inside the cycle, break the
 cycle deterministically, and emit every node once. Without the `-w` option, a
 cycle must give exit status `1`. The `-w` option must set the exit status to the
 number of cycles found, up to the implementation maximum of `124`. The utility

@@ -5,7 +5,7 @@ Display operating system and architecture information.
 ## Synopsis
 
 ```sh
-uname [-snrvma]
+uname [-amnrsv]
 ```
 
 ## Description

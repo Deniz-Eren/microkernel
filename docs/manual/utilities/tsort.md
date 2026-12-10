@@ -20,7 +20,7 @@ A self-pair like `a a` records the node `a` without adding a dependency edge.
 Duplicate edges count once and do not double-count the in-degree. An odd token
 count gives a diagnostic, empty `stdout`, and exit status `1`.
 
-A cycle gives a diagnostic that names a node inside the cycle. The utility
+A cycle gives a diagnostic that names the nodes inside the cycle. The utility
 breaks the cycle deterministically and emits every node exactly once. Without
 `-w`, a cycle gives exit status `1`. With `-w`, the exit status gives the number
 of cycles found in the input. The asynchronous events follow the default
@@ -76,9 +76,9 @@ tsort pairs.txt
 tsort -w pairs.txt
 ```
 
-The first example reads pairs from `stdin` and writes `b` then `c`. The second
-example reads pairs from `pairs.txt`. The third example reports the cycle count
-of `pairs.txt` in the exit status.
+The first example reads pairs from `stdin` and writes `b`, `c`, then `d`. The
+second example reads pairs from `pairs.txt`. The third example reports the cycle
+count of `pairs.txt` in the exit status.
 
 ## See Also
 

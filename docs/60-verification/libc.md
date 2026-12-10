@@ -965,7 +965,7 @@ odd token count and the cycle detection with a deterministic break.
 
 It also covers the `-w` cycle-count exit status on a DAG, one cycle, and two
 cycles. It also covers the cycle-count cap at `124`. It also checks that the
-cycle diagnostic names a node inside the real cycle.
+cycle diagnostic names the nodes inside the real cycle.
 
 It also covers the option, operand, missing file, and directory operand error
 paths. It also covers the `V1_chap08` environment variables, the closed `stdout`

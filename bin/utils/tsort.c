@@ -128,13 +128,19 @@ static int graph_add_edge(graph_t *g, size_t u, size_t v) {
 
 /*
  * graph_find_cycle() runs an iterative depth-first search over the unvisited
- * nodes. It returns the index of a node on a found cycle, or SIZE_MAX when the
- * unvisited nodes hold no cycle.
+ * nodes. When it finds a back edge, it writes every node in the cycle to stderr
+ * and returns the index of the entry node, or SIZE_MAX if none exists.
  */
 static size_t graph_find_cycle(const graph_t *g) {
-    unsigned char *color = calloc(g->len ? g->len : 1, 1);
-    size_t *stack = malloc((g->len + 1) * sizeof(*stack));
-    size_t *edge = malloc((g->len + 1) * sizeof(*edge));
+    if (g->len == 0) {
+        return SIZE_MAX;
+    }
+    if (g->len > SIZE_MAX / sizeof(size_t) - 1u) {
+        die_oom();
+    }
+    unsigned char *color = calloc(g->len, 1);
+    size_t *stack = malloc((g->len + 1u) * sizeof(*stack));
+    size_t *edge = malloc((g->len + 1u) * sizeof(*edge));
     if (!color || !stack || !edge) {
         free(color);
         free(stack);
@@ -143,29 +149,39 @@ static size_t graph_find_cycle(const graph_t *g) {
     }
     size_t found = SIZE_MAX;
     for (size_t root = 0; root < g->len && found == SIZE_MAX; root++) {
-        if (color[root] != 0) {
+        if (g->nodes[root].visited || color[root] != 0) {
             continue;
         }
-        size_t sp = 0;
-        stack[sp] = root;
-        edge[sp] = 0;
+        size_t sp = 1;
+        stack[0] = root;
+        edge[0] = 0;
         color[root] = 1;
-        while (sp + 1 > 0 && found == SIZE_MAX) {
-            size_t u = stack[sp];
-            if (edge[sp] < g->nodes[u].adj_len) {
-                size_t v = g->nodes[u].adj[edge[sp]++];
+        while (sp > 0 && found == SIZE_MAX) {
+            size_t top = sp - 1u;
+            size_t u = stack[top];
+            if (edge[top] < g->nodes[u].adj_len) {
+                size_t v = g->nodes[u].adj[edge[top]++];
                 if (g->nodes[v].visited) {
                     continue;
                 }
                 if (color[v] == 1) {
+                    size_t start = top;
+                    while (start > 0 && stack[start] != v) {
+                        start--;
+                    }
+                    (void)fputs("tsort: cycle in data:", stderr);
+                    for (size_t k = start; k <= top; k++) {
+                        (void)fprintf(stderr, " %s", g->nodes[stack[k]].name);
+                    }
+                    (void)fputc('\n', stderr);
                     found = v;
                     break;
                 }
                 if (color[v] == 0) {
                     color[v] = 1;
-                    sp++;
                     stack[sp] = v;
                     edge[sp] = 0;
+                    sp++;
                 }
             } else {
                 color[u] = 2;
@@ -179,14 +195,19 @@ static size_t graph_find_cycle(const graph_t *g) {
     return found;
 }
 
+/* is_sep() matches <blank> and <newline> token separators. */
+static int is_sep(int ch) {
+    return ch == '\n' || isblank((unsigned char)ch);
+}
+
 /*
- * read_token() reads one blank-separated token. It stores the token in *out and
- * returns TOK_OK, returns TOK_EOF at clean end of input, returns TOK_IO on a
- * stream read error, and returns TOK_MEM on an allocation failure.
+ * read_token() reads one <blank>/<newline>-separated token. It stores the token
+ * in *out and returns TOK_OK, returns TOK_EOF at clean end of input, returns
+ * TOK_IO on a stream read error, and returns TOK_MEM on an allocation failure.
  */
 static int read_token(FILE *fp, char **out) {
     int ch = 0;
-    while ((ch = fgetc(fp)) != EOF && isspace((unsigned char)ch)) {
+    while ((ch = fgetc(fp)) != EOF && is_sep(ch)) {
     }
     if (ch == EOF) {
         *out = NULL;
@@ -198,7 +219,7 @@ static int read_token(FILE *fp, char **out) {
     if (!buf) {
         return TOK_MEM;
     }
-    while (ch != EOF && !isspace((unsigned char)ch)) {
+    while (ch != EOF && !is_sep(ch)) {
         if (len + 2 > cap) {
             if (cap > SIZE_MAX / 2) {
                 free(buf);
@@ -291,7 +312,11 @@ int main(int argc, char **argv) {
         }
     }
     if (ferror(fp) != 0) {
-        (void)fclose(fp);
+        int saved_err = errno;
+        if (fp != stdin) {
+            (void)fclose(fp);
+        }
+        errno = saved_err;
         die_read();
     }
     if (fp != stdin) {
@@ -322,10 +347,12 @@ int main(int argc, char **argv) {
                         break;
                     }
                 }
+                pick = (cnode == SIZE_MAX) ? g.len - 1 : cnode;
+                (void)fprintf(stderr, "tsort: cycle in data: %s\n",
+                              g.nodes[pick].name);
+            } else {
+                pick = cnode;
             }
-            pick = (cnode == SIZE_MAX) ? g.len - 1 : cnode;
-            (void)fprintf(stderr, "tsort: cycle in data at %s\n",
-                          g.nodes[pick].name);
         }
         g.nodes[pick].visited = 1;
         if (puts(g.nodes[pick].name) == EOF) {

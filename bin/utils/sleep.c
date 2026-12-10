@@ -53,7 +53,12 @@ static int parse_time(const char *s, long *out) {
 int main(int argc, char **argv) {
     (void)setlocale(LC_ALL, "");
     opterr = 0;
-    (void)getopt(argc, argv, "");
+    int opt = 0;
+    while ((opt = getopt(argc, argv, "")) != -1) {
+        (void)opt;
+        usage();
+        return 1;
+    }
     if (argc - optind != 1) {
         usage();
         return 1;
@@ -83,6 +88,9 @@ int main(int argc, char **argv) {
     }
     struct timespec req = {.tv_sec = (time_t)seconds, .tv_nsec = 0};
     for (;;) {
+        if (g_got_alrm) {
+            return 0;
+        }
         struct timespec rem = {0};
         if (nanosleep(&req, &rem) == 0) {
             return 0;

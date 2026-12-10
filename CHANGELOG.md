@@ -280,6 +280,14 @@ a Changelog](https://keepachangelog.com).
 
 ### Fixed
 
+- Hardened POSIX.1-2024 XCU compatibility, tests, and manuals for `sleep`,
+  `tsort`, and `uname`. Checked `getopt()` return values in `sleep` so unknown
+  options with trailing operands fail with exit status `1`, and checked
+  `g_got_alrm` before `nanosleep()`. Restricted `tsort` token separators to
+  `<blank>` and `<newline>`, skipped visited roots, removed unsigned underflow,
+  preserved read `errno`, and listed all cycle nodes in `tsort` diagnostics.
+  Fixed the `uname.md` synopsis and `tsort.md` example text, and strengthened
+  `test_sleep.c`, `test_tsort.c`, and `test_uname.c`.
 - Hardened the `arm64` DWC2 host and CDC-ECM backend
   (`servers/netserv/arch/arm64/dwc2_host.c` and `usb_net.c`), `VMM_DEVICE` unmap
   safety (`kernel/core/vmm.c`), and interactive `arm64` networking

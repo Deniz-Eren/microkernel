@@ -10,6 +10,8 @@
 
 #include "test_utils.h"
 
+#include <errno.h>
+#include <fcntl.h>
 #include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -160,21 +162,39 @@ int test_uname_utility(void) {
         return -1;
     }
 
-    /* 8. A closed stdout gives status 1 on the write error. */
+    /* 8. A closed stdout gives a write diagnostic and status 1. */
+    int err_p[2] = {-1, -1};
+    if (pipe2(err_p, O_CLOEXEC) != 0) {
+        printf("[FAIL] uname write-error pipe failed\n");
+        return -1;
+    }
     pid_t wp = fork();
     if (wp < 0) {
         printf("[FAIL] uname write-error fork failed\n");
+        (void)close(err_p[0]);
+        (void)close(err_p[1]);
         return -1;
     }
     if (wp == 0) {
+        (void)dup2(err_p[1], STDERR_FILENO);
         (void)close(STDOUT_FILENO);
+        (void)close(err_p[0]);
+        (void)close(err_p[1]);
         (void)execv("/bin/uname", a1);
         _exit(127);
     }
+    (void)close(err_p[1]);
+    char ebuf[128] = {0};
+    ssize_t en = read(err_p[0], ebuf, sizeof(ebuf) - 1u);
+    while (en < 0 && errno == EINTR) {
+        en = read(err_p[0], ebuf, sizeof(ebuf) - 1u);
+    }
+    (void)close(err_p[0]);
     int wst = 0;
     if (waitpid(wp, &wst, 0) != wp || !WIFEXITED(wst) ||
-        WEXITSTATUS(wst) != 1) {
-        printf("[FAIL] uname closed-stdout status st=0x%x\n", wst);
+        WEXITSTATUS(wst) != 1 || en <= 0 || memcmp(ebuf, "stdout:", 7u) != 0) {
+        printf("[FAIL] uname closed-stdout st=0x%x en=%ld err='%s'\n", wst,
+               (long)en, ebuf);
         return -1;
     }
 

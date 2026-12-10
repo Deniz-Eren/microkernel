@@ -121,16 +121,25 @@ int test_sleep_utility(void) {
         return -1;
     }
 
-    /* 2. sleep 1 and sleep -- 1 run for at least 900 ms with empty streams. */
+    /* 2. sleep 1 and sleep -- 1 each run for at least 900 ms. */
     char *o1[] = {"sleep", "1", NULL};
     char *o2[] = {"sleep", "--", "1", NULL};
     t0 = mono_ms();
-    if (expect_ok(o1, "1") != 0 || expect_ok(o2, "-- 1") != 0) {
+    if (expect_ok(o1, "1") != 0) {
         return -1;
     }
     long elapsed = mono_ms() - t0;
     if (elapsed < 900L || elapsed > 5000L) {
         printf("[FAIL] sleep 1 elapsed %ld ms\n", elapsed);
+        return -1;
+    }
+    t0 = mono_ms();
+    if (expect_ok(o2, "-- 1") != 0) {
+        return -1;
+    }
+    elapsed = mono_ms() - t0;
+    if (elapsed < 900L || elapsed > 5000L) {
+        printf("[FAIL] sleep -- 1 elapsed %ld ms\n", elapsed);
         return -1;
     }
 
@@ -186,7 +195,7 @@ int test_sleep_utility(void) {
         (void)sigaction(SIGALRM, &dfl, NULL);
         return -1;
     }
-    util_nap_ms(150);
+    util_nap_ms(500);
     (void)kill(pid, SIGALRM);
     util_nap_ms(150);
     int alive = waitpid(pid, &st, WNOHANG);
@@ -235,6 +244,9 @@ int test_sleep_utility(void) {
 
     /* 6. Option, operand, and invalid time forms give status 1. */
     char *e_z[] = {"sleep", "-z", NULL};
+    char *e_z0[] = {"sleep", "-z", "0", NULL};
+    char *e_a1[] = {"sleep", "-a", "1", NULL};
+    char *e_dash[] = {"sleep", "-", NULL};
     char *e_none[] = {"sleep", NULL};
     char *e_two[] = {"sleep", "1", "2", NULL};
     char *e_dd2[] = {"sleep", "--", "1", "2", NULL};
@@ -248,7 +260,8 @@ int test_sleep_utility(void) {
     char *e_suff[] = {"sleep", "1s", NULL};
     char *e_abc[] = {"sleep", "abc", NULL};
     char *e_big[] = {"sleep", "99999999999999999999999999", NULL};
-    if (expect_error(e_z, "-z") != 0 ||
+    if (expect_error(e_z, "-z") != 0 || expect_error(e_z0, "-z 0") != 0 ||
+        expect_error(e_a1, "-a 1") != 0 || expect_error(e_dash, "-") != 0 ||
         expect_error(e_none, "no operand") != 0 ||
         expect_error(e_two, "two operands") != 0 ||
         expect_error(e_dd2, "-- two operands") != 0 ||
