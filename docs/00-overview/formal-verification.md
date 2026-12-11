@@ -226,6 +226,8 @@ Inc.
 
 For exact directory layout, traceability mechanics, QEMU differential rules, and
 the lifter contract, refer to [Formal Verification
-Specification](../60-verification/formal-verification.md). Also refer to
+Specification](../60-verification/formal-verification.md). For all formal,
+POSIX.1-2024, LLVM C, and traceability coverage reports, refer to [Verification
+Coverage Tests and Reports](../60-verification/coverage.md). Also refer to
 {need}`WDR_0017`, {need}`ADR_0063`, {need}`ADR_0064`, {need}`ADR_0065`,
 {need}`ADR_0066`, and [Roadmap](../records/ROADMAP.md).

@@ -9,6 +9,7 @@ documents.
 :glob:
 
 traceability
+coverage
 code-trace
 *
 ```

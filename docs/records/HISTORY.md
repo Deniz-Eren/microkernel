@@ -21,6 +21,28 @@ initial IDs or links.
 :columns: id; title; status; traces as "Traces to"; traces_back as "Traced by"
 ```
 
+### TSK_0276 — Implement multi-layer formal coverage and unified coverage docs
+
+```{task} Implement multi-layer formal coverage and unified coverage docs
+:id: TSK_0276
+:status: done
+:traces: RDM_0014, WDR_0017, COMP_DOCS_0005, VER_DOCS_0004, VER_DOCS_0010
+
+Add compiler-verified Lean 4 environment inspection in
+`formal/ExportCoverage.lean` (`build/formal/coverage-lean.json`) and CMake
+metadata emission (`build/formal/formal-meta.json`) in
+`formal/cmake/FormalHelpers.cmake`. Implement `check_formal_coverage`
+(`tools/formal/check_formal.py coverage`) and CTest `formal.coverage`
+(`build/formal/formal-coverage.txt`) covering all six formal boundaries (`.tsv`
+manifests to `Canonical/`, `Canonical/` and `Spec` predicates to `Proof`,
+production C files to `Design/` module matrix, `Model` to `Extracted/` LLVM IR
+to `IRProof`, exported vector headers to `tests/` QEMU consumers, and hybrid
+`SWR_` plus optional `llvm-cov` cross-reference). Add falsifiable unit tests in
+`tests/formal/test_check_formal.py`. Author the unified coverage reference in
+`docs/60-verification/coverage.md` covering formal coverage,
+`posix.symbol_diff`, LLVM C coverage, and Sphinx-Needs traceability.
+```
+
 ### TSK_0275 — Modularize root CMakeLists.txt into subdirectories
 
 ```{task} Modularize root CMakeLists.txt into subdirectories

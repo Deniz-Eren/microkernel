@@ -23,6 +23,9 @@ set(FORMAL_SRC_DIR "${CMAKE_CURRENT_SOURCE_DIR}")
 get_filename_component(FORMAL_REPO_ROOT "${FORMAL_SRC_DIR}/.." ABSOLUTE)
 set(FORMAL_WS_DIR "${CMAKE_BINARY_DIR}/lake-ws")
 set(FORMAL_NEEDS_JSON "${CMAKE_BINARY_DIR}/needs.json")
+set(FORMAL_COVERAGE_LEAN_JSON "${CMAKE_BINARY_DIR}/coverage-lean.json")
+set(FORMAL_META_JSON "${CMAKE_BINARY_DIR}/formal-meta.json")
+set(FORMAL_COVERAGE_REPORT "${CMAKE_BINARY_DIR}/formal-coverage.txt")
 set(FORMAL_EXTRACTED_DIR "${FORMAL_WS_DIR}/Extracted")
 set(FORMAL_EXTRACTED_ROOT "${FORMAL_WS_DIR}/Extracted.lean")
 set(FORMAL_STAMP "${CMAKE_BINARY_DIR}/lake-build.stamp")
@@ -79,6 +82,7 @@ foreach(_entry
     Design.lean
     Design
     ExportNeeds.lean
+    ExportCoverage.lean
 )
     if(EXISTS "${FORMAL_SRC_DIR}/${_entry}")
         file(CREATE_LINK
@@ -145,6 +149,25 @@ add_test(
 set_tests_properties(
     formal.llvm_lean_fail_closed
     PROPERTIES LABELS "formal"
+)
+
+add_test(
+    NAME formal.coverage
+    COMMAND
+        "${Python3_EXECUTABLE}" "${FORMAL_CHECK_SCRIPT}"
+        coverage
+        --repo-root "${FORMAL_REPO_ROOT}"
+        --formal-src "${FORMAL_SRC_DIR}"
+        --formal-build "${CMAKE_BINARY_DIR}"
+        --lean-coverage "${FORMAL_COVERAGE_LEAN_JSON}"
+        --needs-json "${FORMAL_NEEDS_JSON}"
+        --meta-json "${FORMAL_META_JSON}"
+        --report "${FORMAL_COVERAGE_REPORT}"
+    WORKING_DIRECTORY "${FORMAL_REPO_ROOT}"
+)
+set_tests_properties(
+    formal.coverage
+    PROPERTIES LABELS "formal;coverage;traceability"
 )
 
 add_test(

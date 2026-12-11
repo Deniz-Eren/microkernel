@@ -8,6 +8,7 @@ defaultTargets = [
   "Extracted",
   "Design",
   "ExportNeeds",
+  "ExportCoverage",
 ]
 
 [leanOptions]
@@ -27,3 +28,6 @@ name = "Design"
 
 [[lean_lib]]
 name = "ExportNeeds"
+
+[[lean_lib]]
+name = "ExportCoverage"

@@ -21,6 +21,7 @@ formal/
 ├── lakefile.toml                    # Minimal Lean 4 libs (no external pkgs)
 ├── lean-toolchain                   # Pinned version matching Containerfile
 ├── ExportNeeds.lean                 # Emits build/formal/needs.json
+├── ExportCoverage.lean              # Emits build/formal/coverage-lean.json
 ├── Common/
 │   ├── MemEvent.lean                # Shared MMIO and barrier event types
 │   ├── Trace.lean                   # FormalNeed schema and JSON renderer

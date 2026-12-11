@@ -91,6 +91,19 @@ a Changelog](https://keepachangelog.com).
   constants in `<termios.h>` while tracking the output column under `OPOST`.
 ### Added
 
+- Added multi-layer formal verification coverage reporting (`formal.coverage`,
+  `TSK_0276`) and a unified verification coverage guide
+  (`docs/60-verification/coverage.md`). Added `formal/ExportCoverage.lean` to
+  inspect compiled `Lean.Environment` `.olean` modules into
+  `build/formal/coverage-lean.json`, emitted `build/formal/formal-meta.json`
+  from `formal/cmake/FormalHelpers.cmake`, and implemented `check_formal.py
+  coverage` (`build/formal/formal-coverage.txt`) covering `.tsv` manifests,
+  `Canonical/` and `Design/*Spec` predicate proofs, C-to-Design module matrix,
+  LLVM IR equivalence proofs, exported vector wiring, and optional `llvm-cov`
+  cross-references, with falsifiable unit tests in
+  `tests/formal/test_check_formal.py`. Documented formal coverage,
+  `posix.symbol_diff`, LLVM C coverage, and Sphinx-Needs traceability in
+  `docs/60-verification/coverage.md`.
 - Added the fail-closed LLVM 14 IR-to-Lean 4 extractor in
   `tools/llvm-lifter/llvm_to_lean.cpp`, built into `build/formal/llvm-lifter` by
   `formal/CMakeLists.txt` with `formal.lifter_fail_closed` CTest checks under

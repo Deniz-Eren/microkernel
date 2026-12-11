@@ -26,7 +26,7 @@ FORBIDDEN_RE = re.compile(r"\b(sorry|admit)\b")
 SWR_DECL_RE = re.compile(r'\bid\s*:=\s*"(SWR_[A-Z0-9_]+)"')
 MANIFEST_PREFIX_RE = re.compile(r"^\s*--\s*manifest::")
 MANIFEST_TAG_RE = re.compile(
-    r"^\s*--\s*manifest::\s*([A-Za-z0-9_]+)(?:\s+([A-Za-z0-9_]+))?\s*$"
+    r"^\s*--\s*manifest::\s*([A-Za-z0-9_:./]+)(?:\s+([A-Za-z0-9_]+))?\s*$"
 )
 DEF_NAME_RE = re.compile(r"^\s*def\s+([A-Za-z0-9_]+)\b")
 
@@ -194,6 +194,9 @@ def check_source_clean(src_root: Path) -> list[str]:
         ".lake",
         "lake-manifest.json",
         "needs.json",
+        "coverage-lean.json",
+        "formal-meta.json",
+        "formal-coverage.txt",
         "watchdog_vectors.h",
         "Extracted",
         "Extracted.lean",
@@ -540,6 +543,513 @@ def write_extracted_root(out_path: Path, modules: list[str]) -> list[str]:
     return []
 
 
+_MANIFEST_SPECS: tuple[tuple[str, str, int | None, int, int], ...] = (
+    (
+        "arm64_bcm2711",
+        "docs/skills/arm64-bcm2711-hw/references/arm64-bcm2711-manifest.tsv",
+        None,
+        2,
+        4,
+    ),
+    (
+        "usb",
+        "docs/skills/usb-device-host/references/usb-manifest.tsv",
+        None,
+        2,
+        4,
+    ),
+    (
+        "posix_issue8",
+        "tests/posix/issue8-manifest.tsv",
+        0,
+        1,
+        3,
+    ),
+)
+
+_DESIGN_SUFFIXES: tuple[tuple[str, str], ...] = (
+    ("ExportVectors", "vectors"),
+    ("IRProof", "ir_proof"),
+    ("Proof", "proof"),
+    ("Model", "model"),
+    ("Spec", "spec"),
+)
+
+_LEAN_COV_REQUIRED_KEYS: tuple[str, ...] = (
+    "canonical_predicates",
+    "design_spec_predicates",
+    "proved_canonical_predicates",
+    "assumed_canonical_predicates",
+    "proved_design_spec_predicates",
+    "design_model_functions",
+    "proof_referenced_model_functions",
+    "extracted_functions",
+    "ir_proved_extracted_functions",
+    "ir_proved_model_functions",
+    "proof_theorems",
+    "ir_proof_theorems",
+)
+
+_VECTOR_COUNT_RE = re.compile(r"#define\s+[A-Z0-9_]+_VECTOR_COUNT\s+(\d+)u?")
+_TRACE_COUNT_RE = re.compile(r"#define\s+[A-Z0-9_]+_LEAN_TRACE_COUNT\s+(\d+)u?")
+
+
+def _yn(flag: bool) -> str:
+    return "yes" if flag else "no"
+
+
+def _parse_manifest_rows(
+    tsv_path: Path, prefix_col: int | None, id_col: int, group_col: int
+) -> dict[str, str]:
+    """Map unique manifest row key -> group name from a `.tsv` manifest."""
+    rows: dict[str, str] = {}
+    if not tsv_path.is_file():
+        return rows
+    cols_needed = [id_col, group_col]
+    if prefix_col is not None:
+        cols_needed.append(prefix_col)
+    need_cols = max(cols_needed) + 1
+    for line in tsv_path.read_text(encoding="utf-8").splitlines():
+        if not line or line.startswith("#"):
+            continue
+        cols = line.split("\t")
+        if len(cols) >= need_cols:
+            ident = cols[id_col].strip()
+            key = (
+                f"{cols[prefix_col].strip()}:{ident}"
+                if prefix_col is not None
+                else ident
+            )
+            rows[key] = cols[group_col].strip()
+    return rows
+
+
+def _norm_c_key(rel_posix: str) -> str:
+    """Normalize a C or Lean relative path for case-insensitive matching."""
+    no_ext = rel_posix.removesuffix(".c").removesuffix(".lean")
+    return no_ext.lower().replace("_", "").replace("-", "")
+
+
+def _scan_production_c_files(repo_root: Path) -> dict[str, list[str]]:
+    """Return sorted relative POSIX paths of production `.c` files per tree."""
+    trees: dict[str, list[str]] = {}
+    for tree in ("kernel", "servers", "libc", "bin"):
+        root = repo_root / tree
+        found: list[str] = []
+        if root.is_dir():
+            for path in sorted(root.rglob("*.c")):
+                found.append(path.relative_to(repo_root).as_posix())
+        trees[tree] = found
+    return trees
+
+
+def _scan_design_modules(
+    formal_src: Path, c_index: dict[str, str]
+) -> dict[str, dict[str, object]]:
+    """Map mirrored C path (or Lean key) -> discovered Design artifacts."""
+    design_root = formal_src / "Design"
+    modules: dict[str, dict[str, object]] = {}
+    if not design_root.is_dir():
+        return modules
+    for lean_file in sorted(design_root.rglob("*.lean")):
+        stem = lean_file.stem
+        role: str | None = None
+        base_stem = stem
+        for suffix, role_name in _DESIGN_SUFFIXES:
+            if stem.endswith(suffix) and len(stem) > len(suffix):
+                role = role_name
+                base_stem = stem[: -len(suffix)]
+                break
+        if role is None:
+            continue
+        rel_dir = lean_file.parent.relative_to(design_root).as_posix()
+        lean_key = f"{rel_dir}/{base_stem}" if rel_dir != "." else base_stem
+        c_rel = c_index.get(_norm_c_key(lean_key), f"{lean_key.lower()}.c")
+        entry = modules.setdefault(
+            c_rel,
+            {
+                "lean_prefix": "Design." + lean_key.replace("/", "."),
+                "spec": False,
+                "model": False,
+                "proof": False,
+                "ir_proof": False,
+                "vectors": False,
+            },
+        )
+        entry[role] = True
+    return modules
+
+
+def _find_vector_consumers(repo_root: Path, output_rel: str) -> list[str]:
+    """Find test files under `tests/` that `#include` `output_rel`."""
+    tests_root = repo_root / "tests"
+    if not tests_root.is_dir():
+        return []
+    inc_re = re.compile(
+        rf'^\s*#\s*include\s*[<"]{re.escape(output_rel)}[>"]',
+        re.MULTILINE,
+    )
+    consumers: list[str] = []
+    for path in sorted(tests_root.rglob("*")):
+        if not path.is_file() or path.suffix not in {".c", ".h"}:
+            continue
+        if inc_re.search(path.read_text(encoding="utf-8", errors="ignore")):
+            consumers.append(path.relative_to(repo_root).as_posix())
+    return consumers
+
+
+def _parse_llvm_cov_summary(
+    summary_paths: list[Path], repo_root: Path
+) -> dict[str, str]:
+    """Extract `file_rel -> 'lines=... branches=...'` from llvm-cov summary."""
+    cov_map: dict[str, str] = {}
+    root_prefix = repo_root.resolve().as_posix().rstrip("/") + "/"
+    for path in summary_paths:
+        if not path.is_file():
+            continue
+        text = path.read_text(encoding="utf-8", errors="ignore")
+        for line in text.splitlines():
+            parts = line.split()
+            if len(parts) < 10 or not parts[0].endswith(".c"):
+                continue
+            fname = parts[0]
+            if fname.startswith("/workspace/"):
+                fname = fname[len("/workspace/") :]
+            elif fname.startswith(root_prefix):
+                fname = fname[len(root_prefix) :]
+            fname = fname.lstrip("./")
+            line_cov = parts[9] if len(parts) >= 10 else "n/a"
+            branch_cov = parts[12] if len(parts) >= 13 else "n/a"
+            cov_map[fname] = f"lines={line_cov} branches={branch_cov}"
+    return cov_map
+
+
+def check_formal_coverage(
+    repo_root: Path,
+    formal_src: Path,
+    formal_build: Path,
+    lean_coverage_json: Path,
+    needs_json: Path,
+    meta_json: Path,
+    report_path: Path | None = None,
+    llvm_cov_summaries: list[Path] | None = None,
+) -> list[str]:
+    """Validate formal coverage invariants and write `formal-coverage.txt`."""
+    errors: list[str] = []
+    for label, p in (
+        ("Lean coverage JSON", lean_coverage_json),
+        ("needs JSON", needs_json),
+        ("formal metadata JSON", meta_json),
+    ):
+        if not p.is_file():
+            errors.append(f"missing {label}: {p}")
+    if errors:
+        return errors
+
+    try:
+        lean_cov = json.loads(lean_coverage_json.read_text(encoding="utf-8"))
+        needs_data = json.loads(needs_json.read_text(encoding="utf-8"))
+        meta = json.loads(meta_json.read_text(encoding="utf-8"))
+    except json.JSONDecodeError as exc:
+        return [f"invalid formal JSON artifact: {exc}"]
+
+    for key in _LEAN_COV_REQUIRED_KEYS:
+        if key not in lean_cov or not isinstance(lean_cov[key], list):
+            errors.append(f"coverage-lean.json missing list field '{key}'")
+    if errors:
+        return errors
+
+    for sub_k, sup_k in (
+        ("proved_canonical_predicates", "canonical_predicates"),
+        ("assumed_canonical_predicates", "canonical_predicates"),
+        ("proved_design_spec_predicates", "design_spec_predicates"),
+        ("proof_referenced_model_functions", "design_model_functions"),
+        ("ir_proved_extracted_functions", "extracted_functions"),
+        ("ir_proved_model_functions", "design_model_functions"),
+    ):
+        extra = set(lean_cov[sub_k]) - set(lean_cov[sup_k])
+        if extra:
+            errors.append(
+                f"coverage-lean.json '{sub_k}' not subset of '{sup_k}': "
+                f"{sorted(extra)}"
+            )
+
+    overlap = set(lean_cov["proved_canonical_predicates"]) & set(
+        lean_cov["assumed_canonical_predicates"]
+    )
+    if overlap:
+        errors.append(
+            "coverage-lean.json 'proved_canonical_predicates' overlaps "
+            f"'assumed_canonical_predicates': {sorted(overlap)}"
+        )
+
+    # Layer 1: .tsv manifests -> formal/Canonical/.
+    manifests: dict[str, dict[str, str]] = {}
+    all_manifest_ids: set[str] = set()
+    for m_name, rel_path, pfx_col, id_col, grp_col in _MANIFEST_SPECS:
+        tsv_path = repo_root / rel_path
+        if not tsv_path.is_file():
+            errors.append(f"missing manifest TSV: {rel_path}")
+            manifests[m_name] = {}
+            continue
+        rows = _parse_manifest_rows(tsv_path, pfx_col, id_col, grp_col)
+        manifests[m_name] = rows
+        all_manifest_ids.update(rows.keys())
+
+    covered_ids: set[str] = set()
+    canonical_root = formal_src / "Canonical"
+    if canonical_root.is_dir():
+        for lean_file in sorted(canonical_root.rglob("*.lean")):
+            bindings, bind_errs = _collect_manifest_bindings(lean_file)
+            errors.extend(bind_errs)
+            for tag_line, row_id, _key, _def_name in bindings:
+                if row_id not in all_manifest_ids:
+                    errors.append(
+                        f"{lean_file.name}:{tag_line}: manifest row "
+                        f"'{row_id}' not found in any .tsv manifest"
+                    )
+                else:
+                    covered_ids.add(row_id)
+
+    # Layer 3: C codebase -> formal/Design/ module matrix.
+    c_trees = _scan_production_c_files(repo_root)
+    all_c_files = [f for files in c_trees.values() for f in files]
+    c_index = {_norm_c_key(f): f for f in all_c_files}
+    design_modules = _scan_design_modules(formal_src, c_index)
+
+    # Layer 4: LLVM IR lift consistency.
+    extracted_fns: list[str] = lean_cov["extracted_functions"]
+    ir_proved_ext: list[str] = lean_cov["ir_proved_extracted_functions"]
+    ir_proof_thms: list[str] = lean_cov["ir_proof_theorems"]
+    lifts = meta.get("llvm_lifts", [])
+    if not isinstance(lifts, list):
+        errors.append("formal-meta.json 'llvm_lifts' must be a list")
+        lifts = []
+    lifts_by_src: dict[str, str] = {}
+    for lift in lifts:
+        src_rel = str(lift.get("source", ""))
+        lean_mod = str(lift.get("lean_module", ""))
+        if not src_rel or not (repo_root / src_rel).is_file():
+            errors.append(f"registered LLVM lift source missing: '{src_rel}'")
+            continue
+        lifts_by_src[src_rel] = lean_mod
+        mod_fns = [f for f in extracted_fns if f.startswith(f"{lean_mod}.")]
+        if not mod_fns:
+            errors.append(
+                f"registered LLVM lift '{lean_mod}' exported zero functions"
+            )
+        ir_prefix = (
+            "Design." + lean_mod.removeprefix("Extracted.") + "IRProof."
+        )
+        if not any(t.startswith(ir_prefix) for t in ir_proof_thms):
+            errors.append(
+                f"registered LLVM lift '{lean_mod}' has zero theorems in "
+                f"'{ir_prefix[:-1]}'"
+            )
+
+    # Layer 5: Exported vector headers -> QEMU tests.
+    vec_exports = meta.get("vector_exports", [])
+    if not isinstance(vec_exports, list):
+        errors.append("formal-meta.json 'vector_exports' must be a list")
+        vec_exports = []
+    vec_info_by_c: dict[str, dict[str, object]] = {}
+    wired_headers = 0
+    for vec in vec_exports:
+        out_rel = str(vec.get("output", ""))
+        hdr_path = formal_build / "vectors" / out_rel
+        if not out_rel or not hdr_path.is_file():
+            errors.append(f"missing exported vector header: {hdr_path}")
+            continue
+        consumers = _find_vector_consumers(repo_root, out_rel)
+        if not consumers:
+            errors.append(
+                f"orphan exported vector header '{out_rel}' is not "
+                f"#include'd by any file under tests/"
+            )
+        else:
+            wired_headers += 1
+        hdr_text = hdr_path.read_text(encoding="utf-8", errors="ignore")
+        vm = _VECTOR_COUNT_RE.search(hdr_text)
+        tm = _TRACE_COUNT_RE.search(hdr_text)
+        lean_mod = str(vec.get("lean_module", ""))
+        mod_key = lean_mod.removeprefix("Design.").removesuffix(
+            "ExportVectors"
+        )
+        c_rel = c_index.get(
+            _norm_c_key(mod_key.replace(".", "/")),
+            out_rel.removesuffix("_vectors.h") + ".c",
+        )
+        vec_info_by_c[c_rel] = {
+            "header": out_rel,
+            "vectors": int(vm.group(1)) if vm else 0,
+            "lean_traces": int(tm.group(1)) if tm else 0,
+            "consumers": consumers,
+        }
+
+    # Layer 6: Hybrid SWR_ counts and optional LLVM C coverage cross-reference.
+    cur_ver = needs_data.get("current_version")
+    versions_obj = needs_data.get("versions")
+    if (
+        not isinstance(versions_obj, dict)
+        or cur_ver not in versions_obj
+        or not isinstance(versions_obj[cur_ver].get("needs"), dict)
+    ):
+        errors.append(
+            "needs.json missing valid versions[current_version].needs"
+        )
+        needs_map: dict[str, dict[str, object]] = {}
+    else:
+        needs_map = versions_obj[cur_ver]["needs"]
+    canon_swr = sum(
+        1
+        for item in needs_map.values()
+        if str(item.get("docname", "")).startswith("formal/Canonical/")
+    )
+    design_swr = sum(
+        1
+        for item in needs_map.values()
+        if str(item.get("docname", "")).startswith("formal/Design/")
+    )
+
+    if llvm_cov_summaries is None:
+        llvm_cov_summaries = [
+            repo_root / "build" / "x86-64-cov" / "coverage" / "summary.txt",
+            repo_root / "build" / "arm64-cov" / "coverage" / "summary.txt",
+        ]
+    llvm_cov_map = _parse_llvm_cov_summary(llvm_cov_summaries, repo_root)
+
+    if report_path is not None:
+        c_file_set = set(all_c_files)
+        total_c = len(all_c_files)
+        matched_mods = [
+            m for k, m in design_modules.items() if k in c_file_set
+        ]
+        with_spec = sum(1 for m in matched_mods if m["spec"])
+        with_model = sum(1 for m in matched_mods if m["model"])
+        with_proof = sum(1 for m in matched_mods if m["proof"])
+        with_ir = sum(1 for m in matched_mods if m["ir_proof"])
+        with_vec = sum(1 for m in matched_mods if m["vectors"])
+
+        lines: list[str] = [
+            "# Formal Verification Coverage Report (Work-in-Progress Target)",
+        ]
+        for m_name, _rel, _pc, _ic, _gc in _MANIFEST_SPECS:
+            m_rows = manifests[m_name]
+            m_cov = sum(1 for rid in m_rows if rid in covered_ids)
+            lines.append(f"manifest_{m_name}_rows: {m_cov}/{len(m_rows)}")
+
+        lines.extend(
+            [
+                f"canonical_predicates_proved: "
+                f"{len(lean_cov['proved_canonical_predicates'])}/"
+                f"{len(lean_cov['canonical_predicates'])}",
+                f"canonical_predicates_assumed: "
+                f"{len(lean_cov['assumed_canonical_predicates'])}/"
+                f"{len(lean_cov['canonical_predicates'])}",
+                f"design_spec_predicates_proved: "
+                f"{len(lean_cov['proved_design_spec_predicates'])}/"
+                f"{len(lean_cov['design_spec_predicates'])}",
+                f"c_files_in_scope: {total_c} "
+                f"(kernel={len(c_trees['kernel'])} "
+                f"servers={len(c_trees['servers'])} "
+                f"libc={len(c_trees['libc'])} "
+                f"bin={len(c_trees['bin'])})",
+                f"design_modules_with_spec: {with_spec}/{total_c}",
+                f"design_modules_with_model: {with_model}/{total_c}",
+                f"design_modules_with_proof: {with_proof}/{total_c}",
+                f"design_modules_with_ir_proof: {with_ir}/{total_c}",
+                f"design_modules_with_vectors: {with_vec}/{total_c}",
+                f"design_model_functions_proved: "
+                f"{len(lean_cov['proof_referenced_model_functions'])}/"
+                f"{len(lean_cov['design_model_functions'])}",
+                f"design_model_functions_ir_proved: "
+                f"{len(lean_cov['ir_proved_model_functions'])}/"
+                f"{len(lean_cov['design_model_functions'])}",
+                f"extracted_functions_ir_proved: "
+                f"{len(ir_proved_ext)}/{len(extracted_fns)}",
+                f"proof_theorems: {len(lean_cov['proof_theorems'])}",
+                f"ir_proof_theorems: {len(ir_proof_thms)}",
+                f"exported_vector_headers_wired: "
+                f"{wired_headers}/{len(vec_exports)}",
+                f"formal_swr_exported: {len(needs_map)} "
+                f"(canonical={canon_swr}, design={design_swr})",
+                "",
+                "## Design Module Matrix",
+            ]
+        )
+
+        for c_rel in sorted(design_modules.keys()):
+            mod = design_modules[c_rel]
+            lift_mod = lifts_by_src.get(c_rel, "")
+            ir_detail = _yn(bool(mod["ir_proof"]))
+            if lift_mod:
+                m_ext = [
+                    f for f in extracted_fns if f.startswith(f"{lift_mod}.")
+                ]
+                m_proved = [
+                    f for f in ir_proved_ext if f.startswith(f"{lift_mod}.")
+                ]
+                ir_detail += f" ({len(m_proved)}/{len(m_ext)} fns)"
+            vec_detail = _yn(bool(mod["vectors"]))
+            if c_rel in vec_info_by_c:
+                vi = vec_info_by_c[c_rel]
+                cons = ", ".join(vi["consumers"])
+                vec_detail += (
+                    f" ({vi['vectors']} C, {vi['lean_traces']} Lean events; "
+                    f"tests: {cons})"
+                )
+            cov_detail = llvm_cov_map.get(c_rel, "not-run")
+            lines.append(
+                f"{c_rel}: Spec={_yn(bool(mod['spec']))} "
+                f"Model={_yn(bool(mod['model']))} "
+                f"Proof={_yn(bool(mod['proof']))} "
+                f"IRProof={ir_detail} "
+                f"Vectors={vec_detail} "
+                f"LLVM_Cov={cov_detail}"
+            )
+
+        lines.extend(["", "## Assumed Hardware Preconditions"])
+        for item in sorted(lean_cov["assumed_canonical_predicates"]):
+            lines.append(item)
+
+        lines.extend(["", "## Unproved Canonical and Design Spec Predicates"])
+        unproved_canon = sorted(
+            set(lean_cov["canonical_predicates"])
+            - set(lean_cov["proved_canonical_predicates"])
+        )
+        unproved_spec = sorted(
+            set(lean_cov["design_spec_predicates"])
+            - set(lean_cov["proved_design_spec_predicates"])
+        )
+        for item in unproved_canon + unproved_spec:
+            lines.append(item)
+
+        lines.extend(["", "## Unproved Extracted LLVM IR Functions"])
+        for item in sorted(set(extracted_fns) - set(ir_proved_ext)):
+            lines.append(item)
+
+        lines.extend(["", "## Manifest Coverage by Group"])
+        for m_name, _rel, _pc, _ic, _gc in _MANIFEST_SPECS:
+            m_rows = manifests[m_name]
+            groups: dict[str, list[str]] = {}
+            for rid, grp in m_rows.items():
+                groups.setdefault(grp, []).append(rid)
+            for grp in sorted(groups.keys()):
+                g_ids = groups[grp]
+                g_cov = sum(1 for rid in g_ids if rid in covered_ids)
+                lines.append(f"{m_name}/{grp}: {g_cov}/{len(g_ids)}")
+
+        lines.extend(["", "## Covered Manifest Rows"])
+        for rid in sorted(covered_ids):
+            lines.append(rid)
+        lines.append("")
+
+        report_path.parent.mkdir(parents=True, exist_ok=True)
+        report_path.write_text("\n".join(lines), encoding="utf-8")
+
+    return errors
+
+
 def main(argv: list[str] | None = None) -> int:
     """CLI entry point returning 0 on pass or 1 on failure."""
     parser = argparse.ArgumentParser(description="Verify formal/ outputs.")
@@ -566,6 +1076,15 @@ def main(argv: list[str] | None = None) -> int:
     p_root.add_argument("out_path", type=Path)
     p_root.add_argument("modules", nargs="+")
 
+    p_cov = sub.add_parser("coverage")
+    p_cov.add_argument("--repo-root", type=Path, required=True)
+    p_cov.add_argument("--formal-src", type=Path, required=True)
+    p_cov.add_argument("--formal-build", type=Path, required=True)
+    p_cov.add_argument("--lean-coverage", type=Path, required=True)
+    p_cov.add_argument("--needs-json", type=Path, required=True)
+    p_cov.add_argument("--meta-json", type=Path, required=True)
+    p_cov.add_argument("--report", type=Path, default=None)
+
     args = parser.parse_args(argv)
     if args.cmd == "needs":
         errors = check_needs_json(args.path, specs_roots=args.specs_root)
@@ -577,6 +1096,16 @@ def main(argv: list[str] | None = None) -> int:
         errors = check_llvm_lean_fail_closed(args.llvm_lean_exe)
     elif args.cmd == "write-extracted-root":
         errors = write_extracted_root(args.out_path, args.modules)
+    elif args.cmd == "coverage":
+        errors = check_formal_coverage(
+            repo_root=args.repo_root,
+            formal_src=args.formal_src,
+            formal_build=args.formal_build,
+            lean_coverage_json=args.lean_coverage,
+            needs_json=args.needs_json,
+            meta_json=args.meta_json,
+            report_path=args.report,
+        )
     else:
         errors = check_source_clean(args.src_root)
 

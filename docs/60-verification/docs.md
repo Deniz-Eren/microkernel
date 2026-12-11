@@ -118,9 +118,10 @@ options and environment variables match each utility C source file. CTest
 :verifies: SWR_DOCS_0008
 
 CTest targets in `build/formal/` (`formal.build`, `formal.needs`,
-`formal.no_sorry`, `formal.source_clean`, and `formal.unit`) run `lake build`,
-`tools/formal/check_formal.py`, and `tests/formal/test_check_formal.py`. Unit
-tests in `tests/traceability/test_tag_scan.py` and
+`formal.no_sorry`, `formal.source_clean`, `formal.coverage`, and `formal.unit`)
+run `lake build`, `formal/ExportCoverage.lean`, `tools/formal/check_formal.py`,
+and `tests/formal/test_check_formal.py`. Unit tests in
+`tests/traceability/test_tag_scan.py` and
 `tests/traceability/test_check_needs_audit.py` verify `.lean` markers,
 `*Proof.lean` proof file detection, in-code `SWR_` tags, and `formal` method
 tags ({need}`SWR_DOCS_0008`).

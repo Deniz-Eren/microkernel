@@ -22,6 +22,9 @@ This directory holds the Lean 4 formal verification workspace for `microkernel`
   leaf `CMakeLists.txt`.
 - `ExportNeeds.lean`: Top-level exporter that aggregates `Canonical.allNeeds ++
   Design.allNeeds` into `build/formal/needs.json`.
+- `ExportCoverage.lean`: Lean 4 environment inspector that exports compiled
+  predicate, model, lifted IR, and proof coverage metadata into
+  `build/formal/coverage-lean.json`.
 - `cmake/FormalHelpers.cmake`: Reusable CMake helpers for LLVM IR lifting,
   `copy_if_different` vector exports, and declarative `-- manifest::` audits.
 

@@ -182,6 +182,7 @@ function(formal_finalize)
         Extracted
         Design
         ExportNeeds
+        ExportCoverage
         ${_exporter_modules}
     )
 
@@ -220,6 +221,54 @@ function(formal_finalize)
         "${_needs_stamp}"
     )
 
+    set(_cov_tmp "${FORMAL_COVERAGE_LEAN_JSON}.tmp")
+    set(_cov_stamp "${FORMAL_COVERAGE_LEAN_JSON}.stamp")
+    add_custom_command(
+        OUTPUT "${_cov_stamp}"
+        BYPRODUCTS "${FORMAL_COVERAGE_LEAN_JSON}" "${_cov_tmp}"
+        COMMAND
+            "${LAKE_EXECUTABLE}" --dir "${FORMAL_WS_DIR}" env
+            lean --run ExportCoverage.lean "${_cov_tmp}"
+        COMMAND
+            "${CMAKE_COMMAND}" -E copy_if_different
+            "${_cov_tmp}" "${FORMAL_COVERAGE_LEAN_JSON}"
+        COMMAND "${CMAKE_COMMAND}" -E touch "${_cov_stamp}"
+        DEPENDS "${FORMAL_STAMP}"
+        WORKING_DIRECTORY "${FORMAL_WS_DIR}"
+        COMMENT "Exporting build/formal/coverage-lean.json"
+        VERBATIM
+    )
+    list(APPEND _clean_files "${FORMAL_COVERAGE_LEAN_JSON}" "${_cov_tmp}"
+        "${_cov_stamp}"
+    )
+
+    # Record registered LLVM IR lifts and vector exports for formal.coverage.
+    set(_lift_json_entries "")
+    foreach(_name IN LISTS _llvm_lifts)
+        get_property(_src GLOBAL PROPERTY "FORMAL_LIFT_${_name}_SOURCE")
+        get_property(_mod GLOBAL PROPERTY "FORMAL_LIFT_${_name}_LEAN_MODULE")
+        set(_row "    {\"name\": \"${_name}\", \"source\": \"${_src}\", ")
+        string(APPEND _row "\"lean_module\": \"${_mod}\"}")
+        list(APPEND _lift_json_entries "${_row}")
+    endforeach()
+    string(JOIN ",\n" _lifts_json ${_lift_json_entries})
+
+    set(_vec_json_entries "")
+    foreach(_entry IN LISTS _vector_exports)
+        string(REPLACE "|" ";" _parts "${_entry}")
+        list(GET _parts 0 _mod)
+        list(GET _parts 1 _out_rel)
+        set(_vrow "    {\"lean_module\": \"${_mod}\", ")
+        string(APPEND _vrow "\"output\": \"${_out_rel}\"}")
+        list(APPEND _vec_json_entries "${_vrow}")
+    endforeach()
+    string(JOIN ",\n" _vecs_json ${_vec_json_entries})
+
+    set(_meta_body "{\n  \"llvm_lifts\": [\n${_lifts_json}\n  ],\n")
+    string(APPEND _meta_body "  \"vector_exports\": [\n${_vecs_json}\n  ]\n}\n")
+    file(WRITE "${FORMAL_META_JSON}" "${_meta_body}")
+    list(APPEND _clean_files "${FORMAL_COVERAGE_REPORT}")
+
     set(_vector_stamps "")
     foreach(_entry IN LISTS _vector_exports)
         string(REPLACE "|" ";" _parts "${_entry}")
@@ -255,7 +304,8 @@ function(formal_finalize)
     add_custom_target(
         formal
         ALL
-        DEPENDS "${FORMAL_STAMP}" "${_needs_stamp}" ${_vector_stamps}
+        DEPENDS "${FORMAL_STAMP}" "${_needs_stamp}" "${_cov_stamp}"
+                ${_vector_stamps}
     )
 
     add_test(
