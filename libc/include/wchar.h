@@ -100,6 +100,10 @@ wchar_t *wcstok(wchar_t *restrict ws1, const wchar_t *restrict ws2,
                 wchar_t **restrict ptr);
 wchar_t *wcsdup(const wchar_t *string);
 
+/* Wide character column widths. */
+int wcwidth(wchar_t wc);
+int wcswidth(const wchar_t *pwcs, size_t n);
+
 /* Wide numeric conversions. */
 double wcstod(const wchar_t *restrict nptr, wchar_t **restrict endptr);
 float wcstof(const wchar_t *restrict nptr, wchar_t **restrict endptr);

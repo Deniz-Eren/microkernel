@@ -1131,6 +1131,22 @@ to `/dev/blk` on `fsync` ({need}`SYS_LIBC_0001`).
 directories. `aio_fsync` must run `fsync` on the AIO worker thread.
 ```
 
+```{swr} Give the POSIX.1-2024 XSI wcwidth and wcswidth interfaces
+:id: SWR_LIBC_0078
+:status: active
+:posix: XSH/wcwidth, XSH/wcswidth
+:derives: SYS_LIBC_0001
+:traces: ADR_0060, BDR_0003
+
+`libc` must give the `wcwidth` and `wcswidth` functions in `<wchar.h>`. Each
+function must follow the active `LC_CTYPE` locale (`C` or `C.UTF-8`) and return
+the column count of its wide character argument or string. `wcwidth` must return
+`0` for `L'\0'` and `-1` for any code that is not printable in the active
+locale. `wcswidth` must inspect at most `n` wide characters, stop at `L'\0'`,
+and return `-1` when an inspected character is not printable. Neither function
+must change `errno` ({need}`SYS_LIBC_0001`).
+```
+
 [xbd-13]:
   https://pubs.opengroup.org/onlinepubs/9799919799/basedefs/V1_chap13.html
 [xbd-14]:

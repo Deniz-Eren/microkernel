@@ -204,6 +204,7 @@ EXPECTATIONS = (
     r"\[OK\] getentropy\(32\) uniqueness and >256 EINVAL verified",
     r"\[OK\] <wchar\.h> wmem\*, wcs\*, wcsto\*, wcstoimax/wcstoumax, and "
     r"wcsftime verified",
+    r"\[OK\] wcwidth and wcswidth UTF\-8 column widths verified",
     r"\[OK\] SHM shm_open/shm_unlink, ftruncate, and cross-process "
     r"MAP_SHARED verified",
     r"\[OK\] ML/MLR mlock, munlock, mlockall, and munlockall verified",

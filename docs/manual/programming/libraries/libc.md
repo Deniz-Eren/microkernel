@@ -38,6 +38,26 @@ the data blocks, the inode, and the filesystem metadata through `/dev/blk`.
 It rejects invalid or closed descriptors with `EBADF` and non-syncable
 descriptors such as pipes, sockets, FIFOs, and terminals with `EINVAL`.
 
+## Wide Character Column Widths
+
+`<wchar.h>` declares `wcwidth` and `wcswidth`. They target the `wcwidth` and
+`wcswidth` interfaces from IEEE Std 1003.1-2024. They follow the active
+`LC_CTYPE` locale (`C` or `C.UTF-8`).
+
+In the `C` locale, `wcwidth(wc)` returns `0` for `L'\0'` and `1` for ASCII
+printable codes (`0x20` to `0x7E`). It returns `-1` for all other codes in the
+`C` locale.
+
+In `C.UTF-8`, `wcwidth(wc)` returns `0` for `L'\0'`, combining marks, and format
+characters. It returns `1` for narrow printable characters such as ASCII and box
+drawing. It returns `2` for East Asian wide and fullwidth characters. It returns
+`-1` for non-printable codes.
+
+`wcswidth(pwcs, n)` inspects at most `n` wide characters. It stops at the null
+wide character code. It returns `-1` when an inspected character is not
+printable in the active `LC_CTYPE` locale. Otherwise it returns the total column
+count. Neither function changes `errno`.
+
 ```{note}
 POSIX® is a registered trademark of the Institute of Electrical and Electronic
 Engineers, Inc. `libc` targets interfaces from IEEE Std 1003.1-2024 and does not

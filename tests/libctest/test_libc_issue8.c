@@ -27,7 +27,7 @@
 #include <wchar.h>
 #include <wctype.h>
 
-/* need:: VER_LIBC_0005 VER_LIBC_0013 */
+/* need:: VER_LIBC_0005 VER_LIBC_0013 VER_LIBC_0076 */
 
 static int test_strlcpy_strlcat(void) {
     char buf[8];
@@ -433,6 +433,163 @@ static int test_wchar_strings_and_conv(void) {
     return 0;
 }
 
+static int test_wcwidth_wcswidth(void) {
+    /* In the C locale, only ASCII printable codes are printable (width 1). */
+    (void)setlocale(LC_ALL, "C");
+    if (wcwidth(L'\0') != 0 || wcwidth(L' ') != 1 || wcwidth(L'~') != 1 ||
+        wcwidth(L'\x01') != -1 || wcwidth((wchar_t)0x00E9u) != -1 ||
+        wcwidth((wchar_t)0x2500u) != -1 || wcwidth((wchar_t)0x4E00u) != -1 ||
+        wcwidth((wchar_t)0x0301u) != -1 || wcswidth(L"abc", 3u) != 3 ||
+        wcswidth(L"\u65E5", 1u) != -1 || iswprint((wint_t)0x4E00u) != 0) {
+        printf("[FAIL] wcwidth C locale failed\n");
+        return 1;
+    }
+
+    (void)setlocale(LC_ALL, "C.UTF-8");
+
+    /* Per-thread uselocale("C") overrides the global C.UTF-8 locale. */
+    locale_t cloc = newlocale(LC_CTYPE_MASK, "C", (locale_t)0);
+    if (cloc == (locale_t)0) {
+        printf("[FAIL] wcwidth newlocale(C) failed\n");
+        (void)setlocale(LC_ALL, "C");
+        return 1;
+    }
+    locale_t prev = uselocale(cloc);
+    int thread_c_ok = (wcwidth((wchar_t)0x4E00u) == -1 &&
+                       wcwidth((wchar_t)0x2500u) == -1 && wcwidth(L'A') == 1);
+    (void)uselocale(prev);
+    freelocale(cloc);
+    if (!thread_c_ok) {
+        printf("[FAIL] wcwidth per-thread C locale failed\n");
+        (void)setlocale(LC_ALL, "C");
+        return 1;
+    }
+
+    /* Null, ASCII printable, and control/surrogate/out-of-range rejections. */
+    if (wcwidth(L'\0') != 0 || wcwidth(L'a') != 1 || wcwidth(L' ') != 1 ||
+        wcwidth(L'~') != 1) {
+        printf("[FAIL] wcwidth null/ASCII failed\n");
+        (void)setlocale(LC_ALL, "C");
+        return 1;
+    }
+    if (wcwidth(L'\x01') != -1 || wcwidth(L'\x1F') != -1 ||
+        wcwidth(L'\x7F') != -1 || wcwidth((wchar_t)0x80u) != -1 ||
+        wcwidth((wchar_t)0x9Fu) != -1 || wcwidth((wchar_t)-1) != -1) {
+        printf("[FAIL] wcwidth control and negative failed\n");
+        (void)setlocale(LC_ALL, "C");
+        return 1;
+    }
+    if (wcwidth((wchar_t)0xD800u) != -1 || wcwidth((wchar_t)0xDFFFu) != -1 ||
+        wcwidth((wchar_t)0x110000u) != -1 ||
+        wcwidth((wchar_t)0x110000u + 0xFFFFu) != -1) {
+        printf("[FAIL] wcwidth surrogate and range failed\n");
+        (void)setlocale(LC_ALL, "C");
+        return 1;
+    }
+
+    /* Combining marks and format characters occupy zero columns. */
+    if (wcwidth((wchar_t)0x0300u) != 0 || wcwidth((wchar_t)0x0301u) != 0 ||
+        wcwidth((wchar_t)0x05BFu) != 0 || wcwidth((wchar_t)0x200Bu) != 0 ||
+        wcwidth((wchar_t)0x200Eu) != 0 || wcwidth((wchar_t)0xFE00u) != 0 ||
+        wcwidth((wchar_t)0xFE0Fu) != 0 || wcwidth((wchar_t)0x1160u) != 0 ||
+        wcwidth((wchar_t)0x11FFu) != 0 || wcwidth((wchar_t)0x3099u) != 0 ||
+        wcwidth((wchar_t)0xFEFFu) != 0 || wcwidth((wchar_t)0xE0100u) != 0) {
+        printf("[FAIL] wcwidth combining marks failed\n");
+        (void)setlocale(LC_ALL, "C");
+        return 1;
+    }
+
+    /* Box drawing and other narrow printable glyphs occupy one column. */
+    if (wcwidth((wchar_t)0x2500u) != 1 || wcwidth((wchar_t)0x250Cu) != 1 ||
+        wcwidth((wchar_t)0x2514u) != 1 || wcwidth((wchar_t)0x251Cu) != 1 ||
+        wcwidth((wchar_t)0x257Fu) != 1 || wcwidth((wchar_t)0x00E9u) != 1 ||
+        wcwidth((wchar_t)0x03A0u) != 1 || wcwidth((wchar_t)0x0434u) != 1 ||
+        wcwidth((wchar_t)0x303Fu) != 1 || wcwidth((wchar_t)0xFF00u) != 1 ||
+        wcwidth((wchar_t)0xFF61u) != 1 || wcwidth((wchar_t)0x2FFFEu) != 1) {
+        printf("[FAIL] wcwidth narrow glyphs failed\n");
+        (void)setlocale(LC_ALL, "C");
+        return 1;
+    }
+
+    /* East Asian wide and fullwidth glyphs occupy two columns. */
+    if (wcwidth((wchar_t)0x1100u) != 2 || wcwidth((wchar_t)0x115Fu) != 2 ||
+        wcwidth((wchar_t)0x2E80u) != 2 || wcwidth((wchar_t)0x3000u) != 2 ||
+        wcwidth((wchar_t)0x3042u) != 2 || wcwidth((wchar_t)0x4E00u) != 2 ||
+        wcwidth((wchar_t)0x4E2Du) != 2 || wcwidth((wchar_t)0x9FFFu) != 2 ||
+        wcwidth((wchar_t)0xA4CFu) != 2 || wcwidth((wchar_t)0xAC00u) != 2 ||
+        wcwidth((wchar_t)0xD7A3u) != 2 || wcwidth((wchar_t)0xF900u) != 2 ||
+        wcwidth((wchar_t)0xFE10u) != 2 || wcwidth((wchar_t)0xFE30u) != 2 ||
+        wcwidth((wchar_t)0xFF01u) != 2 || wcwidth((wchar_t)0xFF21u) != 2 ||
+        wcwidth((wchar_t)0xFF60u) != 2 || wcwidth((wchar_t)0xFFE0u) != 2 ||
+        wcwidth((wchar_t)0xFFE6u) != 2 || wcwidth((wchar_t)0x20000u) != 2 ||
+        wcwidth((wchar_t)0x2FFFDu) != 2 || wcwidth((wchar_t)0x30000u) != 2 ||
+        wcwidth((wchar_t)0x3FFFDu) != 2) {
+        printf("[FAIL] wcwidth wide glyphs failed\n");
+        (void)setlocale(LC_ALL, "C");
+        return 1;
+    }
+
+    /* Width classification agrees with iswprint()/iswcntrl(). */
+    if (!iswprint((wint_t)0x2500u) || !iswprint((wint_t)0x4E00u) ||
+        !iswprint((wint_t)0x0301u) || !iswprint((wint_t)0x1F600u) ||
+        iswcntrl((wint_t)0x01u) == 0 || iswcntrl((wint_t)0x7Fu) == 0 ||
+        iswprint((wint_t)0xD800u) != 0) {
+        printf("[FAIL] wcwidth/iswprint consistency failed\n");
+        (void)setlocale(LC_ALL, "C");
+        return 1;
+    }
+
+    /* wcswidth totals box-drawing, CJK, and mixed strings. */
+    if (wcswidth(L"\u250C\u2500\u2500\u2510", 4u) != 4 ||
+        wcswidth(L"\u65E5\u672C\u8A9E", 3u) != 6 ||
+        wcswidth(L"a\u0301\u65E5", 3u) != 3 || wcswidth(L"a\u0300b", 3u) != 2) {
+        printf("[FAIL] wcswidth totals failed\n");
+        (void)setlocale(LC_ALL, "C");
+        return 1;
+    }
+    const wchar_t nul_stop[4] = {L'a', L'\0', (wchar_t)0x01u, L'b'};
+    if (wcswidth(L"abc", 0u) != 0 || wcswidth(L"", 8u) != 0 ||
+        wcswidth(nul_stop, 4u) != 1) {
+        printf("[FAIL] wcswidth empty and NUL-stop forms failed\n");
+        (void)setlocale(LC_ALL, "C");
+        return 1;
+    }
+    const wchar_t trunc_ctrl[6] = {L'a', L'b', (wchar_t)0x01u,
+                                   L'c', L'd', L'\0'};
+    if (wcswidth(L"\u65E5\u672C\u8A9E", 2u) != 4 ||
+        wcswidth(trunc_ctrl, 2u) != 2 || wcswidth(trunc_ctrl, 3u) != -1) {
+        printf("[FAIL] wcswidth truncation failed\n");
+        (void)setlocale(LC_ALL, "C");
+        return 1;
+    }
+    const wchar_t emb_ctrl[4] = {L'a', (wchar_t)0x01u, L'b', L'\0'};
+    const wchar_t bad[3] = {L'a', (wchar_t)0x2500u, (wchar_t)0xD800u};
+    if (wcswidth(emb_ctrl, 3u) != -1 || wcswidth(bad, 3u) != -1) {
+        printf("[FAIL] wcswidth non-printable failed\n");
+        (void)setlocale(LC_ALL, "C");
+        return 1;
+    }
+
+    /* Neither function changes errno (POSIX.1-2024 XSH 2.3 sentinel check). */
+    errno = EAGAIN;
+    (void)wcwidth((wchar_t)0x4E00u);
+    (void)wcwidth(L'\0');
+    (void)wcwidth((wchar_t)0x01u);
+    (void)wcswidth(L"\u65E5", 1u);
+    (void)wcswidth(emb_ctrl, 3u);
+    if (errno != EAGAIN) {
+        printf("[FAIL] wcwidth changed errno to %d\n", errno);
+        errno = 0;
+        (void)setlocale(LC_ALL, "C");
+        return 1;
+    }
+    errno = 0;
+    (void)setlocale(LC_ALL, "C");
+
+    printf("[OK] wcwidth and wcswidth UTF-8 column widths verified\n");
+    return 0;
+}
+
 int main(void) {
     if (test_strlcpy_strlcat() != 0) {
         return 1;
@@ -453,6 +610,9 @@ int main(void) {
         return 1;
     }
     if (test_wchar_strings_and_conv() != 0) {
+        return 1;
+    }
+    if (test_wcwidth_wcswidth() != 0) {
         return 1;
     }
     return 0;

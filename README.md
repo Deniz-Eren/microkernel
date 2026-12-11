@@ -387,11 +387,11 @@ isolated Ring 3 address spaces across more than one CPU core:
   wide text interfaces include `<locale.h>` (`C` and `C.UTF-8`, thread-local
   `uselocale`, `*_l` helpers), `<langinfo.h>`, `<monetary.h>`, `<iconv.h>`,
   `<nl_types.h>`, `<libintl.h>`, UTF-8 multibyte conversions, `<wctype.h>`, and
-  `<wchar.h>`. Other helpers include `strtod*`, `quick_exit`, `qsort_r`,
-  `getsubopt`, `stpcpy`, `memmem`, `strerror_r`, `getopt`, `fnmatch`,
-  `<regex.h>`, `<glob.h>`, `<wordexp.h>`, `<tar.h>`, `<cpio.h>`, `<dlfcn.h>`
-  (`ET_DYN` W^X dynamic load), `setjmp`, `realpath`, `<stdatomic.h>`, and
-  `<uchar.h>`.
+  `<wchar.h>` (`wcwidth` and `wcswidth` UTF-8 column widths). Other helpers
+  include `strtod*`, `quick_exit`, `qsort_r`, `getsubopt`, `stpcpy`, `memmem`,
+  `strerror_r`, `getopt`, `fnmatch`, `<regex.h>`, `<glob.h>`, `<wordexp.h>`,
+  `<tar.h>`, `<cpio.h>`, `<dlfcn.h>` (`ET_DYN` W^X dynamic load), `setjmp`,
+  `realpath`, `<stdatomic.h>`, and `<uchar.h>`.
 - **Dynamic ELF loader and sysroot libraries:** Link executables dynamically
   with `PT_INTERP=/boot/ld.so`. The freestanding Ring 3 dynamic linker reads
   `DT_NEEDED` shared libraries from `/dev/vfs` (in `LD_LIBRARY_PATH`,

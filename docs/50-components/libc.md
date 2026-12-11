@@ -555,3 +555,18 @@ CTest checks the `PT_INTERP` and `DT_NEEDED` ELF ABI for each architecture
 rewrites the file inode and writes the superblock, group descriptor, and bitmaps
 through `/dev/blk` ({need}`SWR_LIBC_0077`).
 ```
+
+```{comp} Ring 3 wcwidth and wcswidth column width tables
+:id: COMP_LIBC_0041
+:status: active
+:posix: XSH/wcwidth, XSH/wcswidth
+:refines: ARC_LIBC_0001
+:satisfies: SWR_LIBC_0078
+
+`libc/src/wcwidth.c` gives `wcwidth` and `wcswidth` with sorted Unicode range
+tables and binary search. The zero-width table covers combining marks, format
+characters, and Hangul Jamo medial and trailing consonants. The wide table
+covers the East Asian Wide and Fullwidth ranges through the CJK Extension
+planes. `libc/include/wchar.h` declares both functions, and `libc.so` and
+`libc.a` export both symbols ({need}`SWR_LIBC_0078`).
+```

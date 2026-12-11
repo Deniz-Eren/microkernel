@@ -1140,3 +1140,26 @@ The `ipc.vfs_persist` CTest (`tests/boot/test_ext2_persist.py`) reboots QEMU on
 the same disk image and checks the fsync-flushed marker with zero data loss on
 both architectures ({need}`SWR_LIBC_0077`).
 ```
+
+```{ver} Test of the POSIX.1-2024 wcwidth and wcswidth interfaces in QEMU
+:id: VER_LIBC_0076
+:status: active
+:tags: integration
+:verifies: SWR_LIBC_0078
+
+The QEMU test harness starts `libctest` (`tests/libctest/test_libc_issue8.c`).
+This test checks `wcwidth` and `wcswidth` in both the `C` locale (including
+per-thread `uselocale`) and `C.UTF-8`. It checks `L'\0'`, ASCII printable codes,
+control and C1 codes, UTF-16 surrogates, and out-of-range codes. It also checks
+combining marks, format characters, Hangul Jamo, box drawing glyphs, and East
+Asian wide glyphs through the CJK Extension planes.
+
+The test also covers `wcswidth` for a box drawing line, a CJK string, and mixed
+strings. It covers `n` equal to `0`, empty strings, and an explicit `L'\0'` stop
+before a control character. It also covers `n` truncation before wide and
+control characters, plus embedded control and surrogate rejection.
+
+The test also checks that neither function changes a non-zero `errno` sentinel
+and that width classes agree with `iswprint` and `iswcntrl`
+({need}`SWR_LIBC_0078`).
+```

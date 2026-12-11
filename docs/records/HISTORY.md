@@ -21,6 +21,18 @@ initial IDs or links.
 :columns: id; title; status; traces as "Traces to"; traces_back as "Traced by"
 ```
 
+### TSK_0238 — Add wcwidth and wcswidth to libc for UTF-8 width
+
+```{task} Add wcwidth and wcswidth to libc for UTF-8 width
+:id: TSK_0238
+:status: done
+:traces: ADR_0060, BDR_0003, SYS_LIBC_0001
+
+Add `wcwidth` and `wcswidth` to `libc` for UTF-8 width. Use a width table for
+ASCII, box-drawing, and wide CJK glyphs. Return 0 for control and zero-width
+characters. Add a CTest case that measures a box-drawing line and a CJK string.
+```
+
 ### TSK_0237 — Add fsync to libc and verify ext2 flush on fsync
 
 ```{task} Add fsync to libc and verify ext2 flush on fsync

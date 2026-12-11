@@ -22,6 +22,13 @@ a Changelog](https://keepachangelog.com).
 
 ### Added
 
+- Added the POSIX.1-2024 `wcwidth` and `wcswidth` interfaces in `<wchar.h>` with
+  sorted Unicode range tables and binary search in `libc/src/wcwidth.c` for
+  UTF-8 column widths of combining marks, format characters, narrow printable
+  characters, and East Asian wide and fullwidth characters. The `libctest` QEMU
+  verdict covers the null, control, surrogate, combining, box drawing, CJK,
+  truncation, and non-printable rejection paths under `SWR_LIBC_0078` and
+  `VER_LIBC_0076` (`TSK_0238`).
 - Added the POSIX.1-2024 `fsync` cancellation point in `<unistd.h>` with the
   `VFS_OP_FSYNC` IPC operation, the vfsserv ext2 flush path that commits the
   file inode, superblock, group descriptor, and bitmaps through `/dev/blk`, and

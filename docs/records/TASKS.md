@@ -144,18 +144,6 @@ exchange on the Pi 400 over `tools/hil/` ({need}`ADR_0024`, {need}`WDR_0011`,
 {need}`SYS_IPC_0001`, {need}`SYS_LIBC_0001`).
 ```
 
-### TSK_0238 — Add wcwidth and wcswidth to libc for UTF-8 width
-
-```{task} Add wcwidth and wcswidth to libc for UTF-8 width
-:id: TSK_0238
-:status: open
-:traces: ADR_0060, BDR_0003, SYS_LIBC_0001
-
-Add `wcwidth` and `wcswidth` to `libc` for UTF-8 width. Use a width table for
-ASCII, box-drawing, and wide CJK glyphs. Return 0 for control and zero-width
-characters. Add a CTest case that measures a box-drawing line and a CJK string.
-```
-
 ### TSK_0083 — Add `ar` and do tests (POSIX.1-2024)
 
 ```{task} Add ar and do tests (POSIX.1-2024)
