@@ -1068,3 +1068,20 @@ file, and missing parent error paths with status 1. It also covers the
 `V1_chap08` environment variables and asynchronous signal defaults
 ({need}`SWR_LIBC_0073`).
 ```
+
+```{ver} Test of the POSIX.1-2024 XCU mkfifo utility in QEMU
+:id: VER_LIBC_0072
+:status: active
+:tags: integration
+:verifies: SWR_LIBC_0074
+
+The QEMU test harness starts `utilstest` (`tests/utilstest/test_mkfifo.c`). This
+test does a check of single and multiple FIFO creation, a write and read
+round-trip through a created FIFO, and default `umask` application. It also
+covers the `-m` octal and symbolic modes relative to `a=rw`, repeated `-m` last
+wins, and exact modes without `umask` stripping. It also covers the `--`
+end-of-options form with a leading-hyphen operand name. It also covers the
+usage, invalid mode, existing file, and missing parent error paths with status
+1. It also covers the `V1_chap08` environment variables and asynchronous signal
+defaults ({need}`SWR_LIBC_0074`).
+```

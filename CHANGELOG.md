@@ -22,6 +22,18 @@ a Changelog](https://keepachangelog.com).
 
 ### Added
 
+- Added the POSIX.1-2024 XCU `mkfifo` test suite
+  (`tests/utilstest/test_mkfifo.c`) with single and multiple FIFO creation, a
+  write and read round-trip through a created FIFO, default `umask` application,
+  `-m` octal and symbolic modes relative to `a=rw` with repeated `-m` last wins,
+  exact modes without `umask` stripping, the `--` end-of-options form with a
+  leading-hyphen operand name, the usage, invalid mode, existing file, and
+  missing parent error paths with status `1`, the `V1_chap08` environment
+  variables, and inherited `SIG_IGN` dispositions under `SWR_LIBC_0074` and
+  `VER_LIBC_0072`. The `mkfifo` utility now targets full compatibility with the
+  interfaces from the XCU specification, applies `-m` modes exactly without
+  `umask` stripping, and masks the default `0666` mode with the process `umask`
+  (`TSK_0160`).
 - Added the POSIX.1-2024 XCU `mkdir` test suite (`tests/utilstest/test_mkdir.c`)
   with single and multiple directory creation, left-to-right operand order,
   default `umask` application, `-m` octal and symbolic modes with repeated `-m`

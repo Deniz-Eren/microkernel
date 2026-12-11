@@ -1066,6 +1066,23 @@ utility must honor the `V1_chap08` environment variables. The exit status must
 be `0` for success and `1` for any error ({need}`SYS_LIBC_0001`).
 ```
 
+```{swr} Give the POSIX.1-2024 XCU mkfifo utility
+:id: SWR_LIBC_0074
+:status: active
+:posix: XCU/mkfifo
+:derives: SYS_LIBC_0001
+:traces: BDR_0003
+
+User space must give the isolated Ring 3 `mkfifo` utility. It must create each
+`file` operand as a FIFO special file in the order given on the command line.
+Without `-m`, each FIFO must get mode `0666` masked by the process `umask`. The
+`-m` option must set the permission bits to an octal or symbolic mode operand
+relative to an assumed initial mode of `a=rw`. The `--` form must end option
+processing, and the utility must honor the `V1_chap08` environment variables.
+The exit status must be `0` for success and `1` for any error
+({need}`SYS_LIBC_0001`).
+```
+
 [xbd-13]:
   https://pubs.opengroup.org/onlinepubs/9799919799/basedefs/V1_chap13.html
 [xbd-14]:
