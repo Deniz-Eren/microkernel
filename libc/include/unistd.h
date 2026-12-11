@@ -146,6 +146,9 @@ ssize_t pwrite(int fildes, const void *buf, size_t nbyte, off_t offset);
 off_t lseek(int fildes, off_t offset, int whence);
 int ftruncate(int fildes, off_t length);
 int truncate(const char *path, off_t length);
+#if (defined(_POSIX_FSYNC) && (_POSIX_FSYNC > 0))
+int fsync(int fildes);
+#endif
 int close(int fd);
 int posix_close(int fildes, int flag);
 int dup(int oldfd);

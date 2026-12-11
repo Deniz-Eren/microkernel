@@ -369,16 +369,16 @@ isolated Ring 3 address spaces across more than one CPU core:
   (`fmemopen`, `open_memstream`, `open_wmemstream`, `freopen`, `fwide`,
   `*wprintf`, `*wscanf`, `scanf*`, `getline`, `dprintf`, `asprintf`, `fgetpos`,
   `fsetpos`). Use permissions, nanosecond timestamps (`futimens`, `utimensat`),
-  hard and symbolic links, FIFOs, positional I/O, directory reads
-  (`posix_getdents`, `scandir`), `<sys/statvfs.h>`, and temp-file helpers.
-  Communicate through pipes and `AF_UNIX`, `AF_INET`, and `AF_INET6` sockets
-  (`sendmsg` and `recvmsg` with Ring 3 `SCM_RIGHTS` FD send, `sockatmark`). Use
-  `<netinet/in.h>`, `<netinet/tcp.h>`, `<arpa/inet.h>`, `<net/if.h>`,
-  `<netdb.h>` (`getaddrinfo`, `getnameinfo`, `get*ent`), `<aio.h>`,
-  `<sys/uio.h>`, and `<sys/time.h>`. Open `/dev/null`, `/dev/zero`,
-  `/dev/urandom`, Ring 3 PTYs (`/dev/ptmx`, `/dev/pts/N`, `<sys/ioctl.h>`), and
-  `<termios.h>`. Poll descriptors across servers with `poll`, `ppoll`, `select`,
-  or `pselect`.
+  hard and symbolic links, FIFOs, positional I/O, and `fsync` durability. Read
+  directories with `posix_getdents` and `scandir`, check space with
+  `<sys/statvfs.h>`, and use the temp-file helpers. Communicate through pipes
+  and `AF_UNIX`, `AF_INET`, and `AF_INET6` sockets (`sendmsg` and `recvmsg` with
+  Ring 3 `SCM_RIGHTS` FD send, `sockatmark`). Use `<netinet/in.h>`,
+  `<netinet/tcp.h>`, `<arpa/inet.h>`, `<net/if.h>`, `<netdb.h>` (`getaddrinfo`,
+  `getnameinfo`, `get*ent`), `<aio.h>`, `<sys/uio.h>`, and `<sys/time.h>`. Open
+  `/dev/null`, `/dev/zero`, `/dev/urandom`, Ring 3 PTYs (`/dev/ptmx`,
+  `/dev/pts/N`, `<sys/ioctl.h>`), and `<termios.h>`. Poll descriptors across
+  servers with `poll`, `ppoll`, `select`, or `pselect`.
 - **Memory, math, and standard C utilities:** Allocate memory from an
   `mmap`-backed heap (`malloc`, `aligned_alloc`, `reallocarray`), map shared
   memory (`shm_open`), apply W^X page permissions, or lock pages in RAM

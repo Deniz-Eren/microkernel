@@ -22,7 +22,7 @@
 #include <unistd.h>
 #include "tls_internal.h"
 
-/* need:: COMP_IPC_0007 */
+/* need:: COMP_IPC_0007 COMP_LIBC_0040 */
 
 #define AIO_ST_IDLE 0u
 #define AIO_ST_QUEUED 1u
@@ -149,11 +149,9 @@ static void aio_worker(void *arg) {
                 err = errno;
             }
         } else if (op == AIO_OP_FSYNC) {
-            if (fcntl(cb->aio_fildes, F_GETFD) < 0) {
-                res = -1;
-                err = EBADF;
-            } else {
-                res = 0;
+            res = fsync(cb->aio_fildes);
+            if (res < 0) {
+                err = errno;
             }
         }
 

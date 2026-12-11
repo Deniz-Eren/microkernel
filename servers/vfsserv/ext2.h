@@ -56,3 +56,12 @@ int ext2_free_inode_and_blocks(uint32_t ino);
 int ext2_rename_entry(uint32_t old_parent_ino, const char *old_name,
                       uint32_t new_parent_ino, const char *new_name, int is_dir,
                       uint32_t mtime, uint32_t *replaced_ino_out);
+
+/* Commit the inode of `ino` and all cached filesystem metadata (superblock,
+ * group descriptor, block bitmap, and inode bitmap) to /dev/blk. Data blocks
+ * and indirect blocks already reach the device on each write. Returns 0 on
+ * success or -EIO. */
+int ext2_fsync(uint32_t ino);
+
+/* Number of completed ext2_fsync metadata flushes since mount. */
+uint32_t ext2_fsync_flush_count(void);

@@ -14,7 +14,7 @@ disk and arm64 boots the kernel with a raw ``-drive if=sd`` SD image served by
 the BCM2711 EMMC2/SDHCI windows.
 """
 
-# need:: VER_IPC_0009
+# need:: VER_IPC_0009 VER_LIBC_0075
 
 from __future__ import annotations
 
@@ -63,11 +63,15 @@ class Ext2PersistenceTests(unittest.TestCase):
 
             # Boot #1: virgin disk -> vfsserv formats ext2, ext2test writes
             # /mnt/persist/counter.txt (gen=1) and 16 KiB /mnt/persist/big.bin.
+            # The fsync marker is written and flushed with fsync() before the
+            # forced reboot.
             p1 = self._boot(
                 arch,
                 img,
                 timeout,
                 r"\[OK\] vfsserv formatted and mounted ext2 on /mnt",
+                r"ext2test fsync error paths, ramfs, directory, and ext2 file"
+                r" flush verified \(gen=1\)",
                 r"ext2test /mnt create, multi-block write/read, truncate,"
                 r" rename, and unlink verified \(gen=1\)",
             )
@@ -93,13 +97,16 @@ class Ext2PersistenceTests(unittest.TestCase):
             self.assertGreater(s_blocks, 100)
 
             # Boot #2: cold reboot on SAME disk -> mounts existing ext2 and
-            # verifies /mnt/persist/counter.txt (gen=1) + 16 KiB big.bin.
+            # verifies /mnt/persist/counter.txt (gen=1), 16 KiB big.bin, and the
+            # fsync-flushed marker with zero data loss.
             p2 = self._boot(
                 arch,
                 img,
                 timeout,
                 r"\[OK\] vfsserv mounted existing ext2 on /mnt",
                 r"ext2test verified cross-reboot /mnt file and dir persistence"
+                r" \(gen=1\)",
+                r"ext2test verified fsync-flushed /mnt file persistence"
                 r" \(gen=1\)",
                 r"ext2test /mnt create, multi-block write/read, truncate,"
                 r" rename, and unlink verified \(gen=2\)",

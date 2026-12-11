@@ -541,3 +541,17 @@ as one `ET_DYN` PIE executable linked to `libc.so` and `libz.so.1`. It installs
 CTest checks the `PT_INTERP` and `DT_NEEDED` ELF ABI for each architecture
 ({need}`ARC_LIBC_0001`, {need}`SWR_LIBC_0040`).
 ```
+
+```{comp} Ring 3 fsync and durable ext2 flush path
+:id: COMP_LIBC_0040
+:status: active
+:posix: XSH/fsync (BASE)
+:refines: ARC_LIBC_0001
+:satisfies: SWR_LIBC_0077
+
+`libc/src/vfs.c` gives the `fsync` cancellation point over `VFS_OP_FSYNC`, and
+`libc/src/aio.c` runs `aio_fsync` on the AIO worker thread.
+`servers/vfsserv/main.c` dispatches `VFS_OP_FSYNC`, and `servers/vfsserv/ext2.c`
+rewrites the file inode and writes the superblock, group descriptor, and bitmaps
+through `/dev/blk` ({need}`SWR_LIBC_0077`).
+```

@@ -24,6 +24,7 @@
 # need:: VER_LIBC_0035
 # need:: VER_LIBC_0036 VER_LIBC_0037 VER_LIBC_0038 VER_LIBC_0039
 # need:: VER_LIBC_0040 VER_LIBC_0041 VER_LIBC_0042 VER_LIBC_0043
+# need:: VER_LIBC_0075
 # need:: VER_DOCS_0005 VER_DOCS_0006
 """Headless QEMU serial-output assertion harness for Microkernel.
 

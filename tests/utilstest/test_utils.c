@@ -548,7 +548,8 @@ static int test_sysconf_tty_and_proclist(void) {
     if (sysconf(_SC_PAGESIZE) != 4096L || sysconf(_SC_CLK_TCK) != 1000L ||
         sysconf(_SC_OPEN_MAX) != OPEN_MAX || sysconf(_SC_VERSION) != 202405L ||
         sysconf(_SC_2_VERSION) != 202405L || sysconf(_SC_THREADS) != 202405L ||
-        sysconf(_SC_SHARED_MEMORY_OBJECTS) != 202405L) {
+        sysconf(_SC_SHARED_MEMORY_OBJECTS) != 202405L ||
+        sysconf(_SC_FSYNC) != _POSIX_FSYNC) {
         printf("[FAIL] sysconf Base values mismatch\n");
         return -1;
     }

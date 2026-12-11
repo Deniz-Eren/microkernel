@@ -144,19 +144,6 @@ exchange on the Pi 400 over `tools/hil/` ({need}`ADR_0024`, {need}`WDR_0011`,
 {need}`SYS_IPC_0001`, {need}`SYS_LIBC_0001`).
 ```
 
-### TSK_0237 — Add fsync to libc and verify ext2 flush on fsync
-
-```{task} Add fsync to libc and verify ext2 flush on fsync
-:id: TSK_0237
-:status: open
-:traces: ADR_0060, BDR_0003, SYS_LIBC_0001
-
-Add `fsync` to `libc/src/vfs.c` and map it to the ext2 flush path. Verify that a
-`write` to an ext2 file followed by `fsync` commits the data block and metadata
-to disk. Add a CTest case that writes, syncs, and reads back the data after a
-forced remount.
-```
-
 ### TSK_0238 — Add wcwidth and wcswidth to libc for UTF-8 width
 
 ```{task} Add wcwidth and wcswidth to libc for UTF-8 width

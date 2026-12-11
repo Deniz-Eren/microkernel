@@ -8,7 +8,7 @@
  *
  */
 
-/* need:: VER_IPC_0009 */
+/* need:: VER_IPC_0009 VER_LIBC_0075 */
 
 #include <dirent.h>
 #include <errno.h>
@@ -17,7 +17,9 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/ipc.h>
 #include <sys/stat.h>
+#include <sys/vfs.h>
 #include <unistd.h>
 
 /* 16 KiB (16 blocks) exercises both direct and single-indirect ext2 blocks. */
@@ -55,6 +57,35 @@ static void fill_pattern(uint8_t *buf, size_t len, uint32_t gen) {
     }
 }
 
+static int connect_vfs(void) {
+    long ns = OpenConnection(1u, 1u);
+    if (ns < 0) {
+        return -1;
+    }
+    name_msg_t q = {0};
+    q.type = NAME_MSG_QUERY;
+    (void)strlcpy(q.path, "/dev/vfs", sizeof(q.path));
+    name_reply_t rep = {0};
+    long r = SendMsg((int)ns, &q, sizeof(q), &rep, sizeof(rep));
+    (void)CloseConnection((int)ns);
+    if (r < 0 || rep.err != 0) {
+        return -1;
+    }
+    return (int)OpenConnection(rep.pid, rep.chanid);
+}
+
+static int read_fsync_flush_count(int vfs_conn, uint32_t *out) {
+    vfs_req_t req = {0};
+    vfs_rep_t rep = {0};
+    req.op = VFS_OP_STATS;
+    if (SendMsg(vfs_conn, &req, sizeof(req), &rep, sizeof(rep)) < 0 ||
+        rep.err != 0) {
+        return -1;
+    }
+    *out = (uint32_t)rep.offset;
+    return 0;
+}
+
 int main(void) {
     struct stat st = {0};
     if (stat("/mnt", &st) != 0 || !S_ISDIR(st.st_mode)) {
@@ -89,6 +120,24 @@ int main(void) {
             printf("[FAIL] ext2test: persistent big.bin content mismatch\n");
             return 1;
         }
+        /* The fsync marker of the previous boot must hold prev_gen with zero
+         * data loss after the forced reboot. */
+        char pbuf[32] = {0};
+        int plen = snprintf(pbuf, sizeof(pbuf), "fsync=%u\n", prev_gen);
+        int qfd = open("/mnt/persist/fsync.txt", O_RDONLY);
+        char pcheck[32] = {0};
+        if (qfd < 0 || read_all(qfd, pcheck, (size_t)plen) != 0 ||
+            memcmp(pcheck, pbuf, (size_t)plen) != 0) {
+            if (qfd >= 0) {
+                (void)close(qfd);
+            }
+            printf("[FAIL] ext2test: fsync-flushed data lost across reboot\n");
+            return 1;
+        }
+        (void)close(qfd);
+        printf("[OK] ext2test verified fsync-flushed /mnt file persistence"
+               " (gen=%u)\n",
+               prev_gen);
         printf("[OK] ext2test verified cross-reboot /mnt file and dir"
                " persistence (gen=%u)\n",
                prev_gen);
@@ -208,6 +257,143 @@ int main(void) {
         return 1;
     }
 
+    /* 4. fsync error paths: EBADF for invalid and closed FDs, EINVAL for
+     * non-syncable descriptors such as pipe and FIFO descriptors. */
+    errno = 0;
+    if (fsync(-1) == 0 || errno != EBADF) {
+        printf("[FAIL] ext2test: fsync(-1) did not yield EBADF\n");
+        return 1;
+    }
+    int dead = open("/mnt/persist/counter.txt", O_RDONLY);
+    if (dead < 0 || close(dead) != 0) {
+        printf("[FAIL] ext2test: close probe failed\n");
+        return 1;
+    }
+    errno = 0;
+    if (fsync(dead) == 0 || errno != EBADF) {
+        printf("[FAIL] ext2test: fsync(closed) did not yield EBADF\n");
+        return 1;
+    }
+    int pfd[2] = {-1, -1};
+    if (pipe(pfd) != 0) {
+        printf("[FAIL] ext2test: pipe failed\n");
+        return 1;
+    }
+    errno = 0;
+    if (fsync(pfd[0]) == 0 || errno != EINVAL) {
+        (void)close(pfd[0]);
+        (void)close(pfd[1]);
+        printf("[FAIL] ext2test: fsync(pipe) did not yield EINVAL\n");
+        return 1;
+    }
+    (void)close(pfd[0]);
+    (void)close(pfd[1]);
+    if (mkfifo("/tmp/fsyncprobe.fifo", 0600u) != 0) {
+        printf("[FAIL] ext2test: mkfifo fsync probe failed\n");
+        return 1;
+    }
+    int ffd = open("/tmp/fsyncprobe.fifo", O_RDONLY | O_NONBLOCK);
+    if (ffd < 0) {
+        (void)unlink("/tmp/fsyncprobe.fifo");
+        printf("[FAIL] ext2test: open fsyncprobe.fifo failed (%d)\n", errno);
+        return 1;
+    }
+    errno = 0;
+    int fr = fsync(ffd);
+    int ferr = errno;
+    (void)close(ffd);
+    (void)unlink("/tmp/fsyncprobe.fifo");
+    if (fr == 0 || ferr != EINVAL) {
+        printf("[FAIL] ext2test: fsync(fifo) did not yield EINVAL\n");
+        return 1;
+    }
+
+    /* 5. fsync success on ramfs and ext2 directory descriptors. */
+    int rfd = open("/tmp/fsyncprobe.txt", O_CREAT | O_WRONLY | O_TRUNC, 0600u);
+    if (rfd < 0 || write_all(rfd, "ramfs", 5u) != 0 || fsync(rfd) != 0) {
+        if (rfd >= 0) {
+            (void)close(rfd);
+        }
+        (void)unlink("/tmp/fsyncprobe.txt");
+        printf("[FAIL] ext2test: fsync on ramfs file failed\n");
+        return 1;
+    }
+    (void)close(rfd);
+    (void)unlink("/tmp/fsyncprobe.txt");
+    int dfd = open("/mnt/persist", O_RDONLY | O_DIRECTORY);
+    if (dfd < 0 || fsync(dfd) != 0) {
+        if (dfd >= 0) {
+            (void)close(dfd);
+        }
+        printf("[FAIL] ext2test: fsync on ext2 directory failed\n");
+        return 1;
+    }
+    (void)close(dfd);
+
+    /* 6. Write the fsync marker, flush with fsync(), and read it back. On a
+     * later boot the marker must still hold the previous generation. */
+    int yfd =
+        open("/mnt/persist/fsync.txt", O_CREAT | O_WRONLY | O_TRUNC, 0600u);
+    if (yfd < 0) {
+        printf("[FAIL] ext2test: open fsync.txt failed (%d)\n", errno);
+        return 1;
+    }
+    char ybuf[32] = {0};
+    int ylen = snprintf(ybuf, sizeof(ybuf), "fsync=%u\n", next_gen);
+    if (ylen <= 0 || write_all(yfd, ybuf, (size_t)ylen) != 0 ||
+        fsync(yfd) != 0) {
+        (void)close(yfd);
+        printf("[FAIL] ext2test: write/fsync fsync.txt failed\n");
+        return 1;
+    }
+    (void)close(yfd);
+    char ycheck[32] = {0};
+    int vfd = open("/mnt/persist/fsync.txt", O_RDONLY);
+    if (vfd < 0 || read_all(vfd, ycheck, (size_t)ylen) != 0 ||
+        memcmp(ycheck, ybuf, (size_t)ylen) != 0) {
+        if (vfd >= 0) {
+            (void)close(vfd);
+        }
+        printf("[FAIL] ext2test: fsync.txt readback mismatch\n");
+        return 1;
+    }
+    (void)close(vfd);
+
+    /* The vfsserv ext2 flush counter must advance for each ext2 fsync so the
+     * flush path itself is mandatory, not only the durability result. */
+    int vfs_conn = connect_vfs();
+    uint32_t flush_before = 0u;
+    uint32_t flush_after = 0u;
+    if (vfs_conn < 0 || read_fsync_flush_count(vfs_conn, &flush_before) != 0) {
+        if (vfs_conn >= 0) {
+            (void)CloseConnection(vfs_conn);
+        }
+        printf("[FAIL] ext2test: VFS_OP_STATS fsync counter read failed\n");
+        return 1;
+    }
+    vfd = open("/mnt/persist/fsync.txt", O_RDONLY);
+    if (vfd < 0 || fsync(vfd) != 0) {
+        if (vfd >= 0) {
+            (void)close(vfd);
+        }
+        (void)CloseConnection(vfs_conn);
+        printf("[FAIL] ext2test: second fsync of fsync.txt failed\n");
+        return 1;
+    }
+    (void)close(vfd);
+    if (read_fsync_flush_count(vfs_conn, &flush_after) != 0 ||
+        flush_after != flush_before + 1u) {
+        (void)CloseConnection(vfs_conn);
+        printf("[FAIL] ext2test: ext2 fsync flush counter did not advance"
+               " (%u -> %u)\n",
+               flush_before, flush_after);
+        return 1;
+    }
+    (void)CloseConnection(vfs_conn);
+
+    printf("[OK] ext2test fsync error paths, ramfs, directory, and ext2 file"
+           " flush verified (gen=%u)\n",
+           next_gen);
     printf("[OK] ext2test /mnt create, multi-block write/read, truncate,"
            " rename, and unlink verified (gen=%u)\n",
            next_gen);

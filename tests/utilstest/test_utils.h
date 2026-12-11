@@ -26,7 +26,7 @@
 /* need:: VER_LIBC_0071 */
 /* need:: VER_LIBC_0072 */
 /* need:: VER_LIBC_0073 */
-/* need:: VER_LIBC_0074 */
+/* need:: VER_LIBC_0074 VER_LIBC_0075 */
 
 struct util_run {
     int status;

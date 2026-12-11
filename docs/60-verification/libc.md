@@ -972,7 +972,6 @@ paths. It also covers the `V1_chap08` environment variables, the closed `stdout`
 error path, and the default asynchronous signal behavior
 ({need}`SWR_LIBC_0067`).
 ```
-
 ```{ver} Test of the POSIX.1-2024 XCU true utility in QEMU
 :id: VER_LIBC_0066
 :status: active
@@ -1116,4 +1115,28 @@ the unknown option, trailing operand, and operand after `--` error paths with
 status 1. It also covers the closed `stdout` diagnostic, the unread `stdin`
 pipe, the `V1_chap08` environment variables, and asynchronous signal defaults
 ({need}`SWR_LIBC_0076`).
+```
+
+```{ver} Test of the POSIX.1-2024 fsync interface and ext2 flush in QEMU
+:id: VER_LIBC_0075
+:status: active
+:tags: integration
+:verifies: SWR_LIBC_0077
+
+The QEMU test harness starts `ext2test` (`tests/ext2test/test_ext2.c`). This
+test does a check of the `fsync` error paths with `EBADF` for negative and
+closed descriptors and `EINVAL` for pipe and FIFO descriptors.
+
+It also covers `fsync` success on `tmpfs` files and ext2 directories, the ext2
+marker write with `fsync`, and the same-boot read-back. It also checks the
+vfsserv ext2 flush counter through `VFS_OP_STATS` after an ext2 `fsync`, so the
+flush path itself is mandatory.
+
+The `aiotest` covers the `aio_fsync` completion and the asynchronous `EINVAL`
+report for pipes. The `utilstest` covers `sysconf(_SC_FSYNC)` equal to the
+`_POSIX_FSYNC` header macro.
+
+The `ipc.vfs_persist` CTest (`tests/boot/test_ext2_persist.py`) reboots QEMU on
+the same disk image and checks the fsync-flushed marker with zero data loss on
+both architectures ({need}`SWR_LIBC_0077`).
 ```

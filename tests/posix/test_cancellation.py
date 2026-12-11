@@ -33,6 +33,7 @@ MANDATORY_CANCELLATION_POINTS: tuple[str, ...] = (
     "close",
     "connect",
     "creat",
+    "fsync",
     "nanosleep",
     "open",
     "openat",

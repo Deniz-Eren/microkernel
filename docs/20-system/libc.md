@@ -1115,6 +1115,22 @@ environment variables. The exit status must be `0` for success and `1` for any
 error ({need}`SYS_LIBC_0001`).
 ```
 
+```{swr} Give Base fsync and the vfsserv durable ext2 flush path
+:id: SWR_LIBC_0077
+:status: active
+:posix: XSH/fsync
+:derives: SYS_LIBC_0001
+:traces: ADR_0060, BDR_0003
+
+`libc` must give the `fsync` cancellation point in `<unistd.h>`. It must reject
+invalid descriptors with `EBADF` and non-syncable descriptors with `EINVAL`.
+`vfsserv` must commit ext2 data blocks, the inode, and the filesystem metadata
+to `/dev/blk` on `fsync` ({need}`SYS_LIBC_0001`).
+
+`fsync` must return success for `tmpfs` and `bootfs` regular files and
+directories. `aio_fsync` must run `fsync` on the AIO worker thread.
+```
+
 [xbd-13]:
   https://pubs.opengroup.org/onlinepubs/9799919799/basedefs/V1_chap13.html
 [xbd-14]:

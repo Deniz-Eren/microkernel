@@ -70,7 +70,7 @@ long sysconf(int name) {
     case _SC_ASYNCHRONOUS_IO:
         return _POSIX_VERSION;
     case _SC_FSYNC:
-        return -1L;
+        return _POSIX_FSYNC;
     case _SC_MAPPED_FILES:
         return _POSIX_VERSION;
     case _SC_MEMLOCK:

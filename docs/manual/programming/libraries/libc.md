@@ -29,6 +29,15 @@ List all symbols exported by `libc.so` inside the container:
 ./scripts/env.sh libc-exports '^pthread_'
 ```
 
+## File Durability
+
+`fsync` targets the `fsync` interface from IEEE Std 1003.1-2024 and is a
+cancellation point. On an ext2 file or directory under `/mnt`, `fsync` commits
+the data blocks, the inode, and the filesystem metadata through `/dev/blk`.
+`fsync` returns success for `tmpfs` and `bootfs` regular files and directories.
+It rejects invalid or closed descriptors with `EBADF` and non-syncable
+descriptors such as pipes, sockets, FIFOs, and terminals with `EINVAL`.
+
 ```{note}
 POSIX® is a registered trademark of the Institute of Electrical and Electronic
 Engineers, Inc. `libc` targets interfaces from IEEE Std 1003.1-2024 and does not

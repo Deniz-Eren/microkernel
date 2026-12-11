@@ -17,7 +17,7 @@
 #include <time.h>
 #include <unistd.h>
 
-/* need:: VER_IPC_0004 */
+/* need:: VER_IPC_0004 VER_LIBC_0075 */
 
 static volatile sig_atomic_t g_aio_sig_hits;
 
@@ -174,21 +174,51 @@ static int test_aio_cancel_suspend_timeout_and_fsync(void) {
 
     /* Verify aio_fsync(O_SYNC / O_DSYNC) and invalid op -> EINVAL. */
     struct aiocb fcb = {0};
-    fcb.aio_fildes = pfd[1];
     fcb.aio_sigevent.sigev_notify = SIGEV_NONE;
     errno = 0;
     if (aio_fsync(0, &fcb) != -1 || errno != EINVAL) {
         printf("[FAIL] aio_fsync(0) did not yield EINVAL\n");
         return 1;
     }
+
+    /* aio_fsync on a real file flushes and completes with success. */
+    int ffd = open("/tmp/aiofsync.bin", O_CREAT | O_RDWR | O_TRUNC, 0600u);
+    if (ffd < 0 || write(ffd, "ABC", 3u) != 3) {
+        if (ffd >= 0) {
+            (void)close(ffd);
+        }
+        printf("[FAIL] aiotest fsync probe file prepare failed\n");
+        return 1;
+    }
+    fcb.aio_fildes = ffd;
     if (aio_fsync(O_DSYNC, &fcb) != 0) {
+        (void)close(ffd);
         printf("[FAIL] aio_fsync(O_DSYNC) failed\n");
         return 1;
     }
     const struct aiocb *flist[1] = {&fcb};
     if (aio_suspend(flist, 1, NULL) != 0 || aio_error(&fcb) != 0 ||
         aio_return(&fcb) != 0) {
+        (void)close(ffd);
         printf("[FAIL] aio_fsync completion check failed\n");
+        return 1;
+    }
+    (void)close(ffd);
+    (void)unlink("/tmp/aiofsync.bin");
+
+    /* aio_fsync on a pipe reports the fsync EINVAL error asynchronously. */
+    struct aiocb pcb = {0};
+    pcb.aio_fildes = pfd[1];
+    pcb.aio_sigevent.sigev_notify = SIGEV_NONE;
+    if (aio_fsync(O_DSYNC, &pcb) != 0) {
+        printf("[FAIL] aio_fsync(pipe) submit failed\n");
+        return 1;
+    }
+    const struct aiocb *plist[1] = {&pcb};
+    errno = 0;
+    if (aio_suspend(plist, 1, NULL) != 0 || aio_error(&pcb) != EINVAL ||
+        aio_return(&pcb) != -1 || errno != EINVAL) {
+        printf("[FAIL] aio_fsync(pipe) did not yield EINVAL\n");
         return 1;
     }
 

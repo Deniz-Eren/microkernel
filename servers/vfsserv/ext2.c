@@ -19,7 +19,7 @@
 #include <sys/stat.h>
 #include <time.h>
 
-/* need:: COMP_IPC_0016 */
+/* need:: COMP_IPC_0016 COMP_LIBC_0040 */
 
 #define EXT2_MAGIC 0xEF53u
 #define EXT2_BLK_SIZE 1024u
@@ -119,6 +119,7 @@ typedef struct __attribute__((packed)) {
 } ext2_dirent_hdr_t;
 
 static int g_blk_conn = -1;
+static uint32_t g_fsync_flush_count;
 static ext2_super_t g_sb;
 static ext2_bgd_t g_bgd;
 static uint8_t g_bbmp[EXT2_BLK_SIZE];
@@ -1090,6 +1091,25 @@ static void dir_update_dotdot(uint32_t dir_ino, uint32_t new_parent_ino) {
         }
         off += de->rec_len;
     }
+}
+
+int ext2_fsync(uint32_t ino) {
+    ext2_inode_t in = {0};
+    if (read_inode(ino, &in) < 0) {
+        return -EIO;
+    }
+    if (write_inode(ino, &in) < 0) {
+        return -EIO;
+    }
+    if (flush_meta() < 0) {
+        return -EIO;
+    }
+    g_fsync_flush_count++;
+    return 0;
+}
+
+uint32_t ext2_fsync_flush_count(void) {
+    return g_fsync_flush_count;
 }
 
 int ext2_rename_entry(uint32_t old_parent_ino, const char *old_name,

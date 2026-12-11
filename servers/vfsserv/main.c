@@ -27,7 +27,7 @@
 #include "ext2.h"
 
 /* need:: COMP_IPC_0008 COMP_IPC_0016 COMP_IPC_0017 COMP_IPC_0020 */
-/* need:: COMP_LIBC_0011 */
+/* need:: COMP_LIBC_0011 COMP_LIBC_0040 */
 
 #define VFS_NAME_MAX 128u
 #define VFS_MAX_HANDLES 128u
@@ -1189,6 +1189,23 @@ static void handle_lseek(const vfs_req_t *req, vfs_rep_t *rep) {
     }
     rep->err = 0;
     rep->offset = target;
+}
+
+static void handle_fsync(const vfs_req_t *req, vfs_rep_t *rep) {
+    vfs_file_t *f = get_file(req->handle);
+    if (!f) {
+        rep->err = -EBADF;
+        return;
+    }
+    if (S_ISREG(f->node->mode) || S_ISDIR(f->node->mode)) {
+        if (f->node->dev == VFS_DEV_EXT2) {
+            rep->err = ext2_fsync(f->node->ext2_ino);
+        } else {
+            rep->err = 0;
+        }
+        return;
+    }
+    rep->err = -EINVAL;
 }
 
 static void handle_ftruncate(const vfs_req_t *req, vfs_rep_t *rep) {
@@ -2421,6 +2438,9 @@ int main(void) {
         case VFS_OP_UTIMENS:
             handle_utimens(&req, &rep);
             break;
+        case VFS_OP_FSYNC:
+            handle_fsync(&req, &rep);
+            break;
         case VFS_OP_STATS: {
             uint32_t open_handles = 0;
             for (uint32_t i = 1; i < VFS_MAX_HANDLES; i++) {
@@ -2430,6 +2450,7 @@ int main(void) {
             }
             rep.err = 0;
             rep.len = open_handles;
+            rep.offset = (int64_t)ext2_fsync_flush_count();
             break;
         }
         default:

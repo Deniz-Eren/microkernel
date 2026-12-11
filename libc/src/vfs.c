@@ -31,7 +31,8 @@
 #include "fd_internal.h"
 #include "tls_internal.h"
 
-/* need:: COMP_IPC_0009 COMP_IPC_0017 COMP_LIBC_0006 COMP_LIBC_0011 */
+/* need:: COMP_IPC_0009 COMP_IPC_0017 COMP_LIBC_0006 COMP_LIBC_0011
+   COMP_LIBC_0040 */
 
 struct __dirstream {
     int fd;
@@ -438,6 +439,34 @@ off_t lseek(int fildes, off_t offset, int whence) {
         return (off_t)-1;
     }
     return (off_t)rep.offset;
+}
+
+int fsync(int fildes) {
+    __libc_cancel_point();
+    if (fildes < 0) {
+        errno = EBADF;
+        return -1;
+    }
+    struct __k_fd_entry e = {0};
+    long gr = __sys5(SYS_FD_OP, FD_OP_GET, fildes, (long)(uintptr_t)&e, 0, 0);
+    if (gr < 0) {
+        errno = (int)(-gr);
+        return -1;
+    }
+    if (e.kind != FD_KIND_VFS) {
+        errno = EINVAL;
+        return -1;
+    }
+    vfs_req_t req = {0};
+    vfs_rep_t rep = {0};
+    req.op = VFS_OP_FSYNC;
+    req.handle = e.srv_handle;
+    long r = vfs_rpc(&req, &rep);
+    if (r < 0) {
+        errno = (int)(-r);
+        return -1;
+    }
+    return 0;
 }
 
 int ftruncate(int fildes, off_t length) {

@@ -22,6 +22,14 @@ a Changelog](https://keepachangelog.com).
 
 ### Added
 
+- Added the POSIX.1-2024 `fsync` cancellation point in `<unistd.h>` with the
+  `VFS_OP_FSYNC` IPC operation, the vfsserv ext2 flush path that commits the
+  file inode, superblock, group descriptor, and bitmaps through `/dev/blk`, and
+  the `aio_fsync` wiring to the real `fsync` on the AIO worker thread, and the
+  `sysconf(_SC_FSYNC)` support value. The `ext2test` fsync verdicts, the ext2
+  flush counter check over `VFS_OP_STATS`, and the two-boot `ipc.vfs_persist`
+  marker check cover the error paths and the cross-reboot durability under
+  `SWR_LIBC_0077` and `VER_LIBC_0075` (`TSK_0237`).
 - Added the POSIX.1-2024 XCU `logname` test suite
   (`tests/utilstest/test_logname.c`) with the default output and `--` form, the
   ignored `LOGNAME` variable, the unknown option, trailing operand, and operand

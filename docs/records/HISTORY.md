@@ -21,6 +21,19 @@ initial IDs or links.
 :columns: id; title; status; traces as "Traces to"; traces_back as "Traced by"
 ```
 
+### TSK_0237 — Add fsync to libc and verify ext2 flush on fsync
+
+```{task} Add fsync to libc and verify ext2 flush on fsync
+:id: TSK_0237
+:status: done
+:traces: ADR_0060, BDR_0003, SYS_LIBC_0001
+
+Add `fsync` to `libc/src/vfs.c` and map it to the ext2 flush path. Verify that a
+`write` to an ext2 file followed by `fsync` commits the data block and metadata
+to disk. Add a CTest case that writes, syncs, and reads back the data after a
+forced remount.
+```
+
 ### TSK_0151 — Add `logname` and do tests (POSIX.1-2024)
 
 ```{task} Add logname and do tests (POSIX.1-2024)

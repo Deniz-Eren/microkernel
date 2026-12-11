@@ -341,6 +341,8 @@ EXPECTATIONS = (
     r"verified \(gen=[0-9]+ irqs=[0-9]+\)",
     r"\[OK\] vfsserv (formatted and mounted|mounted existing) ext2 on "
     r"/mnt",
+    r"\[OK\] ext2test fsync error paths, ramfs, directory, and ext2 file "
+    r"flush verified \(gen=[0-9]+\)",
     r"\[OK\] ext2test /mnt create, multi-block write/read, truncate, "
     r"rename, and unlink verified \(gen=[0-9]+\)",
 )
