@@ -1726,25 +1726,6 @@ Update `docs/manual/utilities/rm.md` and `docs/manual/utilities/index.md` using
 the standard manual template.
 ```
 
-### TSK_0186 — Add `rmdir` and do tests (POSIX.1-2024)
-
-```{task} Add rmdir and do tests (POSIX.1-2024)
-:id: TSK_0186
-:status: open
-:traces: BDR_0003, SYS_LIBC_0001, RDM_0012
-
-Add the `rmdir` utility for full POSIX.1-2024 (Issue 8) compatibility. Add a
-test suite for the full interface in the specification at
-`https://pubs.opengroup.org/onlinepubs/9799919799/utilities/rmdir.html`. Include
-each command-line option, operand, and synopsis. Make sure that `stdin`,
-`stdout`, `stderr`, input files, output files, and `V1_chap08` environment
-parameters operate correctly. Do a check of asynchronous signal operation and
-the exit status for each condition.
-
-Update `docs/manual/utilities/rmdir.md` and `docs/manual/utilities/index.md`
-using the standard manual template.
-```
-
 ### TSK_0189 — Add `sed` and do tests (POSIX.1-2024)
 
 ```{task} Add sed and do tests (POSIX.1-2024)

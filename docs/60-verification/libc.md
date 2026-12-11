@@ -1035,3 +1035,18 @@ empty operand, usage, and closed `stdout` error paths. It also covers the
 `V1_chap08` environment variables and asynchronous signal defaults
 ({need}`SWR_LIBC_0071`).
 ```
+
+```{ver} Test of the POSIX.1-2024 XCU rmdir utility in QEMU
+:id: VER_LIBC_0070
+:status: active
+:tags: integration
+:verifies: SWR_LIBC_0072
+
+The QEMU test harness starts `utilstest` (`tests/utilstest/test_rmdir.c`). This
+test does a check of single removal, left-to-right operand order, and the `-p`
+parent walk with repeated and trailing slashes. It also covers the `--`
+end-of-options form with a leading-hyphen operand name. It also covers the usage
+diagnostics and the non-empty parent, regular file, missing path, and symlink
+error paths with status 1. It also covers the `V1_chap08` environment variables
+and asynchronous signal defaults ({need}`SWR_LIBC_0072`).
+```

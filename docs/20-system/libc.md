@@ -1035,6 +1035,21 @@ variables. The exit status must be `0` for success and `1` for any error
 ({need}`SYS_LIBC_0001`).
 ```
 
+```{swr} Give the POSIX.1-2024 XCU rmdir utility
+:id: SWR_LIBC_0072
+:status: active
+:posix: XCU/rmdir
+:derives: SYS_LIBC_0001
+:traces: BDR_0003
+
+User space must give the isolated Ring 3 `rmdir` utility. It must remove each
+empty `dir` operand in the order given on the command line. The `-p` option must
+remove the operand directory and then each empty parent pathname component. The
+`--` form must end option processing. The utility must honor the `V1_chap08`
+environment variables. The exit status must be `0` for success and `1` for any
+error ({need}`SYS_LIBC_0001`).
+```
+
 [xbd-13]:
   https://pubs.opengroup.org/onlinepubs/9799919799/basedefs/V1_chap13.html
 [xbd-14]:

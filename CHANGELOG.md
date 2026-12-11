@@ -22,6 +22,16 @@ a Changelog](https://keepachangelog.com).
 
 ### Added
 
+- Added the POSIX.1-2024 XCU `rmdir` test suite (`tests/utilstest/test_rmdir.c`)
+  with left-to-right operand order, the `-p` parent walk with repeated and
+  trailing slashes, the `--` end-of-options form with a leading-hyphen operand
+  name, the usage diagnostics and the non-empty parent, regular file, missing
+  path, and symlink error paths with status `1`, the `V1_chap08` environment
+  variables, and inherited `SIG_IGN` dispositions under `SWR_LIBC_0072` and
+  `VER_LIBC_0070`. The `rmdir` utility now targets full compatibility with the
+  interfaces from the XCU specification, applies `rmdir()` to the exact operand
+  before any slash stripping, and walks parent components with dynamic
+  allocation (`TSK_0186`).
 - Added the POSIX.1-2024 XCU `realpath` test suite
   (`tests/utilstest/test_realpath.c`) with canonical resolution of existing
   paths and symbolic links, the default `-E` expansion of a missing final

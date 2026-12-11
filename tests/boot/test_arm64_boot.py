@@ -311,6 +311,8 @@ EXPECTATIONS = (
     r"\[OK\] readlink environment, streams, and signal defaults verified",
     r"\[OK\] realpath utility resolution, options, and exit status verified",
     r"\[OK\] realpath environment, streams, and signal defaults verified",
+    r"\[OK\] rmdir utility operands, options, and exit status verified",
+    r"\[OK\] rmdir environment, streams, and signal defaults verified",
     r"\[OK\] setpgid, getpgid, setsid, waitpid\(-pgid\), and kill\(-pgid\)",
     r"\[OK\] TTY ISIG Ctrl-C SIGINT and tcgetpgrp/tcsetpgrp verified",
     r"\[OK\] Ring 3 core utilities \(mkdir, rm, cp, mv, uname, env, wc, "
