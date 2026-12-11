@@ -23,6 +23,7 @@
 /* need:: VER_LIBC_0065 VER_LIBC_0066 VER_LIBC_0067 VER_LIBC_0068 */
 /* need:: VER_LIBC_0069 */
 /* need:: VER_LIBC_0070 */
+/* need:: VER_LIBC_0071 */
 
 struct util_run {
     int status;
@@ -64,5 +65,6 @@ int test_tty_utility(void);
 int test_readlink_utility(void);
 int test_realpath_utility(void);
 int test_rmdir_utility(void);
+int test_mkdir_utility(void);
 
 #endif /* TEST_UTILS_H */

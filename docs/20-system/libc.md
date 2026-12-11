@@ -1050,6 +1050,22 @@ environment variables. The exit status must be `0` for success and `1` for any
 error ({need}`SYS_LIBC_0001`).
 ```
 
+```{swr} Give the POSIX.1-2024 XCU mkdir utility
+:id: SWR_LIBC_0073
+:status: active
+:posix: XCU/mkdir
+:derives: SYS_LIBC_0001
+:traces: BDR_0003
+
+User space must give the isolated Ring 3 `mkdir` utility. It must create each
+`dir` operand in the order given on the command line. The `-m` option must set
+the permission bits of each new directory to an octal or symbolic mode operand.
+The `-p` option must create missing intermediate pathname components and must
+ignore existing directories. The `--` form must end option processing, and the
+utility must honor the `V1_chap08` environment variables. The exit status must
+be `0` for success and `1` for any error ({need}`SYS_LIBC_0001`).
+```
+
 [xbd-13]:
   https://pubs.opengroup.org/onlinepubs/9799919799/basedefs/V1_chap13.html
 [xbd-14]:

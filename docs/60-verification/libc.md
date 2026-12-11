@@ -1050,3 +1050,21 @@ diagnostics and the non-empty parent, regular file, missing path, and symlink
 error paths with status 1. It also covers the `V1_chap08` environment variables
 and asynchronous signal defaults ({need}`SWR_LIBC_0072`).
 ```
+
+```{ver} Test of the POSIX.1-2024 XCU mkdir utility in QEMU
+:id: VER_LIBC_0071
+:status: active
+:tags: integration
+:verifies: SWR_LIBC_0073
+
+The QEMU test harness starts `utilstest` (`tests/utilstest/test_mkdir.c`). This
+test does a check of single and multiple creation, left-to-right operand order,
+and default `umask` application. It also covers the `-m` octal and symbolic
+modes, repeated `-m` last wins, and special permission bits. It also covers the
+`-p` nested creation, repeated and trailing slashes, existing directory
+ignoring, restrictive `umask` parent creation, and the `--` leading-hyphen
+operand form. It also covers the usage, invalid mode, empty operand, existing
+file, and missing parent error paths with status 1. It also covers the
+`V1_chap08` environment variables and asynchronous signal defaults
+({need}`SWR_LIBC_0073`).
+```

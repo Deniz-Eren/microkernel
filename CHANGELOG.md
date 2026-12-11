@@ -22,6 +22,19 @@ a Changelog](https://keepachangelog.com).
 
 ### Added
 
+- Added the POSIX.1-2024 XCU `mkdir` test suite (`tests/utilstest/test_mkdir.c`)
+  with single and multiple directory creation, left-to-right operand order,
+  default `umask` application, `-m` octal and symbolic modes with repeated `-m`
+  last wins, `-p` nested creation with repeated and trailing slashes, existing
+  directory ignoring, restrictive `umask` parent creation, the `--`
+  end-of-options form with a leading-hyphen operand name, the usage, invalid
+  mode, empty operand, existing file, and missing parent error paths with status
+  `1`, the `V1_chap08` environment variables, and inherited `SIG_IGN`
+  dispositions under `SWR_LIBC_0073` and `VER_LIBC_0071`. The `mkdir` utility
+  now targets full compatibility with the interfaces from the XCU specification,
+  applies `-m` modes exactly without `umask` stripping, gives `-p` intermediate
+  parents the default mode with `u+wx`, and rejects non-directory path
+  components (`TSK_0159`).
 - Added the POSIX.1-2024 XCU `rmdir` test suite (`tests/utilstest/test_rmdir.c`)
   with left-to-right operand order, the `-p` parent walk with repeated and
   trailing slashes, the `--` end-of-options form with a leading-hyphen operand

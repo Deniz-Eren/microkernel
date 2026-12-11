@@ -195,6 +195,8 @@ realpath utility resolution, options, and exit status verified
 realpath environment, streams, and signal defaults verified
 rmdir utility operands, options, and exit status verified
 rmdir environment, streams, and signal defaults verified
+mkdir utility operands, options, and exit status verified
+mkdir environment, streams, and signal defaults verified
 setpgid, getpgid, setsid, waitpid\(-pgid\), and kill\(-pgid\) verified
 TTY ISIG Ctrl-C SIGINT and tcgetpgrp/tcsetpgrp verified
 Ring 3 core utilities \(mkdir, rm, cp, mv, uname, env, wc, head\) verified
