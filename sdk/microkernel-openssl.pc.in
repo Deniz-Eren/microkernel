@@ -1,0 +1,11 @@
+prefix=/usr
+sysroot=${prefix}/lib/microkernel/@MICROKERNEL_ARCH@/sysroot
+includedir=${sysroot}/usr/include
+libdir=${sysroot}/usr/lib
+
+Name: microkernel-@MICROKERNEL_ARCH@-openssl
+Description: Microkernel Ring 3 OpenSSL sysroot libraries (@MICROKERNEL_ARCH@)
+Version: @MICROKERNEL_OPENSSL_VERSION@
+Requires: microkernel-@MICROKERNEL_ARCH@
+Cflags: -isystem ${includedir}
+Libs: -L${libdir} -lssl -lcrypto

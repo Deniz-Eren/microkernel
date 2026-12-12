@@ -435,13 +435,14 @@ each `PT_LOAD`. It must do `DT_INIT` and `DT_INIT_ARRAY`. It must go to
 :derives: SYS_LIBC_0001
 :traces: ADR_0059, BDR_0003, BDR_0004
 
-The build must make a `-fPIC` shared `libc.so` with soname `libc.so` in the Ring
-3 sysroot and `boot.tar` with static `libc.a`. Dynamic executables must link as
-`ET_DYN` PIE images with `PT_INTERP=/boot/ld.so`. The linker script must keep
-the ELF header and program header table in the first `R-X` segment. When `libc`
-operates as `libc.so`, `dlopen`, `dlsym`, `dlclose`, and `dladdr` must send
-calls to `/boot/ld.so`. The dynamic linker must obey W^X and give error status,
-and `dlerror` must stay thread-local ({need}`SYS_LIBC_0001`).
+The build must make a `-fPIC` shared `libc.so.<VERSION>` with soname
+`libc.so.<MAJOR>` and versioned symbolic links in the Ring 3 sysroot. It must
+pack `libc.so.<MAJOR>` in `boot.tar` beside static `libc.a`. Dynamic executables
+must link as `ET_DYN` PIE images with `PT_INTERP=/boot/ld.so`. The linker script
+must keep the ELF header and program header table in the first `R-X` segment.
+When `libc` operates as a shared library, `dlopen`, `dlsym`, `dlclose`, and
+`dladdr` must send calls to `/boot/ld.so`. The dynamic linker must obey W^X and
+give error status, and `dlerror` must stay thread-local ({need}`SYS_LIBC_0001`).
 ```
 
 ```{swr} Give the shared sysroot zlib (libz.so.1)
@@ -565,13 +566,13 @@ the `dlsoctest`, `dynlibctest`, and `lddtest` images ({need}`SYS_LIBC_0001`,
 :traces: ADR_0024, WDR_0011
 
 The `arm64` build must link `sh` and every `bin/` utility as an `ET_DYN` `PIE`
-executable with `PT_INTERP` `/boot/ld.so` and `DT_NEEDED` `libc.so`. Each image
-must use the `AAELF64` layout with `EM_AARCH64`, 4 KiB load alignment, and no
-`DT_TEXTREL`. The `arm64` `boot.tar` must carry the dynamic loader, `libc.so`,
-the core servers, `sh`, the utilities, and the `shtest`, `utilstest`, `jobtest`,
-and `stresstest` images. The arm64 build must gate the unported `blkdrv`,
-`netserv`, `smptest`, and Group A ports in CMake ({need}`SYS_LIBC_0001`,
-{need}`SYS_PROC_0001`).
+executable with `PT_INTERP` `/boot/ld.so` and `DT_NEEDED` `libc.so.<MAJOR>`.
+Each image must use the `AAELF64` layout with `EM_AARCH64`, 4 KiB load
+alignment, and no `DT_TEXTREL`. The `arm64` `boot.tar` must carry the dynamic
+loader, `libc.so.<MAJOR>`, the core servers, `sh`, the utilities, and the
+`shtest`, `utilstest`, `jobtest`, and `stresstest` images. The arm64 build must
+gate the unported `blkdrv`, `netserv`, `smptest`, and Group A ports in CMake
+({need}`SYS_LIBC_0001`, {need}`SYS_PROC_0001`).
 ```
 
 ```{swr} Give the POSIX.1-2024 XCU cat utility
@@ -1146,6 +1147,24 @@ the column count of its wide character argument or string. `wcwidth` must return
 locale. `wcswidth` must inspect at most `n` wide characters, stop at `L'\0'`,
 and return `-1` when an inspected character is not printable. Neither function
 must change `errno` ({need}`SYS_LIBC_0001`).
+```
+
+```{swr} Provide standalone microkernel-dev Debian SDK and versioned libraries
+:id: SWR_LIBC_0079
+:status: active
+:derives: SYS_LIBC_0001
+:traces: ADR_0067, ADR_0024, ADR_0059
+
+The build system must read the project version from `config/PROJECT_VERSION`. It
+must keep native microkernel ABI headers under top-level `include/` with zero
+Clang internal headers in the sysroot. Every built static and shared library
+must install with its full version filename and relative minor, major, and raw
+symbolic links. Shared `libc` must use `DT_SONAME` `libc.so.<MAJOR>`. CPack must
+produce versioned, per-target `Architecture: all` host `.deb` SDK packages
+(`microkernel-dev-<arch>_<ver>_all.deb` with the user manual under
+`/usr/share/doc/`, plus optional `microkernel-ports-dev-<arch>_<ver>_all.deb`)
+that build standalone Ring 3 servers out of tree ({need}`SYS_LIBC_0001`,
+{need}`ADR_0067`).
 ```
 
 [xbd-13]:

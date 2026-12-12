@@ -1,0 +1,227 @@
+##
+# @file     MicrokernelConfig.cmake.in
+# @brief    CMake package config and helpers for out-of-tree Ring 3 builds
+#
+# @copyright
+# Copyright (c) 2026 Deniz Eren <deniz.eren@outlook.com>
+# SPDX-License-Identifier: MIT
+#
+
+get_filename_component(_mk_cfg_dir "${CMAKE_CURRENT_LIST_DIR}" REALPATH)
+get_filename_component(MICROKERNEL_SDK_ROOT "${_mk_cfg_dir}/../.." ABSOLUTE)
+set(MICROKERNEL_VERSION "@PROJECT_VERSION@")
+set(MICROKERNEL_ARCH "@MICROKERNEL_ARCH@")
+set(MICROKERNEL_TARGET_TRIPLE "@MICROKERNEL_TARGET_TRIPLE@")
+set(MICROKERNEL_LIBC_SONAME "@LIBC_SONAME@")
+set(MICROKERNEL_SYSROOT "${MICROKERNEL_SDK_ROOT}/sysroot")
+set(MICROKERNEL_INCLUDE_DIR "${MICROKERNEL_SYSROOT}/usr/include")
+set(MICROKERNEL_LIB_DIR "${MICROKERNEL_SYSROOT}/usr/lib")
+set(MICROKERNEL_CRT0 "${MICROKERNEL_LIB_DIR}/crt0.o")
+set(MICROKERNEL_USER_LD "${MICROKERNEL_LIB_DIR}/user.ld")
+set(MICROKERNEL_USER_DYN_LD "${MICROKERNEL_LIB_DIR}/user-dyn.ld")
+set(MICROKERNEL_SDK_PAGE_SIZE_FLAG "@MICROKERNEL_SDK_PAGE_SIZE_FLAG@")
+set(_mk_builtins_name "@MICROKERNEL_SDK_BUILTINS_NAME@")
+if(_mk_builtins_name)
+    set(MICROKERNEL_BUILTINS_LIB "${MICROKERNEL_LIB_DIR}/${_mk_builtins_name}")
+else()
+    set(MICROKERNEL_BUILTINS_LIB "")
+endif()
+
+execute_process(
+    COMMAND "${CMAKE_C_COMPILER}" -print-resource-dir
+    OUTPUT_VARIABLE _mk_clang_res
+    OUTPUT_STRIP_TRAILING_WHITESPACE
+    RESULT_VARIABLE _mk_clang_rc
+)
+if(NOT _mk_clang_rc EQUAL 0 OR NOT EXISTS "${_mk_clang_res}/include")
+    message(FATAL_ERROR
+        "Failed to resolve Clang freestanding headers from ${CMAKE_C_COMPILER}"
+    )
+endif()
+set(MICROKERNEL_CLANG_INCLUDE_DIR "${_mk_clang_res}/include")
+set(CMAKE_C_IMPLICIT_INCLUDE_DIRECTORIES "")
+
+set(MICROKERNEL_USER_ARCH_CFLAGS
+@MICROKERNEL_SDK_ARCH_CFLAGS_LIST@)
+
+set(MICROKERNEL_COMMON_CFLAGS
+    -ffreestanding
+    -nostdlib
+    -nostdinc
+    -fno-builtin
+    -fno-stack-protector
+    -fno-asynchronous-unwind-tables
+    ${MICROKERNEL_USER_ARCH_CFLAGS}
+    "SHELL:-isystem ${MICROKERNEL_INCLUDE_DIR}"
+    "SHELL:-isystem ${MICROKERNEL_CLANG_INCLUDE_DIR}"
+)
+
+if(NOT TARGET Microkernel::c_static)
+    add_library(Microkernel::c_static STATIC IMPORTED)
+    set_target_properties(Microkernel::c_static PROPERTIES
+        IMPORTED_LOCATION "${MICROKERNEL_LIB_DIR}/libc.a"
+    )
+endif()
+
+if(NOT TARGET Microkernel::c_shared)
+    add_library(Microkernel::c_shared SHARED IMPORTED)
+    set_target_properties(Microkernel::c_shared PROPERTIES
+        IMPORTED_LOCATION "${MICROKERNEL_LIB_DIR}/libc.so"
+    )
+endif()
+
+function(_microkernel_configure_exec name mode srcs)
+    add_executable(${name} ${srcs})
+    set(_cflags ${MICROKERNEL_COMMON_CFLAGS})
+    if(mode STREQUAL "DYNAMIC")
+        list(APPEND _cflags -fPIC)
+        target_compile_options(${name} PRIVATE ${_cflags})
+        target_link_options(${name} PRIVATE
+            -pie
+            --dynamic-linker=/boot/ld.so
+            --export-dynamic
+            -T "${MICROKERNEL_USER_DYN_LD}"
+            --build-id=none
+            "${MICROKERNEL_CRT0}"
+        )
+        if(MICROKERNEL_SDK_PAGE_SIZE_FLAG)
+            target_link_options(${name} PRIVATE
+                "${MICROKERNEL_SDK_PAGE_SIZE_FLAG}"
+            )
+        endif()
+        target_link_libraries(${name} PRIVATE Microkernel::c_shared)
+        if(MICROKERNEL_BUILTINS_LIB)
+            target_link_libraries(${name} PRIVATE "${MICROKERNEL_BUILTINS_LIB}")
+        endif()
+    else()
+        list(APPEND _cflags -fno-pic -fno-pie)
+        target_compile_options(${name} PRIVATE ${_cflags})
+        target_link_options(${name} PRIVATE
+            -static
+            --no-pie
+            -T "${MICROKERNEL_USER_LD}"
+            -znoseparate-code
+            --build-id=none
+            "${MICROKERNEL_CRT0}"
+        )
+        if(MICROKERNEL_SDK_PAGE_SIZE_FLAG)
+            target_link_options(${name} PRIVATE
+                "${MICROKERNEL_SDK_PAGE_SIZE_FLAG}"
+            )
+        endif()
+        target_link_libraries(${name} PRIVATE Microkernel::c_static)
+        if(MICROKERNEL_BUILTINS_LIB)
+            target_link_libraries(${name} PRIVATE "${MICROKERNEL_BUILTINS_LIB}")
+        endif()
+    endif()
+    target_link_directories(${name} PRIVATE "${MICROKERNEL_LIB_DIR}")
+endfunction()
+
+function(microkernel_add_server name)
+    cmake_parse_arguments(MK "STATIC;DYNAMIC" "" "SOURCES" ${ARGN})
+    set(_srcs ${MK_SOURCES} ${MK_UNPARSED_ARGUMENTS})
+    set(_mode "STATIC")
+    if(MK_DYNAMIC)
+        set(_mode "DYNAMIC")
+    endif()
+    _microkernel_configure_exec(${name} "${_mode}" "${_srcs}")
+endfunction()
+
+function(microkernel_add_executable name)
+    cmake_parse_arguments(MK "STATIC;DYNAMIC" "" "SOURCES" ${ARGN})
+    set(_srcs ${MK_SOURCES} ${MK_UNPARSED_ARGUMENTS})
+    set(_mode "DYNAMIC")
+    if(MK_STATIC)
+        set(_mode "STATIC")
+    endif()
+    _microkernel_configure_exec(${name} "${_mode}" "${_srcs}")
+endfunction()
+
+function(microkernel_add_shared_library name)
+    cmake_parse_arguments(MK "" "SONAME;VERSION" "SOURCES" ${ARGN})
+    set(_srcs ${MK_SOURCES} ${MK_UNPARSED_ARGUMENTS})
+    set(_base "lib${name}.so")
+    if(MK_VERSION)
+        string(REPLACE "." ";" _vp "${MK_VERSION}")
+        list(LENGTH _vp _vl)
+        if(NOT _vl EQUAL 3)
+            message(FATAL_ERROR
+                "VERSION must be MAJOR.MINOR.PATCH, got '${MK_VERSION}'"
+            )
+        endif()
+        list(GET _vp 0 _maj)
+        list(GET _vp 1 _min)
+        set(_soname "${_base}.${_maj}")
+        if(MK_SONAME)
+            set(_soname "${MK_SONAME}")
+        endif()
+        set(_out_name "${_base}.${MK_VERSION}")
+    else()
+        set(_soname "${_base}")
+        if(MK_SONAME)
+            set(_soname "${MK_SONAME}")
+        endif()
+        set(_out_name "${_soname}")
+    endif()
+
+    set(_obj "${name}_obj")
+    add_library(${_obj} OBJECT ${_srcs})
+    target_compile_options(${_obj} PRIVATE ${MICROKERNEL_COMMON_CFLAGS} -fPIC)
+
+    set(_out_so "${CMAKE_CURRENT_BINARY_DIR}/${_out_name}")
+    set(_so_flags -shared -soname "${_soname}" -zseparate-code
+        --hash-style=both --build-id=none
+    )
+    if(MICROKERNEL_SDK_PAGE_SIZE_FLAG)
+        list(APPEND _so_flags "${MICROKERNEL_SDK_PAGE_SIZE_FLAG}")
+    endif()
+    set(_so_extra_libs "")
+    if(MICROKERNEL_BUILTINS_LIB)
+        list(APPEND _so_extra_libs "${MICROKERNEL_BUILTINS_LIB}")
+    endif()
+
+    add_custom_command(
+        OUTPUT "${_out_so}"
+        COMMAND "${CMAKE_LINKER}" ${_so_flags}
+                $<TARGET_OBJECTS:${_obj}>
+                "${MICROKERNEL_LIB_DIR}/libc.so"
+                ${_so_extra_libs}
+                -o "${_out_so}"
+        DEPENDS ${_obj} $<TARGET_OBJECTS:${_obj}>
+        COMMENT "Linking Ring 3 shared library ${_out_name}"
+        VERBATIM
+        COMMAND_EXPAND_LISTS
+    )
+    set(_deps "${_out_so}")
+    if(MK_VERSION)
+        set(_minor_l "${CMAKE_CURRENT_BINARY_DIR}/${_base}.${_maj}.${_min}")
+        set(_major_l "${CMAKE_CURRENT_BINARY_DIR}/${_base}.${_maj}")
+        set(_raw_l "${CMAKE_CURRENT_BINARY_DIR}/${_base}")
+        add_custom_command(
+            OUTPUT "${_minor_l}"
+            COMMAND "${CMAKE_COMMAND}" -E rm -f "${_minor_l}"
+            COMMAND "${CMAKE_COMMAND}" -E create_symlink
+                    "${_out_name}" "${_minor_l}"
+            DEPENDS "${_out_so}"
+            VERBATIM
+        )
+        add_custom_command(
+            OUTPUT "${_major_l}"
+            COMMAND "${CMAKE_COMMAND}" -E rm -f "${_major_l}"
+            COMMAND "${CMAKE_COMMAND}" -E create_symlink
+                    "${_base}.${_maj}.${_min}" "${_major_l}"
+            DEPENDS "${_minor_l}"
+            VERBATIM
+        )
+        add_custom_command(
+            OUTPUT "${_raw_l}"
+            COMMAND "${CMAKE_COMMAND}" -E rm -f "${_raw_l}"
+            COMMAND "${CMAKE_COMMAND}" -E create_symlink
+                    "${_base}.${_maj}" "${_raw_l}"
+            DEPENDS "${_major_l}"
+            VERBATIM
+        )
+        list(APPEND _deps "${_minor_l}" "${_major_l}" "${_raw_l}")
+    endif()
+    add_custom_target(${name} ALL DEPENDS ${_deps})
+endfunction()

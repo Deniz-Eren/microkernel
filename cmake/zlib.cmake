@@ -112,17 +112,35 @@ if(MICROKERNEL_BUILD_ZLIB)
     set_target_properties(z PROPERTIES
         ARCHIVE_OUTPUT_NAME "z"
         ARCHIVE_OUTPUT_DIRECTORY ${SYSROOT_DIR}/usr/lib
-        SUFFIX ".a"
+        SUFFIX ".a.${MICROKERNEL_ZLIB_VERSION}"
+    )
+    string(REPLACE "." ";" _z_ver "${MICROKERNEL_ZLIB_VERSION}")
+    list(GET _z_ver 0 _z_maj)
+    list(GET _z_ver 1 _z_min)
+    set(_z_a_full "libz.a.${MICROKERNEL_ZLIB_VERSION}")
+    set(_z_a_minor "libz.a.${_z_maj}.${_z_min}")
+    set(_z_a_major "libz.a.${_z_maj}")
+    add_custom_command(TARGET z POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E rm -f
+                "${SYSROOT_DIR}/usr/lib/${_z_a_minor}"
+                "${SYSROOT_DIR}/usr/lib/${_z_a_major}"
+                "${SYSROOT_DIR}/usr/lib/libz.a"
+        COMMAND ${CMAKE_COMMAND} -E create_symlink "${_z_a_full}"
+                "${SYSROOT_DIR}/usr/lib/${_z_a_minor}"
+        COMMAND ${CMAKE_COMMAND} -E create_symlink "${_z_a_minor}"
+                "${SYSROOT_DIR}/usr/lib/${_z_a_major}"
+        COMMAND ${CMAKE_COMMAND} -E create_symlink "${_z_a_major}"
+                "${SYSROOT_DIR}/usr/lib/libz.a"
+        COMMENT "Stage 2: creating versioned libz.a symlink chain"
+        VERBATIM
     )
     target_link_libraries(z INTERFACE c)
     add_dependencies(z install_zlib_headers c)
 
     #--------------------------------------------------------------------------
-    # Shared libz.so.1 (-fPIC) beside static libz.a. Undefined libc references
-    # stay undefined at link time and resolve at load time from libc.so through
-    # /boot/ld.so (ADR_0059); linking against libc.so records DT_NEEDED libc.so.
+    # Shared libz.so.1.3.1 (-fPIC, SONAME libz.so.1) beside static libz.a.
     #--------------------------------------------------------------------------
-    set(ZLIB_SO_OUT ${CMAKE_BINARY_DIR}/libz.so.1)
+    set(ZLIB_SO_OUT "${CMAKE_BINARY_DIR}/libz.so.${MICROKERNEL_ZLIB_VERSION}")
     add_library(z_pic OBJECT ${ZLIB_SRCS})
     set(ZLIB_SO_CFLAGS ${ZLIB_CFLAGS})
     list(REMOVE_ITEM ZLIB_SO_CFLAGS -fno-pic -fno-pie)
@@ -151,27 +169,32 @@ if(MICROKERNEL_BUILD_ZLIB)
         VERBATIM
         COMMAND_EXPAND_LISTS
     )
-    add_custom_target(zlibso ALL DEPENDS ${ZLIB_SO_OUT})
+    microkernel_create_versioned_lib_symlinks(
+        "${CMAKE_BINARY_DIR}" "libz.so" "${MICROKERNEL_ZLIB_VERSION}"
+        _zlib_build_links
+    )
+    add_custom_target(zlibso ALL DEPENDS ${ZLIB_SO_OUT} ${_zlib_build_links})
+    set(_zlib_sys_so
+        "${SYSROOT_DIR}/usr/lib/libz.so.${MICROKERNEL_ZLIB_VERSION}"
+    )
     add_custom_command(
-        OUTPUT ${SYSROOT_DIR}/usr/lib/libz.so.1
+        OUTPUT "${_zlib_sys_so}"
+        COMMAND ${CMAKE_COMMAND} -E make_directory "${SYSROOT_DIR}/usr/lib"
         COMMAND ${CMAKE_COMMAND} -E copy_if_different
-                ${ZLIB_SO_OUT} ${SYSROOT_DIR}/usr/lib/libz.so.1
+                ${ZLIB_SO_OUT} "${_zlib_sys_so}"
         DEPENDS ${ZLIB_SO_OUT}
-        COMMENT "Stage 2: installing libz.so.1 into the sysroot"
+        COMMENT "Stage 2: installing libz.so.${MICROKERNEL_ZLIB_VERSION}"
         VERBATIM
     )
-    add_custom_command(
-        OUTPUT ${SYSROOT_DIR}/usr/lib/libz.so
-        COMMAND ${CMAKE_COMMAND} -E create_symlink libz.so.1
-                ${SYSROOT_DIR}/usr/lib/libz.so
-        DEPENDS ${SYSROOT_DIR}/usr/lib/libz.so.1
-        COMMENT "Stage 2: creating the libz.so symlink"
-        VERBATIM
+    microkernel_create_versioned_lib_symlinks(
+        "${SYSROOT_DIR}/usr/lib" "libz.so" "${MICROKERNEL_ZLIB_VERSION}"
+        _zlib_sys_links
     )
-    add_custom_target(zlibso_install DEPENDS
-        ${SYSROOT_DIR}/usr/lib/libz.so.1 ${SYSROOT_DIR}/usr/lib/libz.so)
-    add_dependencies(zlibso zlibso_install)
+    add_custom_target(zlibso_install
+        DEPENDS "${_zlib_sys_so}" ${_zlib_sys_links}
+    )
+    add_dependencies(zlibso z zlibso_install)
     set_property(GLOBAL APPEND PROPERTY MICROKERNEL_BOOT_MODULES
-        "libz.so.1=${ZLIB_SO_OUT}")
+        "libz.so.${_z_maj}=${ZLIB_SO_OUT}")
     set_property(GLOBAL APPEND PROPERTY MICROKERNEL_BOOT_DEPS zlibso)
 endif()

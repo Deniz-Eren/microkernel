@@ -11,7 +11,7 @@
 """Automated microkernel Ring 0 boundary gate (CNV_0007 / WDR_0010).
 
 Verifies that kernel/core/*.c modules, SYS_* syscalls in
-libc/include/sys/microkernel.h, and fields in struct __k_fd_entry match
+include/sys/microkernel.h, and fields in struct __k_fd_entry match
 tests/arch/microkernel_allowlist.json and cite accepted ADRs.
 """
 
@@ -24,8 +24,8 @@ import unittest
 _ROOT = Path(__file__).resolve().parents[2]
 _ALLOWLIST = Path(__file__).resolve().parent / "microkernel_allowlist.json"
 _KERNEL_CORE = _ROOT / "kernel" / "core"
-_MICROKERNEL_H = _ROOT / "libc" / "include" / "sys" / "microkernel.h"
-_FD_H = _ROOT / "libc" / "include" / "sys" / "fd.h"
+_MICROKERNEL_H = _ROOT / "include" / "sys" / "microkernel.h"
+_FD_H = _ROOT / "include" / "sys" / "fd.h"
 _ADR_DIR = _ROOT / "docs" / "30-architecture" / "adr"
 
 _SYS_RE = re.compile(r"^#define\s+(SYS_[A-Z0-9_]+)\s+(\d+)\b", re.MULTILINE)
@@ -39,7 +39,7 @@ _ARCH_IFDEF_RE = re.compile(
 )
 _SYS_DEBUG_LOG_ALLOWED = frozenset(
     {
-        "libc/include/sys/microkernel.h",
+        "include/sys/microkernel.h",
         "libc/ldso/ldso.c",
         "libc/src/syslog.c",
         "libc/src/tty.c",
@@ -138,7 +138,7 @@ class MicrokernelBoundaryTests(unittest.TestCase):
 
     def test_sys_debug_log_restricted_to_fallbacks(self) -> None:
         violations: list[str] = []
-        for sub in ("bin", "servers", "libc"):
+        for sub in ("include", "bin", "servers", "libc"):
             for path in sorted((_ROOT / sub).rglob("*")):
                 if path.suffix not in (".c", ".h") or not path.is_file():
                     continue
@@ -167,7 +167,7 @@ class MicrokernelBoundaryTests(unittest.TestCase):
 
     def test_no_arch_ifdefs_outside_arch_dirs(self) -> None:
         violations: list[str] = []
-        for sub in ("kernel", "libc", "servers", "bin", "tests"):
+        for sub in ("include", "kernel", "libc", "servers", "bin", "tests"):
             for path in sorted((_ROOT / sub).rglob("*")):
                 if path.suffix not in (".c", ".h", ".S") or not path.is_file():
                     continue

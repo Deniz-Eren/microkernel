@@ -96,10 +96,11 @@ SOFTWARE.
 
 ### LLVM and Clang
 * **Function:** C/ASM target compiler, linker (`ld.lld`), and executable tools.
-  The build makes a copy of Clang freestanding headers from the compiler
-  resource directory into `sysroot/usr/include` at build time. The container
-  image also builds LLVM `compiler-rt` (`14.0.6`) bare-metal builtins
-  (`libclang_rt.builtins-aarch64.a`) for `aarch64-unknown-none-elf`.
+  The build passes Clang freestanding headers via `-isystem` without copying
+  them into `sysroot/usr/include`. The container image also builds LLVM
+  `compiler-rt` (`14.0.6`) bare-metal builtins
+  (`libclang_rt.builtins-aarch64.a`) for `aarch64-unknown-none-elf`, which is
+  packaged in `microkernel-dev-arm64`.
 * **Source:** [llvm.org](https://llvm.org)
 * **License:** Apache License 2.0 with LLVM license clauses. Refer to the
   license texts in the LLVM repository:

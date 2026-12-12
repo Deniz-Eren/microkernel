@@ -1,0 +1,14 @@
+prefix=/usr
+sysroot=${prefix}/lib/microkernel/@MICROKERNEL_ARCH@/sysroot
+includedir=${sysroot}/usr/include
+libdir=${sysroot}/usr/lib
+target_triple=@MICROKERNEL_TARGET_TRIPLE@
+base_cflags=-target ${target_triple} -ffreestanding -nostdlib -fno-builtin
+abi_cflags=-fno-stack-protector -fno-asynchronous-unwind-tables
+arch_cflags=@MICROKERNEL_SDK_ARCH_CFLAGS_PC@
+
+Name: microkernel-@MICROKERNEL_ARCH@
+Description: Microkernel Ring 3 SDK (@MICROKERNEL_ARCH@)
+Version: @PROJECT_VERSION@
+Cflags: ${base_cflags} ${abi_cflags} ${arch_cflags} -isystem ${includedir}
+Libs: -L${libdir} -lc@MICROKERNEL_SDK_PC_BUILTINS@

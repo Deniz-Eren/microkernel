@@ -6,13 +6,14 @@ you know the core layout rules.
 
 ## Build Targets and Output Paths
 
-- Root `CMakeLists.txt` sets project options and delegates every stage to
-  modular CMake files:
+- Root `CMakeLists.txt` reads `config/PROJECT_VERSION`, sets project options,
+  and delegates every stage to modular CMake files:
   `cmake/{UserTargets,KernelTargets,Ports,BootImages}.cmake`,
   `libc/CMakeLists.txt` (`libc/ldso/CMakeLists.txt`), `servers/CMakeLists.txt`,
-  `bin/CMakeLists.txt`, `kernel/CMakeLists.txt`, and `tests/CMakeLists.txt`
-  (which delegates to `tests/kernel/`, `tests/boot/`, `tests/posix/`,
-  `tests/arch/`, `tests/coverage/`, `tests/hil/`, and each `tests/<suite>/`).
+  `bin/CMakeLists.txt`, `kernel/CMakeLists.txt`, `sdk/CMakeLists.txt`, and
+  `tests/CMakeLists.txt` (which delegates to `tests/kernel/`, `tests/boot/`,
+  `tests/posix/`, `tests/sdk/`, `tests/arch/`, `tests/coverage/`, `tests/hil/`,
+  and each `tests/<suite>/`).
 - `bin/CMakeLists.txt` compiles the shell (`sh`) and Ring 3 utilities with
   `microkernel_add_user_dynamic_executable`.
 - `cmake/Ports.cmake` includes `cmake/zlib.cmake`, `cmake/openssl.cmake`,
@@ -35,12 +36,16 @@ you know the core layout rules.
   - Boot archive and ISOs: `build/x86-64/boot.tar`,
     `build/x86-64/microkernel.iso` (production), and
     `build/x86-64/microkernel-test.iso` (Ring 0 verification)
-  - Dynamic linker and C library: `build/x86-64/ld.so`, `build/x86-64/libc.so`,
-    `build/x86-64/sysroot/usr/lib/libc.a`
-  - Shared port libraries: `build/x86-64/libz.so.1`,
-    `build/x86-64/openssl-build/libcrypto.so.3`,
-    `build/x86-64/openssl-build/libssl.so.3`, and the same names under
-    `build/arm64/`
+  - Dynamic linker and C library: `build/x86-64/ld.so`,
+    `build/x86-64/libc.so.<ver>` (with `.M.m`, `.M`, and `libc.so` symlinks),
+    `build/x86-64/sysroot/usr/lib/libc.a.<ver>` (with `.M.m`, `.M`, and `libc.a`
+    symlinks)
+  - Shared port libraries: versioned `libz.so.1.3.1`, `libcrypto.so.3.0.15`,
+    `libssl.so.3.0.15` (plus `.a` archives and minor/major/raw symlinks) under
+    `build/<arch>/sysroot/usr/lib/`
+  - Host Debian SDK packages (`./scripts/env.sh [--arch <arch>] package`):
+    `build/<arch>/packages/microkernel-dev-<arch>_<ver>_all.deb` and
+    `microkernel-ports-dev-<arch>_<ver>_all.deb` (`ADR_0067`)
   - Ring 3 test executables: `build/x86-64/tests/<name>/<name>` (for example
     `build/x86-64/tests/zlibtest/zlibtest`)
 
@@ -74,8 +79,8 @@ you know the core layout rules.
 ## Boot Archive, VFS, and Process Startup
 
 `boot.tar` stores flat leaf names with no directory prefixes (for example
-`ld.so`, `libc.so`, `sh`, `zlibtest`). The kernel and the Ring 3 VFS server see
-those entries through two separate paths:
+`ld.so`, `libc.so.0`, `sh`, `zlibtest`). The kernel and the Ring 3 VFS server
+see those entries through two separate paths:
 
 - **Kernel `execve` and boot spawn:** `find_bootfs_image()` in
   `kernel/core/proc.c` removes `/boot/` or `/bin/` prefixes and finds exact leaf
@@ -117,10 +122,10 @@ flowchart TD
   file redirection, and SSH PTYs work. Use `SYS_DEBUG_LOG` only for temporary
   debug lines (remove before commit) or fatal pre-VFS errors.
   `arch.microkernel_boundary` rejects `SYS_DEBUG_LOG` in `bin/` and `servers/`.
-- Syscall numbers (`SYS_*`) stay in `libc/include/sys/microkernel.h`.
+- Syscall numbers (`SYS_*`) stay in `include/sys/microkernel.h`.
 - Inline syscall wrappers (`__sys0` through `__sys5`) stay in
-  `libc/arch/x86-64/include/sys/arch/syscall.h`.
-- FD table operations (`FD_OP_*`, `FD_KIND_*`) stay in `libc/include/sys/fd.h`.
+  `include/arch/<arch>/sys/arch/syscall.h`.
+- FD table operations (`FD_OP_*`, `FD_KIND_*`) stay in `include/sys/fd.h`.
 
 ## User Virtual Memory and Fault Rules
 

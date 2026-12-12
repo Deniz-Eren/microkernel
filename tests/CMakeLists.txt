@@ -49,6 +49,7 @@ if(MICROKERNEL_BUILD_USERLAND)
     add_subdirectory(ext2test)
     add_subdirectory(smptest)
     add_subdirectory(posix)
+    add_subdirectory(sdk)
 endif()
 
 # usbtest owns both the Ring 3 usbtest binary (when userland is enabled) and the

@@ -89,10 +89,13 @@ Manual](docs/manual/index.md):
   OpenSSH (`sshd`, `ssh-keygen`) for the two targets. Refer to [Networking and
   OpenSSH](docs/manual/administration/networking-and-ssh.md) and [Third-Party
   Notices](docs/THIRD-PARTY-NOTICES.md).
-- **Ring 3 services and hardware drivers:** Native headers (`<sys/ipc.h>`,
-  `<sys/intr.h>`, `<sys/vm.h>`) let user-space servers record named `/dev/*`
-  endpoints and control hardware through `CAP_SYS_INTR` pulses, MMIO, and DMA.
-  Refer to [Device Drivers](docs/manual/drivers/index.md) and [System
+- **Ring 3 services and out-of-tree SDK:** Native headers under `include/`
+  (`<sys/ipc.h>`, `<sys/intr.h>`, `<sys/vm.h>`) let isolated Ring 3 servers
+  control hardware through `CAP_SYS_INTR` pulses, MMIO, and DMA. Host Debian SDK
+  packages (`microkernel-dev-<arch>_<ver>_all.deb`) let external developers
+  build standalone Ring 3 servers outside this repository. Refer to [Out-of-Tree
+  SDK Development](docs/manual/getting-started/sdk-development.md), [Device
+  Drivers](docs/manual/drivers/index.md), and [System
   Calls](docs/manual/programming/syscalls/index.md).
 
 ## Fast Start
@@ -109,6 +112,10 @@ the pinned container image from `Containerfile`.
 # Build Lean 4 formal proofs and HTML documentation
 ./scripts/env.sh formal
 ./scripts/env.sh docs
+
+# Build host-side Debian SDK packages (.deb) for out-of-tree Ring 3 development
+./scripts/env.sh package
+./scripts/env.sh --arch arm64 package
 
 # Do the full verification gate (format, text, STE, builds, QEMU, lint, CTest)
 ./scripts/build-agent.sh
@@ -231,13 +238,16 @@ Workspace Guide](formal/index.md), and the [Roadmap](docs/records/ROADMAP.md).
 
 ## Source Tree
 
+- `include/` — shared Ring 0/Ring 3 microkernel UAPI and server IPC headers
 - `kernel/` — Ring 0 freestanding C17 kernel (`arch/x86-64`, `arch/arm64`,
   `core/`)
-- `libc/` — freestanding C17 and POSIX.1-2024 `libc` (`libc.so`, `libc.a`) and
-  `/boot/ld.so`
+- `libc/` — freestanding C17 and POSIX.1-2024 `libc` (versioned `libc.so` and
+  `libc.a`) and `/boot/ld.so`
 - `servers/` — isolated Ring 3 servers (`sysproc`, `vfsserv`, `pipeserv`,
   `sockserv`, `ipcserv`, `ttyserv`, `rtcdrv`, `blkdrv`, `netserv`, `usbserv`)
 - `bin/` — Ring 3 command shell (`sh`) and POSIX.1-2024 XCU utilities
+- `sdk/` — host Debian SDK packager (`microkernel-dev-<arch>`), CMake toolchain,
+  `microkernel-<arch>-cc`, and standalone example server
 - `formal/` — Lean 4 workspace (`Common/`, `Canonical/`, `Design/`, needs and
   coverage exporters)
 - `tests/` — QEMU harnesses, Ring 0 and Ring 3 tests, POSIX checks, and boundary

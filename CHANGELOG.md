@@ -22,6 +22,16 @@ a Changelog](https://keepachangelog.com).
 
 ### Changed
 
+- Added `config/PROJECT_VERSION` as the single project version source across
+  root `CMakeLists.txt`, `docs/CMakeLists.txt`, `libc/src/utsname.c` (`uname
+  -r`), library versioning, and CPack filenames (`ADR_0067`, `TSK_0277`). Split
+  the 15 native microkernel ABI and Ring 3 server IPC headers (`sys/*.h`) plus
+  architecture ABI headers (`sys/arch/{cpu,syscall}.h`) into top-level
+  `include/`, removed Clang internal resource header copies from
+  `${SYSROOT_DIR}/usr/include`, and versioned all static and shared libraries
+  (`libc`, `libz`, `libcrypto`, `libssl`) as `<name>.<ext>.<M>.<m>.<p>` with
+  relative minor, major, and raw symbolic links (`libc.so` uses SONAME
+  `libc.so.<M>`).
 - Rewrote `README.md` into a concise, diagram-backed project overview that
   covers real-time, low-latency microkernel architecture, dual-architecture
   `x86-64` and `arm64` parity, Lean 4 and LLVM IR formal verification, the four
@@ -103,6 +113,17 @@ a Changelog](https://keepachangelog.com).
   constants in `<termios.h>` while tracking the output column under `OPOST`.
 ### Added
 
+- Added standalone host-side Debian SDK packaging (`sdk/`, `ADR_0067`,
+  `TSK_0277`) with `./scripts/env.sh [--arch <arch>] package` producing
+  versioned, co-installable `Architecture: all` installers
+  (`microkernel-dev-<arch>_<ver>_all.deb` with clean UAPI and `libc` headers,
+  `crt0.o`, versioned libraries, linker scripts, `arm64` bare-metal builtins,
+  relocatable `MicrokernelToolchain.cmake` and `MicrokernelConfig.cmake`,
+  `microkernel-<arch>-cc`, `pkg-config` metadata, standalone Ring 3 IPC server
+  example, and the user manual under `/usr/share/doc/microkernel-dev-<arch>/`,
+  plus optional `microkernel-ports-dev-<arch>_<ver>_all.deb` for `zlib` and
+  OpenSSL). Added CTest `sdk.deb_build` (`tests/sdk/test_deb_sdk.py`) and manual
+  page `docs/manual/getting-started/sdk-development.md`.
 - Added multi-layer formal verification coverage reporting (`formal.coverage`,
   `TSK_0276`) and a unified verification coverage guide
   (`docs/60-verification/coverage.md`). Added `formal/ExportCoverage.lean` to

@@ -32,8 +32,8 @@ include `<sys/microkernel.h>` ({need}`ARC_LIBC_0001`, {need}`SWR_LIBC_0002`).
 :refines: ARC_LIBC_0001
 :satisfies: SWR_LIBC_0002, SWR_LIBC_0003
 
-`libc/include/errno.h` and `libc/include/sys/errno.h` give POSIX.1-2024 `E*`
-error constants and thread-local `errno` ({need}`ARC_LIBC_0001`,
+`libc/include/errno.h` and `include/sys/errno.h` give POSIX.1-2024 `E*` error
+constants and thread-local `errno` ({need}`ARC_LIBC_0001`,
 {need}`SWR_LIBC_0002`, {need}`SWR_LIBC_0003`).
 ```
 

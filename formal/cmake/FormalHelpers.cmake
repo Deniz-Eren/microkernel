@@ -111,6 +111,8 @@ function(formal_finalize)
                 "-I${FORMAL_REPO_ROOT}/kernel"
                 "-I${FORMAL_REPO_ROOT}/kernel/include"
                 "-I${FORMAL_REPO_ROOT}/kernel/arch/arm64"
+                "-I${FORMAL_REPO_ROOT}/include"
+                "-I${FORMAL_REPO_ROOT}/include/arch/arm64"
                 "-I${FORMAL_REPO_ROOT}/libc/include"
                 "-I${FORMAL_REPO_ROOT}/libc/arch/arm64/include"
                 -isystem "${FORMAL_CLANG_RES_DIR}/include"

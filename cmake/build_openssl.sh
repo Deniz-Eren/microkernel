@@ -23,6 +23,7 @@ OPENSSL_TARGET="$8"
 OPENSSL_TARGET_PIC="$9"
 OPENSSL_TRIPLE="${10}"
 OPENSSL_ARCH_FLAGS="${11}"
+OPENSSL_VERSION="${12}"
 
 OPENSSL_NO_OPTS=(
     no-shared no-asm no-dso no-engine no-dynamic-engine
@@ -63,8 +64,8 @@ clang -O2 -ffreestanding -nostdlib -nostdinc -fno-builtin \
     -c "$OPENSSL_COMPAT/microkernel_compat.c" \
     -o "$OPENSSL_BLD/microkernel_compat.o"
 llvm-ar rcs libcrypto.a "$OPENSSL_BLD/microkernel_compat.o"
-cp -f libcrypto.a "$SYSROOT_DIR/usr/lib/libcrypto.a"
-cp -f libssl.a "$SYSROOT_DIR/usr/lib/libssl.a"
+cp -f libcrypto.a "$SYSROOT_DIR/usr/lib/libcrypto.a.${OPENSSL_VERSION}"
+cp -f libssl.a "$SYSROOT_DIR/usr/lib/libssl.a.${OPENSSL_VERSION}"
 
 # PIC pass: build a second archive set with -fPIC in a separate directory for
 # the shared libcrypto.so.3 and libssl.so.3 links. The static pass keeps non-PIC

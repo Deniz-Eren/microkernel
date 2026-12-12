@@ -22,6 +22,9 @@ from pathlib import Path
 
 _SYSROOT = Path("build/x86-64/sysroot")
 _BOOT_TAR = Path("build/x86-64/boot.tar")
+_ROOT = Path(__file__).resolve().parents[2]
+_PROJ_VER = (_ROOT / "config" / "PROJECT_VERSION").read_text().strip()
+_LIBC_SONAME = f"libc.so.{_PROJ_VER.split('.')[0]}"
 _ELF_MACHINE = "Advanced Micro Devices X86-64"
 _READELF = "llvm-readelf"
 
@@ -43,7 +46,7 @@ class OpensslPackagingTests(unittest.TestCase):
         self.assertIn("DYN (Shared object file)", out)
         self.assertIn(_ELF_MACHINE, out)
         self.assertIn("SONAME", out)
-        self.assertIn("Shared library: [libc.so]", out)
+        self.assertIn(f"Shared library: [{_LIBC_SONAME}]", out)
 
     def test_libssl_shared_elf_abi(self) -> None:
         libssl = _SYSROOT / "usr" / "lib" / "libssl.so.3"
@@ -57,16 +60,20 @@ class OpensslPackagingTests(unittest.TestCase):
         self.assertIn(_ELF_MACHINE, out)
         self.assertIn("SONAME", out)
         self.assertIn("Shared library: [libcrypto.so.3]", out)
-        self.assertIn("Shared library: [libc.so]", out)
+        self.assertIn(f"Shared library: [{_LIBC_SONAME}]", out)
 
     def test_sysroot_symlinks_and_boot_tar(self) -> None:
-        crypto_link = _SYSROOT / "usr" / "lib" / "libcrypto.so"
-        self.assertTrue(crypto_link.is_symlink(),
-                        f"missing symlink {crypto_link}")
-        self.assertEqual(crypto_link.readlink(), Path("libcrypto.so.3"))
-        ssl_link = _SYSROOT / "usr" / "lib" / "libssl.so"
-        self.assertTrue(ssl_link.is_symlink(), f"missing symlink {ssl_link}")
-        self.assertEqual(ssl_link.readlink(), Path("libssl.so.3"))
+        lib_dir = _SYSROOT / "usr" / "lib"
+        for stem in ("libcrypto", "libssl"):
+            for ext in ("so", "a"):
+                raw = lib_dir / f"{stem}.{ext}"
+                maj = lib_dir / f"{stem}.{ext}.3"
+                minor = lib_dir / f"{stem}.{ext}.3.0"
+                full = lib_dir / f"{stem}.{ext}.3.0.15"
+                self.assertTrue(full.is_file() and not full.is_symlink(), full)
+                self.assertEqual(raw.readlink(), Path(f"{stem}.{ext}.3"))
+                self.assertEqual(maj.readlink(), Path(f"{stem}.{ext}.3.0"))
+                self.assertEqual(minor.readlink(), Path(f"{stem}.{ext}.3.0.15"))
 
         self.assertTrue(_BOOT_TAR.is_file(), f"missing {_BOOT_TAR}")
         with tarfile.open(_BOOT_TAR, "r") as tf:

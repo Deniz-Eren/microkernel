@@ -972,6 +972,7 @@ paths. It also covers the `V1_chap08` environment variables, the closed `stdout`
 error path, and the default asynchronous signal behavior
 ({need}`SWR_LIBC_0067`).
 ```
+
 ```{ver} Test of the POSIX.1-2024 XCU true utility in QEMU
 :id: VER_LIBC_0066
 :status: active
@@ -1168,4 +1169,23 @@ The test checks that neither function changes a non-zero `errno` sentinel and
 that width classes agree with `iswprint`, `iswcntrl`, and `iswspace`. Gate 1
 (`tests/posix/test_headers.py`) checks `_XOPEN_SOURCE=800` visibility and strict
 `_POSIX_C_SOURCE=202405L` namespace hygiene ({need}`SWR_LIBC_0078`).
+```
+
+```{ver} End-to-end verification of microkernel-dev Debian SDK packages
+:id: VER_LIBC_0077
+:status: active
+:tags: integration
+:verifies: SWR_LIBC_0079
+
+CTest `sdk.deb_build` (`tests/sdk/test_deb_sdk.py`) runs `cpack -G DEB` on both
+`x86-64` and `arm64` and verifies `microkernel-dev-<arch>_<ver>_all.deb` and
+`microkernel-ports-dev-<arch>_<ver>_all.deb`. It checks Debian control metadata,
+zero Clang header leakage, zero port leakage in the core package, and manual
+installation under `/usr/share/doc/`. It also checks minor, major, and raw
+symbolic link chains across `libc`, `libz`, `libcrypto`, and `libssl`. It
+extracts the packages outside the repository and compiles static Ring 3 servers,
+dynamic executables, versioned shared libraries, and `zlib`/OpenSSL programs. It
+runs both CMake (`MicrokernelToolchain.cmake`) and `microkernel-<arch>-cc` and
+checks ELF machine, `PT_INTERP`, `DT_NEEDED`, `DT_SONAME`, and `W^X` segments
+({need}`SWR_LIBC_0079`).
 ```

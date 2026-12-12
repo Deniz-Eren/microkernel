@@ -431,13 +431,14 @@ libraries through `/dev/vfs`, find symbols in global scope, and obey W^X with
 :refines: ARC_LIBC_0001
 :satisfies: SWR_LIBC_0033
 
-The build makes a `-fPIC` shared `libc.so` with soname `libc.so` with static
-`libc.a`. It includes the shared library in the Ring 3 sysroot and boot image.
-It links dynamic executables against it with a `FILEHDR PHDRS` linker script.
-The weak `ldso_dlopen`, `ldso_dlsym`, `ldso_dlclose`, and `ldso_dladdr` exports
-of `/boot/ld.so` receive runtime `dlopen`, `dlsym`, `dlclose`, and `dladdr`
-calls from shared `libc.so` (ADR_0059) ({need}`ARC_LIBC_0001`,
-{need}`SWR_LIBC_0033`).
+The build makes a `-fPIC` shared `libc.so.<VERSION>` with soname
+`libc.so.<MAJOR>` and relative minor, major, and raw symbolic links beside
+versioned static `libc.a.<VERSION>` (`ADR_0067`). It includes the shared library
+in the Ring 3 sysroot and boot image. It links dynamic executables against it
+with a `FILEHDR PHDRS` linker script. The weak `ldso_dlopen`, `ldso_dlsym`,
+`ldso_dlclose`, and `ldso_dladdr` exports of `/boot/ld.so` receive runtime
+`dlopen`, `dlsym`, `dlclose`, and `dladdr` calls from shared `libc` (`ADR_0059`,
+`ADR_0067`) ({need}`ARC_LIBC_0001`, {need}`SWR_LIBC_0033`).
 ```
 
 ```{comp} Shared sysroot zlib build (libz.so.1)
@@ -573,4 +574,21 @@ the CJK Extension planes. Both `wcwidth` and `iswprint` reject Unicode
 noncharacters and line or paragraph separators. `libc/include/wchar.h` gates
 both declarations under `_XOPEN_SOURCE` or default visibility
 ({need}`ICD_LIBC_0012`, {need}`SWR_LIBC_0078`).
+```
+
+```{comp} Standalone microkernel-dev Debian SDK packager and toolchain
+:id: COMP_LIBC_0042
+:status: active
+:refines: ARC_LIBC_0001
+:satisfies: SWR_LIBC_0079
+
+`sdk/CMakeLists.txt` configures CPack `DEB` component packaging for
+`microkernel-dev-<arch>_<ver>_all.deb` and optional
+`microkernel-ports-dev-<arch>_<ver>_all.deb`. It installs clean `include/` and
+`libc` headers, `crt0.o`, versioned `libc.a` and `libc.so` with symbolic link
+chains, linker scripts, and `arm64` bare-metal builtins. It also installs
+relocatable `MicrokernelToolchain.cmake` and `MicrokernelConfig.cmake`,
+`microkernel-<arch>-cc`, `pkg-config` files, a standalone Ring 3 echo-server
+example, and the user manual under `/usr/share/doc/microkernel-dev-<arch>/`
+({need}`ARC_LIBC_0001`, {need}`SWR_LIBC_0079`).
 ```

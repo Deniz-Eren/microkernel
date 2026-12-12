@@ -42,12 +42,14 @@ only the summary and errors.
 
 Each step gives its output to the next step:
 
-1. **Headers.** CMake puts copies of the public headers from `libc/include/` and
-   the Clang freestanding headers into `build/<arch>/sysroot/usr/include`.
-2. **C library.** Clang compiles `libc` into
-   `build/<arch>/sysroot/usr/lib/libc.a` and `build/<arch>/libc.so`, compiles
-   `crt0.S` into `build/<arch>/sysroot/usr/lib/crt0.o`, and compiles
-   `/boot/ld.so`.
+1. **Headers.** CMake installs public UAPI headers from `include/` and C17 /
+   POSIX.1-2024 headers from `libc/include/` into
+   `build/<arch>/sysroot/usr/include` (Clang freestanding headers are passed via
+   `-isystem` at compile time, never copied into the sysroot).
+2. **C library.** Clang compiles `libc` into versioned
+   `build/<arch>/sysroot/usr/lib/libc.a.<ver>` and `build/<arch>/libc.so.<ver>`
+   (with minor, major, and raw symlinks), compiles `crt0.S` into
+   `build/<arch>/sysroot/usr/lib/crt0.o`, and compiles `/boot/ld.so`.
 3. **User executables.** Ring 3 utilities and dynamic tests link dynamically to
    `libc.so` through `microkernel_add_user_dynamic_executable` and `/boot/ld.so`
    (early Ring 3 servers link statically with

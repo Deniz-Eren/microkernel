@@ -8,7 +8,14 @@
 #
 
 cmake_minimum_required(VERSION 3.20)
-project(microkernel C ASM)
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
+    "${CMAKE_CURRENT_SOURCE_DIR}/config/PROJECT_VERSION"
+)
+file(STRINGS "${CMAKE_CURRENT_SOURCE_DIR}/config/PROJECT_VERSION"
+    MICROKERNEL_PROJECT_VERSION LIMIT_COUNT 1
+)
+string(STRIP "${MICROKERNEL_PROJECT_VERSION}" MICROKERNEL_PROJECT_VERSION)
+project(microkernel VERSION "${MICROKERNEL_PROJECT_VERSION}" LANGUAGES C ASM)
 
 if(NOT CMAKE_BUILD_TYPE)
     set(CMAKE_BUILD_TYPE Release CACHE STRING "" FORCE)
@@ -79,6 +86,10 @@ execute_process(
     OUTPUT_VARIABLE CLANG_RESOURCE_DIR
     OUTPUT_STRIP_TRAILING_WHITESPACE
 )
+# Because -nostdinc disables Clang's implicit search paths, clear CMake's
+# implicit include list so target_include_directories(...
+# ${CLANG_RESOURCE_DIR}/include) is never stripped at generation time.
+set(CMAKE_C_IMPLICIT_INCLUDE_DIRECTORIES "")
 
 find_package(Python3 REQUIRED COMPONENTS Interpreter)
 
@@ -123,6 +134,12 @@ add_subdirectory(tests)
 
 # Packaging: boot.tar bootfs archive and x86-64 bootable ISOs.
 include("${CMAKE_SOURCE_DIR}/cmake/BootImages.cmake")
+
+# Standalone Debian SDK packaging (microkernel-dev-<arch> and ports, ADR_0067).
+if(MICROKERNEL_BUILD_USERLAND AND NOT MICROKERNEL_COVERAGE)
+    add_subdirectory(sdk)
+    include(CPack)
+endif()
 
 if(MICROKERNEL_BUILD_DOCS AND NOT MICROKERNEL_COVERAGE)
     add_subdirectory(docs)

@@ -9,11 +9,11 @@ interrupt events, and name-service interfaces.
 :refines: ARC_IPC_0001
 :satisfies: SWR_IPC_0001, SWR_IPC_0002, SWR_IPC_0003, SWR_IPC_0006
 
-`libc/include/sys/ipc.h` gives `CreateChannel`, `DestroyChannel`,
-`OpenConnection`, `CloseConnection`, `SendMsg`, `ReceiveMsg`, `ReplyMsg`,
-`ReadMsgV`, `WriteMsgV`, `SendPulse`, `ipc_iov_t`, and the `sysproc` name
-protocol ({need}`ARC_IPC_0001`, {need}`SWR_IPC_0001`, {need}`SWR_IPC_0002`,
-{need}`SWR_IPC_0003`, {need}`SWR_IPC_0006`).
+`include/sys/ipc.h` gives `CreateChannel`, `DestroyChannel`, `OpenConnection`,
+`CloseConnection`, `SendMsg`, `ReceiveMsg`, `ReplyMsg`, `ReadMsgV`, `WriteMsgV`,
+`SendPulse`, `ipc_iov_t`, and the `sysproc` name protocol ({need}`ARC_IPC_0001`,
+{need}`SWR_IPC_0001`, {need}`SWR_IPC_0002`, {need}`SWR_IPC_0003`,
+{need}`SWR_IPC_0006`).
 ```
 
 ```{icd} Interrupt event, IOPL, MMIO, DMA, PCI, and Ring 3 port I/O interface
@@ -22,10 +22,10 @@ protocol ({need}`ARC_IPC_0001`, {need}`SWR_IPC_0001`, {need}`SWR_IPC_0002`,
 :refines: ARC_IPC_0001
 :satisfies: SWR_IPC_0006, SWR_IPC_0010
 
-`libc/include/sys/intr.h` and `kernel/include/kernel/intr.h` give
-`CAP_SYS_INTR`, `PULSE_CODE_IRQ`, `AttachIntrEvent`, `IntrUnmask`, `IOPLSet`,
-`VMMapMMIO`, `DMAAlloc`, `PCIConfigRead32`/`PCIConfigWrite32`, and Ring 3 port
-I/O helpers ({need}`ARC_IPC_0001`, {need}`SWR_IPC_0006`, {need}`SWR_IPC_0010`).
+`include/sys/intr.h` and `kernel/include/kernel/intr.h` give `CAP_SYS_INTR`,
+`PULSE_CODE_IRQ`, `AttachIntrEvent`, `IntrUnmask`, `IOPLSet`, `VMMapMMIO`,
+`DMAAlloc`, `PCIConfigRead32`/`PCIConfigWrite32`, and Ring 3 port I/O helpers
+({need}`ARC_IPC_0001`, {need}`SWR_IPC_0006`, {need}`SWR_IPC_0010`).
 ```
 
 ```{icd} Kernel FD table ABI and Ring 3 /dev/pipe protocol
@@ -34,7 +34,7 @@ I/O helpers ({need}`ARC_IPC_0001`, {need}`SWR_IPC_0006`, {need}`SWR_IPC_0010`).
 :refines: ARC_IPC_0001
 :satisfies: SWR_IPC_0004
 
-`libc/include/sys/fd.h` gives `SYS_FD_OP` descriptor operations,
+`include/sys/fd.h` gives `SYS_FD_OP` descriptor operations,
 `PULSE_CODE_FD_CLOSE`, and the `/dev/pipe` Ring 3 IPC message structures
 ({need}`ARC_IPC_0001`, {need}`SWR_IPC_0004`).
 ```
@@ -83,8 +83,8 @@ does not include `<sys/microkernel.h>` ({need}`ARC_IPC_0001`,
 :refines: ARC_IPC_0001
 :satisfies: SWR_IPC_0007
 
-`libc/include/sys/vfs.h` gives `VFS_OP_*`, `vfs_stat_t`, `vfs_req_t`, and
-`vfs_rep_t` message structures in `IPC_MSG_MAX` for Ring 3 `/dev/vfs` IPC
+`include/sys/vfs.h` gives `VFS_OP_*`, `vfs_stat_t`, `vfs_req_t`, and `vfs_rep_t`
+message structures in `IPC_MSG_MAX` for Ring 3 `/dev/vfs` IPC
 ({need}`ARC_IPC_0001`, {need}`SWR_IPC_0007`).
 ```
 
@@ -119,7 +119,7 @@ does not include `<sys/microkernel.h>` ({need}`ARC_IPC_0001`,
 :refines: ARC_IPC_0001
 :satisfies: SWR_IPC_0008
 
-`libc/include/sys/tty.h` gives `TTY_OP_*`, `tty_req_t`, and `tty_rep_t` message
+`include/sys/tty.h` gives `TTY_OP_*`, `tty_req_t`, and `tty_rep_t` message
 structures in `IPC_MSG_MAX` for Ring 3 `/dev/tty` IPC ({need}`ARC_IPC_0001`,
 {need}`SWR_IPC_0008`).
 ```
@@ -143,7 +143,7 @@ and `cf*speed`. It does not include `<sys/microkernel.h>` ({need}`ARC_IPC_0001`,
 :refines: ARC_IPC_0001
 :satisfies: SWR_IPC_0009
 
-`libc/include/sys/sock.h` gives `SOCK_OP_*`, `sock_req_t`, `sock_rep_t`, and
+`include/sys/sock.h` gives `SOCK_OP_*`, `sock_req_t`, `sock_rep_t`, and
 `sock_poll_*` structures in `IPC_MSG_MAX` for Ring 3 `/dev/sock` IPC
 ({need}`ARC_IPC_0001`, {need}`SWR_IPC_0009`).
 ```
@@ -181,7 +181,7 @@ include `<sys/microkernel.h>` ({need}`ARC_IPC_0001`, {need}`SWR_DOCS_0004`).
 :refines: ARC_IPC_0001
 :satisfies: SWR_IPC_0010
 
-`libc/include/sys/blk.h` gives `BLK_SECTOR_SIZE` (`512`), `BLK_MAX_SECTORS`,
+`include/sys/blk.h` gives `BLK_SECTOR_SIZE` (`512`), `BLK_MAX_SECTORS`,
 `BLK_OP_INFO`, `BLK_OP_READ`, `BLK_OP_WRITE`, `BLK_OP_FLUSH`, `blk_req_t`, and
 `blk_rep_t` (with `flush_count`) for Ring 3 `/dev/blk` IPC
 ({need}`ARC_IPC_0001`, {need}`SWR_IPC_0010`).
@@ -194,7 +194,7 @@ include `<sys/microkernel.h>` ({need}`ARC_IPC_0001`, {need}`SWR_DOCS_0004`).
 :refines: ARC_IPC_0001
 :satisfies: SWR_IPC_0012
 
-`libc/include/sys/vfs.h` gives `VFS_OP_CHMOD` through `VFS_OP_FSYNC` (plus
+`include/sys/vfs.h` gives `VFS_OP_CHMOD` through `VFS_OP_FSYNC` (plus
 `VFS_OP_STATS` flush count) and `vfs_statvfs_t`. `libc/include/sys/statvfs.h`,
 `sys/stat.h`, `unistd.h`, `dirent.h`, `stdio.h`, and `stdlib.h` give
 POSIX.1-2024 Base permissions, links, FIFOs, offset I/O, `posix_getdents`,
@@ -207,9 +207,9 @@ POSIX.1-2024 Base permissions, links, FIFOs, offset I/O, `posix_getdents`,
 :refines: ARC_IPC_0001
 :satisfies: SWR_IPC_0013
 
-`libc/include/sys/net.h` gives `NET_OP_INFO`, `NET_OP_ARP_RESOLVE`,
-`NET_OP_PING`, `NET_OP_SOCK_*`, `NET_OP_STATS`, `net_addr_t`, `net_info_t`,
-`net_req_t`, and `net_rep_t` for Ring 3 `/dev/net` IPC ({need}`ARC_IPC_0001`,
+`include/sys/net.h` gives `NET_OP_INFO`, `NET_OP_ARP_RESOLVE`, `NET_OP_PING`,
+`NET_OP_SOCK_*`, `NET_OP_STATS`, `net_addr_t`, `net_info_t`, `net_req_t`, and
+`net_rep_t` for Ring 3 `/dev/net` IPC ({need}`ARC_IPC_0001`,
 {need}`SWR_IPC_0013`).
 ```
 

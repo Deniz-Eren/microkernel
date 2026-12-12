@@ -58,6 +58,7 @@ For `arm64` QEMU `-M raspi4b` tests, run:
 
 ## See Also
 
+- [Out-of-Tree SDK Development](sdk-development.md)
 - [Programming Guide](../programming/index.md)
 - [Dynamic Linking and Shared Libraries](../architecture/dynamic-linking.md)
 - [ldd](../utilities/ldd.md)

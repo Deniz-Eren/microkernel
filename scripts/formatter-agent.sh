@@ -18,9 +18,10 @@ FIX=0
 [ "${1:-}" = "--fix" ] && FIX=1
 
 MODE="$( [ "$FIX" -eq 1 ] && echo fix || echo check )"
-echo "==> format ($MODE): kernel libc servers bin tests"
+echo "==> format ($MODE): include kernel libc servers bin sdk tests"
 
-FIND_CMD="find kernel libc servers bin tests \( -name '*.c' -o -name '*.h' \)"
+FIND_CMD="find include kernel libc servers bin sdk tests"
+FIND_CMD="$FIND_CMD \( -name '*.c' -o -name '*.h' \)"
 if [ "$FIX" -eq 1 ]; then
     exec "$ENV" bash -c \
         "$FIND_CMD -print0 | xargs -0 -r clang-format --style=file -i"

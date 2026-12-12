@@ -22,7 +22,7 @@ The Ring 3 VFS server (`vfsserv`) mounts these standard directories at boot:
 
 | Directory | Contents |
 | --- | --- |
-| `/boot` | Flat binaries from `boot.tar` (`ld.so`, `libc.so`, `sh`, servers) |
+| `/boot` | Flat binaries from `boot.tar` (`ld.so`, `libc.so.<major>`, `sh`) |
 | `/bin` | Symbolic link to `/boot` |
 | `/usr/bin` | Utility symlinks (`ldd`, `getent`, `tar`, `zdump`, `tzselect`) |
 | `/usr/sbin` | System tool symlinks (`ldconfig`, `zic`) |

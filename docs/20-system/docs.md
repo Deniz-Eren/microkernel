@@ -83,9 +83,9 @@ text reports, but default builds must stay without coverage code
 :traces: ADR_0002, WDR_0010
 
 The test harness must examine each `kernel/core/*.c` module, each `SYS_*`
-syscall in `libc/include/sys/microkernel.h`, and each `struct __k_fd_entry`
-field against `tests/arch/microkernel_allowlist.json`. Each named `ADR_` must
-have the status `accepted` ({need}`SYS_DOCS_0001`).
+syscall in `include/sys/microkernel.h`, and each `struct __k_fd_entry` field
+against `tests/arch/microkernel_allowlist.json`. Each named `ADR_` must have the
+status `accepted` ({need}`SYS_DOCS_0001`).
 ```
 
 ```{swr} Provide and check the exportable user and developer manual

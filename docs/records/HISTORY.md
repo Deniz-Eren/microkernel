@@ -21,6 +21,31 @@ initial IDs or links.
 :columns: id; title; status; traces as "Traces to"; traces_back as "Traced by"
 ```
 
+### TSK_0277 — UAPI `include/` split, versioned libs, and `microkernel-dev` SDK
+
+```{task} UAPI include/ split, versioned libs, and microkernel-dev Debian SDK
+:id: TSK_0277
+:status: done
+:traces: ADR_0067, ADR_0024, ADR_0059, SYS_LIBC_0001
+
+Read the project version from `config/PROJECT_VERSION` across root CMake,
+`docs/CMakeLists.txt`, `libc/src/utsname.c`, and CPack. Split the 15 native ABI
+and server IPC headers plus `sys/arch/{cpu,syscall}.h` into top-level
+`include/`. Remove the Clang internal header copy from
+`${SYSROOT_DIR}/usr/include`. Version all built static and shared libraries
+(`libc`, `libz`, `libcrypto`, `libssl`, and versioned user shared libraries) as
+`<name>.<ext>.<M>.<m>.<p>` with relative minor, major, and raw symlinks
+(`libc.so` uses SONAME `libc.so.<M>`). Add `sdk/` CMake/CPack rules producing
+per-target `Architecture: all` Debian installers
+(`microkernel-dev-<arch>_<ver>_all.deb` with core SDK, CMake toolchain/config,
+`microkernel-<arch>-cc`, `pkg-config`, standalone Ring 3 server example, and
+user's manual under `/usr/share/doc/`, plus optional
+`microkernel-ports-dev-<arch>_<ver>_all.deb` for `zlib` and OpenSSL). Verify
+`.deb` contents, zero Clang-header leakage, versioned symlink chains, and
+out-of-tree Ring 3 server builds on `x86-64` and `arm64` in CTest
+({need}`ADR_0067`).
+```
+
 ### TSK_0276 — Implement multi-layer formal coverage and unified coverage docs
 
 ```{task} Implement multi-layer formal coverage and unified coverage docs

@@ -1,0 +1,198 @@
+#!/usr/bin/env bash
+##
+# @file     microkernel-cc.in
+# @brief    Relocatable Clang and LLD wrapper for Microkernel Ring 3 builds
+#
+# @copyright
+# Copyright (c) 2026 Deniz Eren <deniz.eren@outlook.com>
+# SPDX-License-Identifier: MIT
+#
+
+set -euo pipefail
+
+ARCH="@MICROKERNEL_ARCH@"
+TRIPLE="@MICROKERNEL_TARGET_TRIPLE@"
+ARCH_CFLAGS=(@MICROKERNEL_SDK_ARCH_CFLAGS_SH@)
+PAGE_SIZE_FLAG="@MICROKERNEL_SDK_PAGE_SIZE_FLAG@"
+BUILTINS_NAME="@MICROKERNEL_SDK_BUILTINS_NAME@"
+
+SCRIPT_PATH="$(readlink -f "$0")"
+PREFIX="$(cd "$(dirname "$SCRIPT_PATH")/.." && pwd)"
+SYSROOT="$PREFIX/lib/microkernel/$ARCH/sysroot"
+INCDIR="$SYSROOT/usr/include"
+LIBDIR="$SYSROOT/usr/lib"
+CLANG_RES="$(clang -print-resource-dir)"
+
+need_arg() {
+    if [ "$1" -lt 2 ]; then
+        echo "microkernel-${ARCH}-cc: missing argument for $2" >&2
+        exit 2
+    fi
+}
+
+MODE="static"
+COMPILE_ONLY=0
+OUTPUT=""
+SONAME=""
+CC_ARGS=()
+SOURCES=()
+LINK_ITEMS=()
+SRC_IDX=0
+
+while [ "$#" -gt 0 ]; do
+    case "$1" in
+        --static|-static)
+            MODE="static"
+            shift
+            ;;
+        --dynamic)
+            MODE="dynamic"
+            shift
+            ;;
+        --shared|-shared)
+            MODE="shared"
+            shift
+            ;;
+        -soname)
+            need_arg "$#" "$1"
+            SONAME="$2"
+            shift 2
+            ;;
+        -c|-E|-S|-M|-MM|-fsyntax-only)
+            COMPILE_ONLY=1
+            CC_ARGS+=("$1")
+            shift
+            ;;
+        -v|--version|-dumpversion|-dumpmachine|-print-*)
+            COMPILE_ONLY=1
+            CC_ARGS+=("$1")
+            shift
+            ;;
+        -o)
+            need_arg "$#" "$1"
+            OUTPUT="$2"
+            shift 2
+            ;;
+        -o*)
+            OUTPUT="${1#-o}"
+            shift
+            ;;
+        -L|-l)
+            need_arg "$#" "$1"
+            LINK_ITEMS+=("$1" "$2")
+            shift 2
+            ;;
+        -L*|-l*|-Wl,*)
+            if [[ "$1" == -Wl,* ]]; then
+                IFS=',' read -r -a _wl <<< "${1#-Wl,}"
+                LINK_ITEMS+=("${_wl[@]}")
+            else
+                LINK_ITEMS+=("$1")
+            fi
+            shift
+            ;;
+        -I|-D|-U|-isystem|-include|-MF|-MT|-MQ)
+            need_arg "$#" "$1"
+            CC_ARGS+=("$1" "$2")
+            shift 2
+            ;;
+        -*)
+            CC_ARGS+=("$1")
+            shift
+            ;;
+        *.c|*.S|*.s)
+            SOURCES+=("$1")
+            LINK_ITEMS+=("__MK_OBJ_${SRC_IDX}__")
+            SRC_IDX=$((SRC_IDX + 1))
+            shift
+            ;;
+        *.o|*.a|*.a.*|*.so|*.so.*)
+            LINK_ITEMS+=("$1")
+            shift
+            ;;
+        *)
+            CC_ARGS+=("$1")
+            shift
+            ;;
+    esac
+done
+
+BASE_CFLAGS=(
+    -target "$TRIPLE"
+    -ffreestanding
+    -nostdlib
+    -nostdinc
+    -fno-builtin
+    -fno-stack-protector
+    -fno-asynchronous-unwind-tables
+    "${ARCH_CFLAGS[@]}"
+    -isystem "$INCDIR"
+    -isystem "$CLANG_RES/include"
+)
+
+if [ "$MODE" = "static" ]; then
+    BASE_CFLAGS+=(-fno-pic -fno-pie)
+else
+    BASE_CFLAGS+=(-fPIC)
+fi
+
+if [ "$COMPILE_ONLY" -eq 1 ]; then
+    OUT_FLAGS=()
+    [ -n "$OUTPUT" ] && OUT_FLAGS=(-o "$OUTPUT")
+    exec clang "${BASE_CFLAGS[@]}" "${CC_ARGS[@]}" "${SOURCES[@]}" \
+        "${OUT_FLAGS[@]}"
+fi
+
+if [ "${#SOURCES[@]}" -eq 0 ] && [ "${#LINK_ITEMS[@]}" -eq 0 ]; then
+    echo "microkernel-${ARCH}-cc: no input files" >&2
+    exit 1
+fi
+
+TMPDIR="$(mktemp -d)"
+trap 'rm -rf "$TMPDIR"' EXIT
+
+idx=0
+for src in "${SOURCES[@]}"; do
+    obj="$TMPDIR/obj_${idx}.o"
+    clang "${BASE_CFLAGS[@]}" "${CC_ARGS[@]}" -c "$src" -o "$obj"
+    idx=$((idx + 1))
+done
+
+RESOLVED_LINK=()
+for item in "${LINK_ITEMS[@]}"; do
+    if [[ "$item" == __MK_OBJ_*__ ]]; then
+        n="${item#__MK_OBJ_}"
+        n="${n%__}"
+        RESOLVED_LINK+=("$TMPDIR/obj_${n}.o")
+    else
+        RESOLVED_LINK+=("$item")
+    fi
+done
+
+[ -n "$OUTPUT" ] || OUTPUT="a.out"
+
+EXTRA_LD=()
+[ -n "$PAGE_SIZE_FLAG" ] && EXTRA_LD+=("$PAGE_SIZE_FLAG")
+
+BUILTINS_ARGS=()
+if [ -n "$BUILTINS_NAME" ] && [ -f "$LIBDIR/$BUILTINS_NAME" ]; then
+    BUILTINS_ARGS=("$LIBDIR/$BUILTINS_NAME")
+fi
+
+if [ "$MODE" = "shared" ]; then
+    [ -n "$SONAME" ] || SONAME="$(basename "$OUTPUT")"
+    ld.lld -shared -soname "$SONAME" -z separate-code --hash-style=both \
+        --build-id=none "${EXTRA_LD[@]}" -L "$LIBDIR" \
+        "${RESOLVED_LINK[@]}" "$LIBDIR/libc.so" "${BUILTINS_ARGS[@]}" \
+        -o "$OUTPUT"
+elif [ "$MODE" = "dynamic" ]; then
+    ld.lld -pie --dynamic-linker=/boot/ld.so --export-dynamic \
+        -T "$LIBDIR/user-dyn.ld" --build-id=none "${EXTRA_LD[@]}" \
+        -L "$LIBDIR" "$LIBDIR/crt0.o" "${RESOLVED_LINK[@]}" \
+        "$LIBDIR/libc.so" "${BUILTINS_ARGS[@]}" -o "$OUTPUT"
+else
+    ld.lld -static --no-pie -T "$LIBDIR/user.ld" -z noseparate-code \
+        --build-id=none "${EXTRA_LD[@]}" -L "$LIBDIR" "$LIBDIR/crt0.o" \
+        "${RESOLVED_LINK[@]}" "$LIBDIR/libc.a" "${BUILTINS_ARGS[@]}" \
+        -o "$OUTPUT"
+fi

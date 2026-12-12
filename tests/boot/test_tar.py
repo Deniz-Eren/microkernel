@@ -22,6 +22,9 @@ from pathlib import Path
 
 _SYSROOT = Path("build/x86-64/sysroot")
 _BOOT_TAR = Path("build/x86-64/boot.tar")
+_ROOT = Path(__file__).resolve().parents[2]
+_PROJ_VER = (_ROOT / "config" / "PROJECT_VERSION").read_text().strip()
+_LIBC_SONAME = f"libc.so.{_PROJ_VER.split('.')[0]}"
 _ELF_MACHINE = "Advanced Micro Devices X86-64"
 _READELF = "llvm-readelf"
 
@@ -43,7 +46,7 @@ class TarPackagingTests(unittest.TestCase):
         self.assertIn(_ELF_MACHINE, out)
         self.assertIn("PIE", out)
         self.assertIn("/boot/ld.so", out)
-        self.assertIn("Shared library: [libc.so]", out)
+        self.assertIn(f"Shared library: [{_LIBC_SONAME}]", out)
         self.assertIn("Shared library: [libz.so.1]", out)
 
     def test_boot_tar_entries(self) -> None:

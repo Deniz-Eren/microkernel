@@ -28,6 +28,8 @@ import time
 import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
+_PROJ_VER = (ROOT / "config" / "PROJECT_VERSION").read_text().strip()
+_LIBC_SONAME = f"libc.so.{_PROJ_VER.split('.')[0]}"
 _BUILD = ROOT / "build" / "x86-64"
 _ARCH = "x86-64"
 
@@ -406,7 +408,9 @@ class SshdEndToEndTests(unittest.TestCase):
                 self.assertIn(
                     "libz.so.1 => /boot/libz.so.1 (0x", r_ed.stdout
                 )
-                self.assertIn("libc.so => /boot/libc.so (0x", r_ed.stdout)
+                self.assertIn(
+                    f"{_LIBC_SONAME} => /boot/{_LIBC_SONAME} (0x", r_ed.stdout
+                )
 
                 # 2. RSA host + client key auth with OpenSSL AES-128-GCM cipher.
                 r_rsa = _run_ssh_step(

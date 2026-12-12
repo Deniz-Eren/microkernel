@@ -293,21 +293,23 @@ int main(void) {
         printf("[FAIL] lddtest mkdir /tmp/ldcfgtest errno=%d\n", errno);
         return 1;
     }
-    if (copy_file("/boot/libc.so", "/tmp/ldcfgtest/libc.so.1") != 0) {
-        printf("[FAIL] lddtest copy libc.so failed\n");
+    if (copy_file("/boot/" MICROKERNEL_LIBC_SONAME,
+                  "/tmp/ldcfgtest/libc.so." MICROKERNEL_VERSION) != 0) {
+        printf("[FAIL] lddtest copy libc failed\n");
         return 1;
     }
     if (run_capture_pipe("/boot/ldconfig", ldconfig_tmp_args, no_env, out,
                          sizeof(out)) != 0 ||
         expect_substr("ldconfig tmp", out, "created 1 symlinks") != 0) {
-        (void)unlink("/tmp/ldcfgtest/libc.so");
-        (void)unlink("/tmp/ldcfgtest/libc.so.1");
+        (void)unlink("/tmp/ldcfgtest/" MICROKERNEL_LIBC_SONAME);
+        (void)unlink("/tmp/ldcfgtest/libc.so." MICROKERNEL_VERSION);
         (void)rmdir("/tmp/ldcfgtest");
         return 1;
     }
-    int link_ok = check_link("/tmp/ldcfgtest/libc.so", "libc.so.1");
-    (void)unlink("/tmp/ldcfgtest/libc.so");
-    (void)unlink("/tmp/ldcfgtest/libc.so.1");
+    int link_ok = check_link("/tmp/ldcfgtest/" MICROKERNEL_LIBC_SONAME,
+                             "libc.so." MICROKERNEL_VERSION);
+    (void)unlink("/tmp/ldcfgtest/" MICROKERNEL_LIBC_SONAME);
+    (void)unlink("/tmp/ldcfgtest/libc.so." MICROKERNEL_VERSION);
     (void)rmdir("/tmp/ldcfgtest");
     if (link_ok != 0) {
         return 1;

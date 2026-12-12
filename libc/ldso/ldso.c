@@ -1946,16 +1946,19 @@ void ldso_main(long *stack) {
                           (argc > 0 && argv[0]) ? argv[0] : "main");
     }
 
-    /* A dynamic executable that depends on libc.so runs its DT_INIT and
-     * DT_INIT_ARRAY inside __libc_start_main after libc TLS setup, matching the
-     * static crt0 handoff. Freestanding dynamic executables get their
-     * constructors run here (see ADR_0059). */
+    /* A dynamic executable that depends on libc.so (or versioned libc.so.N)
+     * runs its DT_INIT and DT_INIT_ARRAY inside __libc_start_main after libc
+     * TLS setup, matching the static crt0 handoff. Freestanding dynamic
+     * executables get their constructors run here (see ADR_0059, ADR_0067). */
     int main_needs_libc = 0;
     for (size_t i = 0u; i < mdi.n_needed; i++) {
-        if ((size_t)mdi.needed_offs[i] < mdi.strsz &&
-            ldso_streq(g_main.strtab + mdi.needed_offs[i], "libc.so")) {
-            main_needs_libc = 1;
-            break;
+        if ((size_t)mdi.needed_offs[i] < mdi.strsz) {
+            const char *needed = g_main.strtab + mdi.needed_offs[i];
+            if (ldso_streq(needed, "libc.so") ||
+                ldso_strneq(needed, "libc.so.", 8u)) {
+                main_needs_libc = 1;
+                break;
+            }
         }
     }
 

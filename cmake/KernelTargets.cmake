@@ -20,13 +20,16 @@ set(KERNEL_CFLAGS
     -Wall
     -Wextra
     -Werror
-    -isystem ${SYSROOT_DIR}/usr/include
+    "SHELL:-isystem ${SYSROOT_DIR}/usr/include"
+    "SHELL:-isystem ${CLANG_RESOURCE_DIR}/include"
 )
 
 set(KERNEL_COMMON_INCLUDES
     ${CMAKE_SOURCE_DIR}/kernel
     ${CMAKE_SOURCE_DIR}/kernel/include
     ${CMAKE_SOURCE_DIR}/kernel/arch/${MICROKERNEL_ARCH}
+    ${CMAKE_SOURCE_DIR}/include
+    ${CMAKE_SOURCE_DIR}/include/arch/${MICROKERNEL_ARCH}
     ${CMAKE_SOURCE_DIR}/libc/include
     ${CMAKE_SOURCE_DIR}/libc/arch/${MICROKERNEL_ARCH}/include
 )

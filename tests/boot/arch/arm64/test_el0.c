@@ -19,9 +19,9 @@
 
 #include <stdint.h>
 
-/* Syscall numbers shared with libc/include/sys/microkernel.h; the arm64
- * freestanding build cannot include that header until the libc port lands, so
- * the used numbers repeat here. */
+/* Syscall numbers shared with include/sys/microkernel.h; the arm64 freestanding
+ * build cannot include that header until the libc port lands, so the used
+ * numbers repeat here. */
 #define SYS_DEBUG_LOG 0
 #define SYS_PROC_EXIT 14
 #define SYS_PROC_GETPID 44

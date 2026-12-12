@@ -249,8 +249,9 @@ int main(void) {
             0 ||
         expect_substr("pipe zlib libz", out,
                       "libz.so.1 => /boot/libz.so.1 (0x") != 0 ||
-        expect_substr("pipe zlib libc", out, "libc.so => /boot/libc.so (0x") !=
-            0) {
+        expect_substr("pipe zlib libc", out,
+                      MICROKERNEL_LIBC_SONAME
+                      " => /boot/" MICROKERNEL_LIBC_SONAME " (0x") != 0) {
         return 1;
     }
     if (run_capture_pipe("/boot/ldd", openssl_args, no_env, out, sizeof(out)) !=
@@ -260,7 +261,8 @@ int main(void) {
         expect_substr("pipe openssl libcrypto", out,
                       "libcrypto.so.3 => /boot/libcrypto.so.3 (0x") != 0 ||
         expect_substr("pipe openssl libc", out,
-                      "libc.so => /boot/libc.so (0x") != 0) {
+                      MICROKERNEL_LIBC_SONAME
+                      " => /boot/" MICROKERNEL_LIBC_SONAME " (0x") != 0) {
         return 1;
     }
     if (run_capture_pipe("/boot/ldd", sshd_args, no_env, out, sizeof(out)) !=
@@ -269,8 +271,9 @@ int main(void) {
                       "libcrypto.so.3 => /boot/libcrypto.so.3 (0x") != 0 ||
         expect_substr("pipe sshd libz", out,
                       "libz.so.1 => /boot/libz.so.1 (0x") != 0 ||
-        expect_substr("pipe sshd libc", out, "libc.so => /boot/libc.so (0x") !=
-            0) {
+        expect_substr("pipe sshd libc", out,
+                      MICROKERNEL_LIBC_SONAME
+                      " => /boot/" MICROKERNEL_LIBC_SONAME " (0x") != 0) {
         return 1;
     }
     if (run_capture_pipe("/boot/zlibtest", trace_args, trace_env, out,
@@ -295,8 +298,9 @@ int main(void) {
             0 ||
         expect_substr("pty sshd libcrypto", out,
                       "libcrypto.so.3 => /boot/libcrypto.so.3 (0x") != 0 ||
-        expect_substr("pty sshd libc", out, "libc.so => /boot/libc.so (0x") !=
-            0) {
+        expect_substr("pty sshd libc", out,
+                      MICROKERNEL_LIBC_SONAME
+                      " => /boot/" MICROKERNEL_LIBC_SONAME " (0x") != 0) {
         return 1;
     }
 

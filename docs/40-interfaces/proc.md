@@ -9,7 +9,7 @@ and POSIX.1-2024 `<sys/wait.h>`.
 :refines: ARC_PROC_0001
 :satisfies: SWR_PROC_0002, SWR_PROC_0004
 
-`libc/include/sys/microkernel.h` gives syscall numbers (`0`..`48`) and the
+`include/sys/microkernel.h` gives syscall numbers (`0`..`48`) and the
 `RAX`/`RDI`/`RSI`/`RDX`/`R10`/`R8`/`R9` register convention
 ({need}`ARC_PROC_0001`, {need}`SWR_PROC_0002`, {need}`SWR_PROC_0004`).
 ```
@@ -20,8 +20,8 @@ and POSIX.1-2024 `<sys/wait.h>`.
 :refines: ARC_PROC_0001
 :satisfies: SWR_PROC_0003
 
-`libc/include/sys/thread.h` gives `thread_info_t` and the `NewThread`,
-`ThreadReset`, `ThreadGetCtx`, `ThreadGetTid`, and `ThreadSpawn` wrappers
+`include/sys/thread.h` gives `thread_info_t` and the `NewThread`, `ThreadReset`,
+`ThreadGetCtx`, `ThreadGetTid`, and `ThreadSpawn` wrappers
 ({need}`ARC_PROC_0001`, {need}`SWR_PROC_0003`).
 ```
 
@@ -31,7 +31,7 @@ and POSIX.1-2024 `<sys/wait.h>`.
 :refines: ARC_PROC_0001
 :satisfies: SWR_PROC_0007
 
-`libc/include/sys/proc.h` gives `PROC_WAIT_NOHANG`, `ProcCreate`, and `ProcWait`
+`include/sys/proc.h` gives `PROC_WAIT_NOHANG`, `ProcCreate`, and `ProcWait`
 wrappers to start `bootfs` children and read exit status ({need}`ARC_PROC_0001`,
 {need}`SWR_PROC_0007`).
 ```
@@ -108,7 +108,7 @@ ABI ({need}`ARC_PROC_0001`, {need}`SWR_PROC_0008`).
 :refines: ARC_PROC_0001
 :satisfies: SWR_PROC_0010
 
-`libc/include/sys/proc.h` gives `struct __k_proc_info` and `ProcList()` through
+`include/sys/proc.h` gives `struct __k_proc_info` and `ProcList()` through
 `FD_OP_PROC_LIST`. `<unistd.h>`, `<stdio.h>`, and `<termios.h>` give Base
 `sysconf`, `confstr`, `pathconf`, `fpathconf`, `gethostname`, `ctermid`,
 `ttyname`, `ttyname_r`, `struct winsize`, `tcgetsid`, `tcgetwinsize`, and

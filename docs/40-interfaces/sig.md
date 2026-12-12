@@ -9,8 +9,8 @@ the signal frame layout.
 :refines: ARC_SIG_0001
 :satisfies: SWR_SIG_0001, SWR_SIG_0002, SWR_SIG_0003
 
-`libc/include/sys/signal.h` and `kernel/include/kernel/signal.h` give POSIX
-signal numbers, `SIG_BLOCK`/`SIG_UNBLOCK`/`SIG_SETMASK`, `SA_*` flags, `struct
+`include/sys/signal.h` and `kernel/include/kernel/signal.h` give POSIX signal
+numbers, `SIG_BLOCK`/`SIG_UNBLOCK`/`SIG_SETMASK`, `SA_*` flags, `struct
 __k_sigaction`, `SYS_SIGPROCMASK`, and the 16-byte aligned `sig_frame_t` stack
 frame with `saved_mask` ({need}`ARC_SIG_0001`, {need}`SWR_SIG_0001`,
 {need}`SWR_SIG_0002`, {need}`SWR_SIG_0003`).

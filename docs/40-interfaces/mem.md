@@ -22,7 +22,7 @@ entry point, `VMM_COW` fault resolution, and SMAP-safe
 :refines: ARC_MEM_0001
 :satisfies: SWR_MEM_0004
 
-`libc/include/sys/vm.h` gives `VM_PROT_*`, `VM_MAP_*`, `VMMap`, `VMUnmap`,
+`include/sys/vm.h` gives `VM_PROT_*`, `VM_MAP_*`, `VMMap`, `VMUnmap`,
 `VMProtect`, and `VMCloneCow` wrappers for user address-space control
 ({need}`ARC_MEM_0001`, {need}`SWR_MEM_0004`).
 ```

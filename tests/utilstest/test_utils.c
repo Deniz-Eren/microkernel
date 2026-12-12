@@ -112,8 +112,9 @@ static int test_uname_endian_sched_times(void) {
     /* uname reports the per-architecture machine from the arch cpu header:
      * x86_64 on the PC build and aarch64 on the arm64 build. */
     if (uname(&u) != 0 || strcmp(u.sysname, "Microkernel") != 0 ||
-        u.machine[0] == '\0' || u.release[0] == '\0') {
-        printf("[FAIL] uname fields invalid\n");
+        u.machine[0] == '\0' || strcmp(u.release, MICROKERNEL_VERSION) != 0) {
+        printf("[FAIL] uname fields invalid (release='%s' expected '%s')\n",
+               u.release, MICROKERNEL_VERSION);
         return -1;
     }
 

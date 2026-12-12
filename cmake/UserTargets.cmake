@@ -18,14 +18,71 @@ if(MICROKERNEL_BUILD_USERLAND OR MICROKERNEL_STATIC_LIBC_SUPPORTED)
         -fno-pie
         -fno-asynchronous-unwind-tables
         ${MICROKERNEL_USER_ARCH_CFLAGS}
+        -DMICROKERNEL_VERSION="${PROJECT_VERSION}"
+        -DMICROKERNEL_LIBC_SONAME="libc.so.${PROJECT_VERSION_MAJOR}"
         -Wall
         -Wextra
         -Werror
     )
 endif()
 
-set(LIBC_SO_OUT "${CMAKE_BINARY_DIR}/libc.so")
+set(LIBC_SONAME "libc.so.${PROJECT_VERSION_MAJOR}")
+set(LIBC_SO_OUT "${CMAKE_BINARY_DIR}/libc.so.${PROJECT_VERSION}")
 set(LDSO_OUT "${CMAKE_BINARY_DIR}/ld.so")
+
+#------------------------------------------------------------------------------
+# Helper: create versioned library symlink chain in <dir>:
+#   <base>.<M>.<m> -> <base>.<M>.<m>.<p> <base>.<M> -> <base>.<M>.<m> <base> ->
+#   <base>.<M>
+#------------------------------------------------------------------------------
+function(microkernel_create_versioned_lib_symlinks dir base version out_var)
+    string(REPLACE "." ";" _ver_parts "${version}")
+    list(LENGTH _ver_parts _ver_len)
+    if(NOT _ver_len EQUAL 3)
+        message(FATAL_ERROR
+            "Expected MAJOR.MINOR.PATCH version for ${base}, got '${version}'"
+        )
+    endif()
+    list(GET _ver_parts 0 _maj)
+    list(GET _ver_parts 1 _min)
+    set(_full "${base}.${version}")
+    set(_minor_link "${base}.${_maj}.${_min}")
+    set(_major_link "${base}.${_maj}")
+
+    add_custom_command(
+        OUTPUT "${dir}/${_minor_link}"
+        COMMAND ${CMAKE_COMMAND} -E rm -f "${dir}/${_minor_link}"
+        COMMAND ${CMAKE_COMMAND} -E create_symlink "${_full}"
+                "${dir}/${_minor_link}"
+        DEPENDS "${dir}/${_full}"
+        COMMENT "Linking ${_minor_link} -> ${_full}"
+        VERBATIM
+    )
+    add_custom_command(
+        OUTPUT "${dir}/${_major_link}"
+        COMMAND ${CMAKE_COMMAND} -E rm -f "${dir}/${_major_link}"
+        COMMAND ${CMAKE_COMMAND} -E create_symlink "${_minor_link}"
+                "${dir}/${_major_link}"
+        DEPENDS "${dir}/${_minor_link}"
+        COMMENT "Linking ${_major_link} -> ${_minor_link}"
+        VERBATIM
+    )
+    add_custom_command(
+        OUTPUT "${dir}/${base}"
+        COMMAND ${CMAKE_COMMAND} -E rm -f "${dir}/${base}"
+        COMMAND ${CMAKE_COMMAND} -E create_symlink "${_major_link}"
+                "${dir}/${base}"
+        DEPENDS "${dir}/${_major_link}"
+        COMMENT "Linking ${base} -> ${_major_link}"
+        VERBATIM
+    )
+    set(${out_var}
+        "${dir}/${_minor_link}"
+        "${dir}/${_major_link}"
+        "${dir}/${base}"
+        PARENT_SCOPE
+    )
+endfunction()
 
 #------------------------------------------------------------------------------
 # Stage 3: static Ring 3 executable helper (used by x86-64 userland targets and
@@ -77,12 +134,20 @@ endfunction()
 #------------------------------------------------------------------------------
 function(microkernel_add_user_shared_library name)
     set(boot_name "${name}")
+    set(lib_version "")
     set(srcs ${ARGN})
-    list(GET srcs 0 first_arg)
-    if(first_arg STREQUAL "BOOT_NAME")
-        list(GET srcs 1 boot_name)
-        list(SUBLIST srcs 2 -1 srcs)
-    endif()
+    while(srcs)
+        list(GET srcs 0 _arg)
+        if(_arg STREQUAL "BOOT_NAME")
+            list(GET srcs 1 boot_name)
+            list(SUBLIST srcs 2 -1 srcs)
+        elseif(_arg STREQUAL "VERSION")
+            list(GET srcs 1 lib_version)
+            list(SUBLIST srcs 2 -1 srcs)
+        else()
+            break()
+        endif()
+    endwhile()
     set(obj_target "${name}_obj")
     add_library(${obj_target} OBJECT ${srcs})
     set(pic_cflags ${USER_CFLAGS})
@@ -94,12 +159,22 @@ function(microkernel_add_user_shared_library name)
         ${CLANG_RESOURCE_DIR}/include
     )
     add_dependencies(${obj_target} install_headers)
-    set(out_so "${CMAKE_CURRENT_BINARY_DIR}/${boot_name}")
+    if(lib_version)
+        string(REPLACE "." ";" _ver_parts "${lib_version}")
+        list(GET _ver_parts 0 _so_maj)
+        set(so_soname "${boot_name}.${_so_maj}")
+        set(out_so "${CMAKE_CURRENT_BINARY_DIR}/${boot_name}.${lib_version}")
+        set(boot_entry "${so_soname}")
+    else()
+        set(so_soname "${boot_name}")
+        set(out_so "${CMAKE_CURRENT_BINARY_DIR}/${boot_name}")
+        set(boot_entry "${boot_name}")
+    endif()
     add_custom_command(
         OUTPUT "${out_so}"
         COMMAND ${CMAKE_LINKER}
                 -shared
-                -soname ${boot_name}
+                -soname ${so_soname}
                 -z separate-code
                 --hash-style=both
                 --build-id=none
@@ -107,13 +182,21 @@ function(microkernel_add_user_shared_library name)
                 $<TARGET_OBJECTS:${obj_target}>
                 -o "${out_so}"
         DEPENDS ${obj_target} $<TARGET_OBJECTS:${obj_target}>
-        COMMENT "Stage 3: linking Ring 3 shared object ${boot_name}"
+        COMMENT "Stage 3: linking Ring 3 shared object ${so_soname}"
         VERBATIM
         COMMAND_EXPAND_LISTS
     )
-    add_custom_target(${name} ALL DEPENDS "${out_so}")
+    set(_so_deps "${out_so}")
+    if(lib_version)
+        microkernel_create_versioned_lib_symlinks(
+            "${CMAKE_CURRENT_BINARY_DIR}" "${boot_name}" "${lib_version}"
+            _so_links
+        )
+        list(APPEND _so_deps ${_so_links})
+    endif()
+    add_custom_target(${name} ALL DEPENDS ${_so_deps})
     set_property(GLOBAL APPEND PROPERTY MICROKERNEL_BOOT_MODULES
-        "${boot_name}=${out_so}")
+        "${boot_entry}=${out_so}")
     set_property(GLOBAL APPEND PROPERTY MICROKERNEL_BOOT_DEPS ${name})
 endfunction()
 

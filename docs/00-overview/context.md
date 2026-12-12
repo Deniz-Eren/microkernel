@@ -105,10 +105,13 @@ flowchart TD
 ├── CMakeLists.txt              <- Four-step build and CTest integration
 ├── allowed_phrases.txt         <- Project multi-word technical phrases
 ├── technical_terms.txt         <- Project technical nouns and verbs
+├── include/                    <- Native UAPI and Ring 3 server IPC headers
 ├── kernel/                     <- Ring 0 kernel (arch, core, include, lib)
 ├── libc/                       <- Freestanding C17 / POSIX.1-2024 user library
 ├── servers/                    <- Ring 3 system servers and device drivers
 ├── bin/                        <- Ring 3 command shell (sh) and core utilities
+├── sdk/                        <- Host Debian SDK packager and example server
+├── formal/                     <- Lean 4 formal verification workspace
 ├── tests/                      <- QEMU harness, Ring 3, POSIX, and doc tests
 ├── config/sphinx/              <- Sphinx-Needs model, config, and tag scanner
 ├── tools/                      <- Traceability audit, POSIX audit, STE check
@@ -133,6 +136,13 @@ flowchart TD
 
 ## Component Descriptions
 
+- `include/`: Shared Ring 0/Ring 3 microkernel UAPI headers (`sys/*.h`,
+  `arch/<arch>/sys/arch/{cpu,syscall}.h`) and standard Ring 3 server IPC
+  protocols (`blk.h`, `net.h`, `sock.h`, `tty.h`, `vfs.h`).
+- `sdk/`: Host-side Debian SDK CPack rules (`microkernel-dev-<arch>` and
+  `microkernel-ports-dev-<arch>`), relocatable CMake toolchain and config,
+  `microkernel-<arch>-cc`, `pkg-config` templates, and standalone Ring 3 server
+  example.
 - `kernel/arch/x86-64/`: CPU and platform startup (`boot.S`), HAL (`arch.c`,
   `arch_trapframe.h`), GDT, IDT, interrupt stubs, LAPIC timer, serial port,
   linker script, and context switch.
@@ -145,7 +155,7 @@ flowchart TD
 - `libc/`: Freestanding Ring 3 C17 and POSIX.1-2024 library (`crt0`, `errno`,
   `signal`, `time`, `pthread`, `semaphore`, `fd`, `vfs`, `tty`, `socket`, `aio`,
   `mman`, `malloc`, `wait`, `uchar`, `ctype`, `stdatomic`, `stdio`, `stdlib`,
-  `string`, `unistd`, and `include/sys/` syscall wrappers).
+  `string`, `unistd`).
 - `servers/sysproc/`: First Ring 3 process (PID 1, channel 1). It keeps the
   service name registry for all Ring 3 servers.
 - `servers/pipeserv/`: Ring 3 pipe and `ppoll` server recorded at `/dev/pipe`.

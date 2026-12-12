@@ -195,7 +195,7 @@ int main(void) {
      * (llvm-readelf checks run in the CTest packaging test). */
     if (capture("/usr/bin/ldd /usr/bin/tar", out, sizeof(out)) != 0 ||
         strstr(out, "libz.so.1 =>") == NULL ||
-        strstr(out, "libc.so =>") == NULL) {
+        strstr(out, MICROKERNEL_LIBC_SONAME " =>") == NULL) {
         printf("[FAIL] tartest ldd /usr/bin/tar failed: '%s'\n", out);
         (void)system("/bin/rm -rf " BASE_DIR);
         return 1;

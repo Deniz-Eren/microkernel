@@ -9,6 +9,9 @@ QEMU, use the command shell, and test new Ring 3 programs.
   filesystem layout, and basic shell commands.
 - [Building and Testing New Programs](testing-programs.md): Compiling dynamic
   Ring 3 binaries and verifying them in headless QEMU.
+- [Out-of-Tree SDK Development](sdk-development.md): Installing
+  `microkernel-dev-<arch>` `.deb` packages and building standalone Ring 3
+  servers outside the repository.
 
 ```{toctree}
 :maxdepth: 2
@@ -16,4 +19,5 @@ QEMU, use the command shell, and test new Ring 3 programs.
 installation
 first-boot
 testing-programs
+sdk-development
 ```

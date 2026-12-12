@@ -59,12 +59,22 @@ if(MICROKERNEL_BUILD_OPENSSL)
     set(OPENSSL_TARGET_CONF "${CMAKE_SOURCE_DIR}/cmake/openssl_target.conf")
     set(OPENSSL_COMPAT_DIR "${CMAKE_SOURCE_DIR}/cmake/openssl_compat")
     set(OPENSSL_BUILD_SCRIPT "${CMAKE_SOURCE_DIR}/cmake/build_openssl.sh")
-    set(OPENSSL_LIBCRYPTO "${SYSROOT_DIR}/usr/lib/libcrypto.a")
-    set(OPENSSL_LIBSSL "${SYSROOT_DIR}/usr/lib/libssl.a")
+    string(REPLACE "." ";" _ossl_ver "${MICROKERNEL_OPENSSL_VERSION}")
+    list(GET _ossl_ver 0 _ossl_maj)
+    set(OPENSSL_LIBCRYPTO
+        "${SYSROOT_DIR}/usr/lib/libcrypto.a.${MICROKERNEL_OPENSSL_VERSION}"
+    )
+    set(OPENSSL_LIBSSL
+        "${SYSROOT_DIR}/usr/lib/libssl.a.${MICROKERNEL_OPENSSL_VERSION}"
+    )
     set(OPENSSL_LIBCRYPTO_PIC "${OPENSSL_PIC_BLD}/libcrypto.a")
     set(OPENSSL_LIBSSL_PIC "${OPENSSL_PIC_BLD}/libssl.a")
-    set(OPENSSL_LIBCRYPTO_SO "${OPENSSL_BLD}/libcrypto.so.3")
-    set(OPENSSL_LIBSSL_SO "${OPENSSL_BLD}/libssl.so.3")
+    set(OPENSSL_LIBCRYPTO_SO
+        "${OPENSSL_BLD}/libcrypto.so.${MICROKERNEL_OPENSSL_VERSION}"
+    )
+    set(OPENSSL_LIBSSL_SO
+        "${OPENSSL_BLD}/libssl.so.${MICROKERNEL_OPENSSL_VERSION}"
+    )
     set(OPENSSL_HDR_STAMP "${OPENSSL_BLD}/install.stamp")
 
     add_custom_command(
@@ -81,6 +91,7 @@ if(MICROKERNEL_BUILD_OPENSSL)
                 "${OPENSSL_CONF_TARGET_PIC}"
                 "${OPENSSL_CLANG_TRIPLE}"
                 "${OPENSSL_CLANG_ARCH_FLAGS}"
+                "${MICROKERNEL_OPENSSL_VERSION}"
         DEPENDS install_headers
                 "${OPENSSL_TARGET_CONF}"
                 "${OPENSSL_BUILD_SCRIPT}"
@@ -90,8 +101,17 @@ if(MICROKERNEL_BUILD_OPENSSL)
         VERBATIM
     )
 
+    microkernel_create_versioned_lib_symlinks(
+        "${SYSROOT_DIR}/usr/lib" "libcrypto.a" "${MICROKERNEL_OPENSSL_VERSION}"
+        _ossl_crypto_a_links
+    )
+    microkernel_create_versioned_lib_symlinks(
+        "${SYSROOT_DIR}/usr/lib" "libssl.a" "${MICROKERNEL_OPENSSL_VERSION}"
+        _ossl_ssl_a_links
+    )
     add_custom_target(openssl_sysroot ALL
         DEPENDS "${OPENSSL_LIBCRYPTO}" "${OPENSSL_LIBSSL}"
+                ${_ossl_crypto_a_links} ${_ossl_ssl_a_links}
                 "${OPENSSL_HDR_STAMP}"
     )
 
@@ -130,52 +150,60 @@ if(MICROKERNEL_BUILD_OPENSSL)
         COMMENT "Stage 2: linking shared libssl.so.3"
         VERBATIM
     )
+    microkernel_create_versioned_lib_symlinks(
+        "${OPENSSL_BLD}" "libcrypto.so" "${MICROKERNEL_OPENSSL_VERSION}"
+        _ossl_crypto_bld_links
+    )
+    microkernel_create_versioned_lib_symlinks(
+        "${OPENSSL_BLD}" "libssl.so" "${MICROKERNEL_OPENSSL_VERSION}"
+        _ossl_ssl_bld_links
+    )
     add_custom_target(opensslso ALL
         DEPENDS "${OPENSSL_LIBCRYPTO_SO}" "${OPENSSL_LIBSSL_SO}"
+                ${_ossl_crypto_bld_links} ${_ossl_ssl_bld_links}
+    )
+    set(_ossl_sys_crypto
+        "${SYSROOT_DIR}/usr/lib/libcrypto.so.${MICROKERNEL_OPENSSL_VERSION}"
+    )
+    set(_ossl_sys_ssl
+        "${SYSROOT_DIR}/usr/lib/libssl.so.${MICROKERNEL_OPENSSL_VERSION}"
     )
     add_custom_command(
-        OUTPUT "${SYSROOT_DIR}/usr/lib/libcrypto.so.3"
+        OUTPUT "${_ossl_sys_crypto}"
+        COMMAND ${CMAKE_COMMAND} -E make_directory "${SYSROOT_DIR}/usr/lib"
         COMMAND ${CMAKE_COMMAND} -E copy_if_different
-                "${OPENSSL_LIBCRYPTO_SO}"
-                "${SYSROOT_DIR}/usr/lib/libcrypto.so.3"
+                "${OPENSSL_LIBCRYPTO_SO}" "${_ossl_sys_crypto}"
         DEPENDS "${OPENSSL_LIBCRYPTO_SO}"
-        COMMENT "Stage 2: installing libcrypto.so.3 into the sysroot"
+        COMMENT
+            "Stage 2: installing libcrypto.so.${MICROKERNEL_OPENSSL_VERSION}"
         VERBATIM
     )
     add_custom_command(
-        OUTPUT "${SYSROOT_DIR}/usr/lib/libcrypto.so"
-        COMMAND ${CMAKE_COMMAND} -E create_symlink libcrypto.so.3
-                "${SYSROOT_DIR}/usr/lib/libcrypto.so"
-        DEPENDS "${SYSROOT_DIR}/usr/lib/libcrypto.so.3"
-        COMMENT "Stage 2: creating the libcrypto.so symlink"
-        VERBATIM
-    )
-    add_custom_command(
-        OUTPUT "${SYSROOT_DIR}/usr/lib/libssl.so.3"
+        OUTPUT "${_ossl_sys_ssl}"
+        COMMAND ${CMAKE_COMMAND} -E make_directory "${SYSROOT_DIR}/usr/lib"
         COMMAND ${CMAKE_COMMAND} -E copy_if_different
-                "${OPENSSL_LIBSSL_SO}" "${SYSROOT_DIR}/usr/lib/libssl.so.3"
+                "${OPENSSL_LIBSSL_SO}" "${_ossl_sys_ssl}"
         DEPENDS "${OPENSSL_LIBSSL_SO}"
-        COMMENT "Stage 2: installing libssl.so.3 into the sysroot"
+        COMMENT "Stage 2: installing libssl.so.${MICROKERNEL_OPENSSL_VERSION}"
         VERBATIM
     )
-    add_custom_command(
-        OUTPUT "${SYSROOT_DIR}/usr/lib/libssl.so"
-        COMMAND ${CMAKE_COMMAND} -E create_symlink libssl.so.3
-                "${SYSROOT_DIR}/usr/lib/libssl.so"
-        DEPENDS "${SYSROOT_DIR}/usr/lib/libssl.so.3"
-        COMMENT "Stage 2: creating the libssl.so symlink"
-        VERBATIM
+    microkernel_create_versioned_lib_symlinks(
+        "${SYSROOT_DIR}/usr/lib" "libcrypto.so" "${MICROKERNEL_OPENSSL_VERSION}"
+        _ossl_crypto_sys_links
     )
-    add_custom_target(opensslso_install DEPENDS
-        "${SYSROOT_DIR}/usr/lib/libcrypto.so.3"
-        "${SYSROOT_DIR}/usr/lib/libcrypto.so"
-        "${SYSROOT_DIR}/usr/lib/libssl.so.3"
-        "${SYSROOT_DIR}/usr/lib/libssl.so")
+    microkernel_create_versioned_lib_symlinks(
+        "${SYSROOT_DIR}/usr/lib" "libssl.so" "${MICROKERNEL_OPENSSL_VERSION}"
+        _ossl_ssl_sys_links
+    )
+    add_custom_target(opensslso_install
+        DEPENDS "${_ossl_sys_crypto}" "${_ossl_sys_ssl}"
+                ${_ossl_crypto_sys_links} ${_ossl_ssl_sys_links}
+    )
     add_dependencies(opensslso opensslso_install)
     set_property(GLOBAL APPEND PROPERTY MICROKERNEL_BOOT_MODULES
-        "libcrypto.so.3=${OPENSSL_LIBCRYPTO_SO}")
+        "libcrypto.so.${_ossl_maj}=${OPENSSL_LIBCRYPTO_SO}")
     set_property(GLOBAL APPEND PROPERTY MICROKERNEL_BOOT_MODULES
-        "libssl.so.3=${OPENSSL_LIBSSL_SO}")
+        "libssl.so.${_ossl_maj}=${OPENSSL_LIBSSL_SO}")
     set_property(GLOBAL APPEND PROPERTY MICROKERNEL_BOOT_DEPS opensslso)
 
     add_library(crypto STATIC IMPORTED GLOBAL)

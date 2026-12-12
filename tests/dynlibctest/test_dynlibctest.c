@@ -20,8 +20,9 @@
 
 int main(void) {
     struct stat st;
-    const char *imgs[] = {"/boot/libc.so", "/boot/libdldyn.so",
-                          "/boot/dynlibctest_dyn", "/boot/ld.so"};
+    const char *imgs[] = {("/boot/" MICROKERNEL_LIBC_SONAME),
+                          "/boot/libdldyn.so", "/boot/dynlibctest_dyn",
+                          "/boot/ld.so"};
     for (size_t i = 0; i < sizeof(imgs) / sizeof(imgs[0]); i++) {
         if (stat(imgs[i], &st) != 0) {
             printf("[FAIL] dynlibctest %s missing\n", imgs[i]);

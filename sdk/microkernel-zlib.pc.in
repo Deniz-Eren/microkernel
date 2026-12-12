@@ -1,0 +1,11 @@
+prefix=/usr
+sysroot=${prefix}/lib/microkernel/@MICROKERNEL_ARCH@/sysroot
+includedir=${sysroot}/usr/include
+libdir=${sysroot}/usr/lib
+
+Name: microkernel-@MICROKERNEL_ARCH@-zlib
+Description: Microkernel Ring 3 zlib sysroot library (@MICROKERNEL_ARCH@)
+Version: @MICROKERNEL_ZLIB_VERSION@
+Requires: microkernel-@MICROKERNEL_ARCH@
+Cflags: -isystem ${includedir}
+Libs: -L${libdir} -lz

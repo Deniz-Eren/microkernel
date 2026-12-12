@@ -11,9 +11,9 @@
 # Microkernel Podman environment wrapper.
 #
 # Usage: ./scripts/env.sh [--arch x86-64|arm64]
-#                         <configure|build|build-code|formal|docs|lint|ctest|
-#                          test|test-fast|run|coverage|clean|next-ids|task|
-#                          libc-exports|session-model|check-text|check-ste|
+#                         <configure|build|build-code|package|formal|docs|lint|
+#                          ctest|test|test-fast|run|coverage|clean|next-ids|
+#                          task|libc-exports|session-model|check-text|check-ste|
 #                          check-fast|check-commit-msg|shell|cmd...>
 set -euo pipefail
 
@@ -170,10 +170,22 @@ case "${1:-shell}" in
                 \( -name "*.c" -o -name "*.h" \))'
         else
             crun bash -c 'run-clang-tidy -p build/x86-64 -quiet \
-                $(find kernel libc servers bin tests \
+                $(find include kernel libc servers bin tests \
                 -path "*/arch/arm64" -prune -o \
                 \( -name "*.c" -o -name "*.h" \) -print)'
         fi
+        ;;
+    package)
+        shift
+        ensure_image
+        if [ "$ARCH" = "arm64" ]; then
+            ensure_formal_vectors
+        fi
+        ensure_configured "$ARCH"
+        crun cmake --build "$BUILD_DIR"
+        crun cpack -G DEB --config "$BUILD_DIR/CPackConfig.cmake" \
+            -B "$BUILD_DIR/packages" "$@"
+        ls -lh "$ROOT/$BUILD_DIR/packages/"*.deb
         ;;
     ctest)
         shift
