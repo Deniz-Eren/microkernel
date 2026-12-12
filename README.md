@@ -1,542 +1,302 @@
 # Microkernel — Freestanding 64-Bit Microkernel
 
-Microkernel is a preemptive 64-bit operating system in freestanding C17 that
-targets `x86-64` and `arm64`. The `x86-64` build runs the full Ring 3 system in
-QEMU. The `arm64` build runs the Ring 0 kernel and the dynamic loader stage
-(`/boot/ld.so` and `libc.so`) on QEMU `-M raspi4b`. It also runs the core Ring 3
-servers and the dynamically linked `sh` and `bin/` utilities, and the unported
-ports stay on the [roadmap](docs/records/ROADMAP.md). User space targets
-interfaces from **POSIX.1-2024 (IEEE Std 1003.1-2024 / ISO/IEC/IEEE
-9945:2026)**. The Ring 0 kernel stays small, and system servers and executables
-operate as isolated Ring 3 processes that communicate through synchronous IPC
-channels.
+Microkernel is a preemptive, real-time 64-bit operating system in freestanding
+C17 that targets `x86-64` and `arm64`. The Ring 0 kernel stays small for
+low-latency scheduling and synchronous IPC. System servers, filesystems, device
+drivers, and utilities operate as isolated Ring 3 processes. User space targets
+compatibility with interfaces from **POSIX.1-2024 (IEEE Std 1003.1-2024 /
+ISO/IEC/IEEE 9945:2026)**.
 
-The project uses a closed **Blueprint -> Fabricator -> Testbed -> Checks** loop.
-AI agents operate this loop in a repeatable **Podman** container
-(`microkernel-dev`). Each change moves from traceable specifications to
-target-compiled ISO images, headless QEMU tests, static analysis, and automatic
-compatibility checks with no host toolchain change.
+The project connects a repeatable **Podman** container, bidirectional
+**Sphinx-Needs** traceability, and headless **QEMU** testbeds. It also adds four
+automated coverage suites and **Lean 4** formal verification with **LLVM IR**
+equivalence proofs. For full user, programmer, and administrator instructions,
+refer to the [Microkernel Manual](docs/manual/index.md).
 
-## Development architecture: the closed loop
+## System Architecture
 
-Traditional operating system development stops on host toolchain changes and
-manual reboot cycles. This repository connects specification, compilation,
-hardware emulation, and automatic checks into one repeatable loop controlled by
-[AGENTS.md](AGENTS.md) and [docs/skills/](docs/skills/):
+Ring 0 keeps only privileged hardware and address-space mechanisms: 256-level
+SMP priority scheduling, synchronous and scatter-gather IPC, threads with TLS
+and futexes, signals, clocks, timers, `W^X` and copy-on-write virtual memory,
+IRQ-to-pulse routing, and fast syscalls. The `x86-64` and `arm64` targets share
+the same `kernel/core/` subsystems behind isolated platform HALs.
 
-```mermaid
-flowchart TD
-    AGENT["AI Agent (AGENTS.md and docs/skills)"]
-    BLUEPRINT["Blueprint and Traceability (POSIX.1-2024, Sphinx-Needs, MyST)"]
-    FABRICATOR["Fabricator (Podman, LLVM/Clang, CMake/Ninja, GRUB ISO)"]
-    TESTBED["Testbed (Headless QEMU, Serial Console, Python)"]
-    GATES["Quality Checks (clang-format, STE, clang-tidy, CTest, Sphinx -W)"]
-
-    AGENT -->|"Plan and change specs, headers, and code"| BLUEPRINT
-    BLUEPRINT -->|"Compile OS image and make documents"| FABRICATOR
-    FABRICATOR -->|"Boot microkernel.iso and stream COM1 output"| TESTBED
-    TESTBED -->|"Check serial output and do CTest suites"| GATES
-    GATES -->|"OK: commit with pre-commit / Error: repair"| AGENT
-```
-
-### 1. The Blueprint and bidirectional traceability
-
-Before code work starts, **POSIX.1-2024 (Issue 8)** and the microkernel ABI set
-the system interface in the Sphinx-Needs traceability model (`docs/`):
-
-- **Microkernel boundary:** Ring 0 gives only boot initialization, W^X and
-  copy-on-write memory management, 256-level priority scheduling, and
-  synchronous or scatter-gather IPC. It also gives IOAPIC IRQ pulses, signals,
-  clocks, timers, futexes, and `syscall`/`sysret`. System servers (`sysproc`,
-  `pipeserv`, `vfsserv`, `ttyserv`, `sockserv`, `ipcserv`, `rtcdrv`, `blkdrv`,
-  `netserv`) and POSIX libraries operate in isolated Ring 3 processes.
-- **Two-tier bidirectional traceability:** Business decisions (`BDR_`),
-  architecture and workflow decisions (`ADR_`, `WDR_`), and requirements
-  (`SYS_`, `SWR_`) have `:posix:` links to IEEE Std 1003.1-2024. Each public
-  header has an `ICD_` `need::` marker. Each source module has a `COMP_` marker.
-  Each test file has a `VER_` marker.
-- **Build-enforced integrity:** `config/sphinx/need_tag_check.py` and
-  `tools/traceability/check_needs_audit.py` stop the Sphinx `-W` build on broken
-  links or requirements without tests. They also reject untagged active `ICD_`,
-  `COMP_`, and `VER_` items, untagged test files, and temporary `TSK_` or `RDM_`
-  IDs in source code. Refer to [WDR_0002](docs/00-overview/wdr/WDR_0002.md),
-  [BDR_0003](docs/10-product/bdr/BDR_0003.md),
-  [ADR_0003](docs/30-architecture/adr/ADR_0003.md), and the [traceability and
-  POSIX.1-2024 status matrix](docs/60-verification/traceability.md).
-
-### 2. The Fabricator (Podman, LLVM, and four-step build)
-
-**LLVM** (`clang`, `ld.lld`, `llvm-objdump`) with **CMake** and **Ninja**
-(`CMakePresets.json`, `cmake/clang-x86-64.cmake`, `cmake/arch/x86-64.cmake`,
-`cmake/clang-arm64.cmake`, and `cmake/arch/arm64.cmake`) compiles freestanding
-C17 and platform assembly for each target into symmetric build trees
-(`build/x86-64/` and `build/arm64/`, each with its own `sysroot/`). The build
-operates in the `microkernel-dev` Podman image (`Containerfile`) with no host
-headers or host libraries in four steps:
-
-1. **Headers:** CMake installs public `libc/include/` headers and Clang
-   freestanding headers into `build/<arch>/sysroot/usr/include`.
-2. **C library:** CMake compiles `libc.a`, `libc.so`, `crt0.o`, and
-   `/boot/ld.so` against the sysroot into `build/<arch>/sysroot/usr/lib` and
-   `build/<arch>/`.
-3. **User space:** CMake links Ring 3 servers (`servers/`), utilities (`bin/`),
-   and test executables (`tests/`) against the sysroot and puts them into an
-   uncompressed POSIX `ustar` archive (`build/x86-64/boot.tar`).
-4. **Kernel and ISO:** CMake links production `build/<arch>/kernel.elf` and
-   verification `build/<arch>/kernel-test.elf` from the same `kernel_objs`
-   library. For `x86-64`, `grub-mkrescue` builds `build/x86-64/microkernel.iso`
-   (production) and `build/x86-64/microkernel-test.iso` (verification).
-
-### 3. The Testbed (headless QEMU serial tests)
-
-**QEMU** (`x86-64` `q35`, Local APIC, IOAPIC, CMOS RTC) boots
-`build/x86-64/microkernel-test.iso` headless in the container with no KVM
-requirement. The Python harness (`tests/test_runner.py`) reads `COM1` serial
-output and makes sure that ordered `[OK]` patterns show. The test suite does
-tests for boot, W^X and COW page faults, IPC name lookup, and signals. It also
-does tests for Ring 3 IRQ 8 driver pulses, clocks, timers, pthreads, and TLS. It
-also does tests for `fork`, `execve`, `pipe2`, `ppoll`, `<aio.h>`, deferred
-cancellation, `<stdio.h>` mutexes, and Issue 8 C17 `libc`. A kernel panic or a
-missing pattern gives exit code 1.
-
-CTest `boot.arm64` in `build/arm64/` boots `build/arm64/kernel-test.elf` in QEMU
-`-M raspi4b` over `-serial stdio`. It checks the `EL1` boot, the GIC-400
-dispatch, the timer tick, and the IPC round trip markers. It then loads the
-static `libc.a` runtime (`crt0.o`, `setjmp`, `fenv`, `math`) and verifies
-`heaptest`, `mathtest`, and `simdtest` at `EL0`. It also verifies the shared
-sysroot `libz.so.1`, `libcrypto.so.3`, and `libssl.so.3` libraries with the
-`zlibtest` and `openssltest` verdicts. It also verifies the shared sysroot
-`zic`, `zdump`, `tzselect`, and `tar` port binaries with the `tztest` and
-`tartest` verdicts.
-
-The `arm64` boot also verifies the Ring 3 BCM2711 EMMC2/SDHCI storage stack.
-`blkdrv` probes the EMMC2 window (`0xFE340000`) over the GIC-400 SPI 126 (INTID
-158) pulse path and registers `/dev/blk`. `vfsserv` mounts writable `ext2` on
-`/mnt`. The `blktest` and `ext2test` verdicts check sector and filesystem
-persistence across cold starts (`ipc.blk_persist`, `ipc.vfs_persist`).
-
-It also verifies the dynamically linked `sh` and `bin/` utilities through
-`/boot/ld.so` and the shared `libc.so`. The `shtest`, `utilstest`, `jobtest`,
-and `stresstest` verdicts close the run.
-
-### 4. Quality checks and the agent workflow
-
-AI agents obey the **Plan -> Do -> Check** workflow in [AGENTS.md](AGENTS.md)
-and refer to tool procedures in `docs/skills/`. Before each commit,
-`./scripts/build-agent.sh` (and tracked hooks in `scripts/hooks/`, installed
-with `./scripts/install-git-hooks.sh`) does seven repository-wide checks:
-
-1. **Format:** `clang-format` across `kernel/`, `libc/`, `servers/`, and
-   `tests/` (`./scripts/formatter-agent.sh`).
-2. **Source text:** `check_text.py --root .` examines 80-column line limits,
-   greedy prose layout, and Doxygen file headers.
-3. **Technical text (optional):** `tools/check_ste.py --root .` does STE checks
-   with `ste-writing-skill` across `README.md` and `docs/` when installed, and
-   skips without error when missing.
-4. **Build and documents:** Four-step target build with a clean Sphinx `-W` HTML
-   build.
-5. **Hardware testbed:** Headless QEMU serial suite (`[OK]` checks).
-6. **Static analysis:** `clang-tidy` across all C sources and headers with
-   `build/x86-64/compile_commands.json` and `build/arm64/compile_commands.json`.
-7. **CTest:** `posix.headers` examines standalone C17 headers with
-   `_POSIX_C_SOURCE=202405L` and `_XOPEN_SOURCE=800`. `posix.symbol_diff`
-   compares Clang AST and `llvm-nm` output against `issue8-manifest.tsv` and
-   writes `build/x86-64/posix-symbol-diff.txt`. That report shows added and
-   missing POSIX.1-2024 Base headers, interfaces, and XCU utilities. It also
-   shows active option groups and exported `libc.a` symbols.
-   `posix.async_signal_safe`, `posix.cancellation`, `coverage.unit`,
-   `traceability.unit`, `docs.html`, `docs.needs`, `docs.audit`, and
-   `boot.arm64` complete the suite.
-
-## Development Environment
-
-Your host must have only Podman. The first `./scripts/env.sh` command makes the
-pinned `microkernel-dev` image from `Containerfile`.
-
-```bash
-# Do the full closed loop (format, text, STE, builds, QEMU, lint, CTest)
-./scripts/build-agent.sh
-
-# Or do individual steps in the Podman container:
-./scripts/env.sh --arch x86-64 build
-./scripts/env.sh --arch arm64 build
-./scripts/env.sh docs
-./scripts/env.sh test --timeout 120 \
-    --expect '\[OK\] PMM/VMM/APIC initialized' \
-    --expect 'name resolved /dev/echo' \
-    --expect 'errno thread-local and preserved across success' \
-    --expect 'signal handler entered'
-./scripts/env.sh --arch arm64 test
-./scripts/env.sh ctest --test-dir build/x86-64 --output-on-failure
-./scripts/env.sh ctest --test-dir build/arm64 --output-on-failure
-./scripts/env.sh ctest --test-dir build/docs --output-on-failure
-
-# Examine the POSIX.1-2024 header and interface progress report
-head -n 20 build/x86-64/posix-symbol-diff.txt
-
-# Boot Microkernel interactively into the Ring 3 command shell (Ctrl-A X exits)
-./scripts/env.sh run
-
-# Make on-demand LLVM HTML, LCOV, and text coverage in build/x86-64-cov/
-./scripts/env.sh coverage
-
-# Open a development bash shell in the Podman container
-./scripts/enter-dev.sh
-```
-
-### Start Microkernel interactively in QEMU
-
-Make the OS image one time and start an interactive serial session directly in
-the Ring 3 command shell (`/boot/sh`):
-
-```bash
-./scripts/env.sh build
-./scripts/env.sh run
-```
-
-`./scripts/env.sh run` makes `build/x86-64/microkernel-shell.iso` with the
-Multiboot2 command line `init=sh`. It starts the Ring 3 system servers
-(`sysproc`, `ttyserv`, `pipeserv`, `vfsserv`, `sockserv`, `rtcdrv`, `blkdrv`,
-`netserv`) and `/boot/sh`, and connects `COM1` to your terminal (`-serial
-mon:stdio`). It forwards localhost TCP ports (`2222:22,8080:8080`) into the VM
-and starts OpenSSH `sshd` automatically through `/boot/sshd-setup` on guest port
-22. You can change the port set with `MICROKERNEL_NET_PORTS` (or `none`). After
-`[OK] sshd listening on port 22` and the `$ ` shell marker show, you can type
-commands on the serial console or connect from the host through SSH:
-
-```sh
-# In the Microkernel serial console:
-ls /boot
-echo hello microkernel > /tmp/note.txt && cat /tmp/note.txt
-ping -c 2 10.0.2.2
-nc -l 8080   # connect from host: nc 127.0.0.1 8080
-```
-
-```bash
-# From another terminal on your host (dev password: microkernel):
-ssh -p 2222 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null \
-    root@127.0.0.1
-```
-
-To use public-key login as an alternative to the password, add your Ed25519,
-ECDSA, or RSA host public key to `/mnt/root/.ssh/authorized_keys` (`chmod 600`)
-in the VM. Host keys and `/mnt/etc/ssh` stay in `build/x86-64/disk.img`.
-
-Push `Ctrl-A` then `X` to stop QEMU cleanly. If `qemu-system-x86_64` is
-installed directly on your host, you can also boot
-`build/x86-64/microkernel-shell.iso` without Podman:
-
-```bash
-qemu-system-x86_64 -machine q35 -cpu max -m 256M -smp 2 \
-    -cdrom build/x86-64/microkernel-shell.iso -serial mon:stdio -display none \
-    -no-reboot
-```
-
-For full build and container procedures, refer to the [cmake
-skill](docs/skills/cmake/SKILL.md) and the [dev-environment
-skill](docs/skills/dev-environment/SKILL.md).
-
-## System services
-
-The kernel gives these services:
-
-- preemptive multi-core SMP scheduling of threads with 256 priority levels, ACPI
-  `MADT` secondary CPU startup, CPU-local `GS.base` state, ticket spinlocks, and
-  reschedule and TLB shootdown IPIs
-- synchronous and scatter-gather IPC with channels, connections, replies, and
-  pulses
-- threads, `FS.base` TLS, futexes, monotonic and realtime clocks, interval
-  timers, and signals with user handlers
-- memory management with four-level page tables, copy-on-write, and W^X rules
-- IOAPIC IRQ-to-IPC pulses and `CAP_SYS_INTR`-gated port I/O
-- fast syscalls with the `syscall`/`sysret` instructions
-- `x86-64-v3` minimum CPU checks (`AVX`, `AVX2`, `FMA`, `BMI1`, `BMI2`),
-  `XSAVE`/`XRSTOR` vector state changes for each thread, and optional `AVX-512`
-  checks (Ring 3 compiles with `-march=x86-64-v3`, but Ring 0 stays scalar)
-
-W^X means: the system maps a page as writable or as code, not the two together.
-
-The process `sysproc` is the first user process. It keeps the name registry of
-the system. Servers (`pipeserv`, `vfsserv`, `ttyserv`, `sockserv`, `ipcserv`,
-`rtcdrv`, `blkdrv`, `netserv`, `usbserv`) record a name with `sysproc`, and
-clients find endpoints by name.
+All other OS functions stay in isolated Ring 3 processes. `sysproc` keeps the
+service name registry, and `vfsserv`, `pipeserv`, `sockserv`, `ipcserv`,
+`ttyserv`, `rtcdrv`, `blkdrv`, `netserv`, and `usbserv` operate `/dev/*`
+endpoints through IPC. User programs link dynamically against shared `libc.so`
+through the freestanding Ring 3 loader `/boot/ld.so`.
 
 ```mermaid
 flowchart TD
-    subgraph R3_APP["Ring 3: User-Space Shell and Executables"]
+    subgraph R3_APP["Ring 3: Shell, Utilities, and Ports"]
         direction TB
-        SH["bin/ Command Shell (sh) and Core Utilities (echo, cat, ls, test)"]
-        APP["User Executables and Tests (linked with libc.a and crt0.o)"]
-        SH ~~~ APP
+        SH["/boot/sh and POSIX.1-2024<br/>XCU Utilities"]
+        PORTS["Sysroot Ports<br/>OpenSSH, OpenSSL, zlib, tzcode, tar"]
+        LD["Dynamic Runtime<br/>/boot/ld.so and libc.so"]
+        SH --> LD
+        PORTS --> LD
     end
 
     subgraph R3_SRV["Ring 3: Isolated System Servers and Drivers"]
         direction TB
-        SYSPROC["sysproc (/dev/* name registry)"]
-        VFS["vfsserv (/dev/vfs: bootfs and tmpfs)"]
-        PIPE["pipeserv (/dev/pipe: pipes and ppoll)"]
-        SOCK["sockserv (/dev/sock: AF_UNIX and accept4)"]
-        TTY["ttyserv (/dev/tty: COM1 IRQ 4 and termios)"]
-        RTC["rtcdrv (/dev/rtc: CMOS RTC IRQ 8)"]
-        SYSPROC ~~~ VFS
-        SYSPROC ~~~ PIPE
-        VFS ~~~ SOCK
-        PIPE ~~~ TTY
-        SOCK ~~~ RTC
+        CORE["Core: sysproc, vfsserv,<br/>pipeserv, sockserv, ipcserv"]
+        DRV["Drivers: ttyserv, rtcdrv,<br/>blkdrv, netserv, usbserv"]
+        CORE ~~~ DRV
     end
 
-    subgraph R0["Ring 0: Small Microkernel"]
-        K["Scheduler | IPC and Pulses | W^X and COW VMM | Signals | IOAPIC"]
+    subgraph R0["Ring 0: Small Microkernel (x86-64 and arm64)"]
+        K["SMP Scheduler | IPC | W^X VMM<br/>Threads, Signals, Clocks | IRQs"]
     end
 
-    R3_APP -->|"syscall / SendMsg"| K
-    K <-->|"IPC Channels and Replies"| R3_SRV
+    subgraph HW["Hardware and Emulated Platforms"]
+        PLAT["x86-64 and arm64 Targets<br/>(QEMU and Bare-Metal Boards)"]
+    end
+
+    LD -->|"syscall / SendMsg"| K
+    K <-->|"IPC Channels and Pulses"| R3_SRV
+    K <-->|"MMU, Timer, Interrupts"| PLAT
+    DRV -.->|"Gated MMIO, DMA, Port I/O"| PLAT
 ```
 
-## User-space functions (active status)
+For full architecture information, refer to [System
+Architecture](docs/manual/architecture/index.md), [Device
+Drivers](docs/manual/drivers/index.md), the [Security
+Guide](docs/manual/security/index.md), and [System
+Context](docs/00-overview/context.md).
 
-User space is an active project that targets POSIX.1-2024 (`IEEE Std
-1003.1-2024`) compatibility with [BDR_0003](docs/10-product/bdr/BDR_0003.md) and
-[BDR_0004](docs/10-product/bdr/BDR_0004.md). The summary that follows tells what
-interactive users and C17 authors can do at this time.
+## User Space and Functions
 
-### For interactive shell users
+The `x86-64` and `arm64` targets operate the full Ring 3 system. Command syntax,
+library APIs, and syscall contracts stay in the [Microkernel
+Manual](docs/manual/index.md):
 
-`./scripts/env.sh run` boots into `/boot/sh` on the serial terminal (`ttyserv`)
-with foreground `Ctrl-C` job control:
+- **Interactive shell and XCU utilities:** `/boot/sh` gives POSIX.1-2024 scripts
+  and job control with all 108 Base XCU utilities. Storage spans read-only
+  `/boot`, writable `/tmp` (`tmpfs`), and disk-backed `/mnt` (`ext2` through
+  Ring 3 `blkdrv`). Refer to [First
+  Boot](docs/manual/getting-started/first-boot.md) and the [Utilities
+  Reference](docs/manual/utilities/index.md).
+- **C17 and POSIX.1-2024 libraries:** Freestanding `libc` (`libc.so` and
+  `libc.a`) and `/boot/ld.so` (`ldd`, `ldconfig`) target all 70 Base C headers
+  and 1037 Base C interfaces. The library includes pthreads, signals, sockets,
+  PTYs, `<math.h>`, and UTF-8 locales. Refer to the [Programming
+  Guide](docs/manual/programming/index.md) and the [Traceability
+  Matrix](docs/60-verification/traceability.md).
+- **Network services, OpenSSH, and sysroot ports:** Ring 3 `netserv` controls
+  network hardware and TCP/IP sockets on `x86-64` and `arm64`. Out-of-tree CMake
+  ports build `zlib`, OpenSSL 3, IANA `tzcode`, `libarchive` (`tar`), and
+  OpenSSH (`sshd`, `ssh-keygen`) for the two targets. Refer to [Networking and
+  OpenSSH](docs/manual/administration/networking-and-ssh.md) and [Third-Party
+  Notices](docs/THIRD-PARTY-NOTICES.md).
+- **Ring 3 services and hardware drivers:** Native headers (`<sys/ipc.h>`,
+  `<sys/intr.h>`, `<sys/vm.h>`) let user-space servers record named `/dev/*`
+  endpoints and control hardware through `CAP_SYS_INTR` pulses, MMIO, and DMA.
+  Refer to [Device Drivers](docs/manual/drivers/index.md) and [System
+  Calls](docs/manual/programming/syscalls/index.md).
 
-- **Operate scripts and command pipelines:** Write POSIX.1-2024 scripts with
-  `if`, `elif`, `else`, `for`, `while`, `until`, `case`, subshells, `{ ... }`
-  groups, and functions. Use `$(...)` command substitution, `$((...))` math,
-  parameter expansion, here-documents (`<<`, `<<-`), `<glob.h>` pattern match,
-  and `trap`. Use standard built-ins (`.`, `:`, `alias`, `unalias`, `cd`,
-  `command`, `eval`, `exec`, `exit`, `export`, `getopts`, `hash`, `pwd`, `read`,
-  `readonly`, `return`, `set`, `shift`, `times`, `ulimit`, `umask`, `unset`,
-  `wait`). An `alias` definition applies to the command words of later commands
-  in the same command list. The shell also targets Issue 8 `$'...'` syntax, `set
-  -o pipefail`, and `read -d` with custom or NUL delimiters.
-- **Operate on read-only, temporary, and disk-backed files:** Examine, copy,
-  move, link, and remove files across `/boot` (`/bin`), `/tmp` (`tmpfs`), and
-  disk-backed storage at `/mnt` (`ext2` on `virtio-blk` on `x86-64` and on
-  BCM2711 EMMC2/SDHCI on `arm64`). Change file modes, ownership, links, FIFOs,
-  and disk space with standard XCU utilities (for example `ls`, `chmod`, `ln`,
-  `mkfifo`, `df`, `du`, `dd`, `find`, `xargs`). Find, change, sort, and select
-  text streams with `grep`, `sed`, `awk`, `ed`, `sort`, `uniq`, `cut`, `tr`,
-  `tail`, `tee`, `paste`, `join`, `expr`, and `printf`. Divide, format,
-  calculate, and expand macros with `split`, `csplit`, `fold`, `expand`,
-  `unexpand`, `pr`, `bc`, and `m4`. Compare, patch, archive, examine, and
-  checksum files with `diff`, `cmp`, `comm`, `patch`, `pax`, `file`, `strings`,
-  `tsort`, and `cksum`. Encode and decode files with `uuencode` and `uudecode`.
-- **Connect through TCP/IP and OpenSSH:** Operate `ping` and `nc` (`-l`, `-k`,
-  `-e`, `-u`) through Ring 3 `netserv` (PCI `virtio-net` on x86-64, BCM2711 DWC2
-  CDC-ECM `usb-net` on arm64). Interactive `init=sh` boot starts
-  `/boot/sshd-setup` to prepare `/mnt/etc/ssh` and make Ed25519, ECDSA, and RSA
-  host keys with `/boot/ssh-keygen`. It then starts OpenSSH Portable
-  `/boot/sshd` (linked with sysroot OpenSSL `3.0.15` and `zlib 1.3.1`) on TCP
-  port 22 for RSA, ECDSA, Ed25519, compressed (`zlib@openssh.com`), password,
-  and PTY logins.
-- **Examine and control processes, clocks, credentials, and terminals:** Show
-  active processes with `ps` and examine identity with `id` and `logname`. Set
-  priority with `nice` and `renice`, and control execution with `sleep`, `time`,
-  `timeout`, and `nohup`. Read POSIX limits with `getconf`, look up NSS entries
-  with `getent`, and show system data with `uname` and `env`. Set terminal modes
-  with `tty`, `stty`, `tput`, and `tabs`. Record messages, change groups, and
-  send user messages with `logger`, `newgrp`, `mesg`, and `write`. Schedule
-  jobs, spool print output, and send local mail with `at`, `batch`, `crontab`,
-  `lp`, and `mailx`. Use locales, time zones, and message catalogs with
-  `locale`, `localedef`, `iconv`, `gencat`, `msgfmt`, `gettext`, `ngettext`,
-  `zic`, `zdump`, and `tzselect`. Create and extract `.tar` and `.tar.gz`
-  archives with `tar`.
+## Fast Start
 
-### For C17 software authors
+Your host must have only **Podman**. The first `./scripts/env.sh` command makes
+the pinned container image from `Containerfile`.
 
-You can write standalone C17 executables in `boot.tar` and operate them in
-isolated Ring 3 address spaces across more than one CPU core:
+```bash
+# Build x86-64 or arm64 and boot interactively into /boot/sh (Ctrl-A X exits)
+./scripts/env.sh build
+./scripts/env.sh run
+./scripts/env.sh --arch arm64 run
 
-- **Processes, credentials, threads, signals, and clocks:** Start processes with
-  `fork`, `_Fork`, `execl*`, `execv*`, `fexecve`, `popen`, `pclose`, and
-  `system`. Reap or examine status with `waitpid` and `waitid`. Set UIDs/GIDs
-  (`setreuid`, `setregid`, `setresuid`, `setresgid`, `initgroups`), `<pwd.h>`
-  and `<grp.h>` iterators, `crypt`, `daemon`, `chroot`, `<syslog.h>`, and
-  `<sys/resource.h>` limits (`getrusage`). Operate multithreaded code with
-  pthreads (robust mutexes and `pthread_atfork`) and ISO C17 `<threads.h>`.
-  Coordinate threads with unnamed and named semaphores, `sched_*` helpers,
-  deferred cancellation, and thread-local `errno`. Use Base signals
-  (`sigaction`, `sigsuspend`, `sigwait*`, `sigqueue`, `sig2str`, `str2sig`,
-  `pause`), monotonic and realtime clocks, timers, and `<time.h>` calendar
-  functions (`gmtime*`, `localtime*`, `mktime`, `strftime`, `tzset`, `tzname`,
-  `clock`, `timespec_get`).
-- **Files, links, FIFOs, IPC, terminals, and event loops:** Use buffered,
-  wide-oriented, and memory-backed `<stdio.h>` and `<wchar.h>` streams
-  (`fmemopen`, `open_memstream`, `open_wmemstream`, `freopen`, `fwide`,
-  `*wprintf`, `*wscanf`, `scanf*`, `getline`, `dprintf`, `asprintf`, `fgetpos`,
-  `fsetpos`). Use permissions, nanosecond timestamps (`futimens`, `utimensat`),
-  hard and symbolic links, FIFOs, positional I/O, and `fsync` durability. Read
-  directories with `posix_getdents` and `scandir`, check space with
-  `<sys/statvfs.h>`, and use the temp-file helpers. Communicate through pipes
-  and `AF_UNIX`, `AF_INET`, and `AF_INET6` sockets (`sendmsg` and `recvmsg` with
-  Ring 3 `SCM_RIGHTS` FD send, `sockatmark`). Use `<netinet/in.h>`,
-  `<netinet/tcp.h>`, `<arpa/inet.h>`, `<net/if.h>`, `<netdb.h>` (`getaddrinfo`,
-  `getnameinfo`, `get*ent`), `<aio.h>`, `<sys/uio.h>`, and `<sys/time.h>`. Open
-  `/dev/null`, `/dev/zero`, `/dev/urandom`, Ring 3 PTYs (`/dev/ptmx`,
-  `/dev/pts/N`, `<sys/ioctl.h>`), and `<termios.h>`. Poll descriptors across
-  servers with `poll`, `ppoll`, `select`, or `pselect`.
-- **Memory, math, and standard C utilities:** Allocate memory from an
-  `mmap`-backed heap (`malloc`, `aligned_alloc`, `reallocarray`), map shared
-  memory (`shm_open`), apply W^X page permissions, or lock pages in RAM
-  (`mlock`). Calculate with `<fenv.h>`, `<math.h>`, `<complex.h>`, and
-  `<tgmath.h>` compiled for `x86-64-v3` with hardware `FMA`. Locale, i18n, and
-  wide text interfaces include `<locale.h>` (`C` and `C.UTF-8`, thread-local
-  `uselocale`, `*_l` helpers), `<langinfo.h>`, `<monetary.h>`, `<iconv.h>`,
-  `<nl_types.h>`, `<libintl.h>`, UTF-8 multibyte conversions, `<wctype.h>`, and
-  `<wchar.h>` (`wcwidth` and `wcswidth` UTF-8 column widths). Other helpers
-  include `strtod*`, `quick_exit`, `qsort_r`, `getsubopt`, `stpcpy`, `memmem`,
-  `strerror_r`, `getopt`, `fnmatch`, `<regex.h>`, `<glob.h>`, `<wordexp.h>`,
-  `<tar.h>`, `<cpio.h>`, `<dlfcn.h>` (`ET_DYN` W^X dynamic load), `setjmp`,
-  `realpath`, `<stdatomic.h>`, and `<uchar.h>`.
-- **Dynamic ELF loader and sysroot libraries:** Link executables dynamically
-  with `PT_INTERP=/boot/ld.so`. The freestanding Ring 3 dynamic linker reads
-  `DT_NEEDED` shared libraries from `/dev/vfs` (in `LD_LIBRARY_PATH`,
-  `/etc/ld.so.conf`, then `/boot`, `/lib`, and `/usr/lib`), applies `R_X86_64_*`
-  relocations, obeys W^X, and starts `DT_INIT_ARRAY` constructors. Use
-  `/usr/bin/ldd` (symlink to `/boot/ld.so`) or `LD_TRACE_LOADED_OBJECTS=1` to
-  trace dependencies, and `/usr/sbin/ldconfig` to keep `DT_SONAME` symlinks.
-  Link dynamically against shared `libc.so` (soname `libc.so`, included in the
-  boot image). Dynamic executables send `dlopen`, `dlsym`, `dlclose`, and
-  `dladdr` calls to `/boot/ld.so` through weak `ldso_*` exports. Link sysroot
-  `zlib` (`libz.a`, shared `libz.so.1` with `libz.so` symlink, `<zlib.h>`) for
-  DEFLATE and gzip compression. Link sysroot OpenSSL `3.0.15` (`libcrypto.a`,
-  `libssl.a`, shared `libcrypto.so.3` and `libssl.so.3` with `libcrypto.so` and
-  `libssl.so` symlinks, `<openssl/*.h>`) for SHA-256, AES-GCM, RSA, ECDSA,
-  Ed25519, X.509, and TLS 1.3. These sysroot ports build for `x86-64` and
-  `arm64`.
+# Build Lean 4 formal proofs and HTML documentation
+./scripts/env.sh formal
+./scripts/env.sh docs
 
-### For system server and driver authors
+# Do the full verification gate (format, text, STE, builds, QEMU, lint, CTest)
+./scripts/build-agent.sh
+```
 
-Native microkernel headers (`<sys/ipc.h>`, `<sys/intr.h>`, `<sys/proc.h>`,
-`<sys/thread.h>`, `<sys/vm.h>`, `<sys/blk.h>`, `<sys/net.h>`) let you make
-isolated Ring 3 OS services external to the kernel:
+For setup steps, SSH login, and build options, refer to [Getting
+Started](docs/manual/getting-started/index.md), [System
+Administration](docs/manual/administration/index.md), the [cmake
+skill](docs/skills/cmake/SKILL.md), and the [dev-environment
+skill](docs/skills/dev-environment/SKILL.md).
 
-- Record named services with `sysproc` and process synchronous or scatter-gather
-  client messages and pulses across 256 priority levels with priority
-  inheritance.
-- Make privileged hardware drivers (`CAP_SYS_INTR`) with IOAPIC IRQ-to-IPC
-  pulses, port I/O, MMIO maps, DMA buffers, and PCI configuration access (as in
-  `rtcdrv`, `ttyserv`, `blkdrv`, and `netserv`).
-- Use `/dev/net` (`netserv`) for NIC Ethernet, ARP, and IPv4 traffic (PCI
-  `virtio-net` on x86-64, BCM2711 DWC2 CDC-ECM `usb-net` on arm64). It also
-  gives dual-stack IPv4/IPv6 loopback, ICMP, UDP, and TCP sockets.
+## Closed-Loop Workflow and Traceability
 
-### Accurate inventory and next plans
+Development operates as one repeatable **Blueprint -> Fabricator -> Testbed ->
+Checks** loop governed by [AGENTS.md](AGENTS.md) and
+[docs/skills/](docs/skills/).
 
-- **Accurate symbol and utility inventory:** Do `./scripts/env.sh ctest -R
-  posix.symbol_diff` and open `build/posix-symbol-diff.txt` for the active
-  inventory of POSIX.1-2024 Base headers, functions, and XCU utilities. Refer
-  also to the [traceability matrix](docs/60-verification/traceability.md).
-- **Planned next:** All 70 POSIX.1-2024 Base C headers, all 1037 Base C
-  interfaces, and all 108 Base XCU utilities are active. Kernel `PT_INTERP`
-  load, the Ring 3 dynamic linker `/boot/ld.so`, shared `libc.so`, shared
-  `libz.so.1`, and shared `libcrypto.so.3` and `libssl.so.3` are active. OpenSSH
-  Portable and `bin/` utilities link dynamically. Refer to
-  [docs/records/TASKS.md](docs/records/TASKS.md) and
-  [docs/records/ROADMAP.md](docs/records/ROADMAP.md).
-- **Hardware-in-the-loop startup (queued):** The roadmap adds a four-step
-  QEMU-to-HIL workflow. It boots Raspberry Pi 400 (BCM2711) bare metal in RAM
-  through one USB-C cable. The interim console is a USB CDC-ACM device. Refer to
-  the [HIL test document](docs/60-verification/hil-testing.md) and the
-  [Raspberry Pi 400 document](docs/60-verification/hil-rpi400.md).
+```mermaid
+flowchart TD
+    AGENT["Author / AI Agent<br/>(AGENTS.md and docs/skills)"]
+    BLUEPRINT["Blueprint and Specs<br/>(POSIX.1-2024, Sphinx-Needs, Lean 4)"]
+    FABRICATOR["Fabricator<br/>(Podman, LLVM/Clang, CMake/Ninja)"]
+    TESTBED["Testbed and Proofs<br/>(QEMU, Lean 4, llvm-lean, HIL)"]
+    GATES["Quality Checks<br/>(format, STE, tidy,<br/>CTest, Sphinx -W)"]
 
-## Source tree
+    AGENT -->|"Change specs, proofs, and code"| BLUEPRINT
+    BLUEPRINT -->|"Compile kernels, sysroot, docs"| FABRICATOR
+    FABRICATOR -->|"Boot images and do proofs"| TESTBED
+    TESTBED -->|"Check verdicts and metrics"| GATES
+    GATES -->|"OK: commit / Error: repair"| AGENT
+```
 
-- `kernel/` — Ring 0 kernel: boot code, platform HAL, and core subsystems
-- `libc/` — freestanding C17 and POSIX.1-2024 user-space C library
-- `servers/` — Ring 3 system servers (`sysproc`, `pipeserv`, `vfsserv`,
-  `ttyserv`, `sockserv`, `ipcserv`, `rtcdrv`, `blkdrv`, `netserv`)
-- `bin/` — Ring 3 command shell (`sh`) and core utilities (`echo`, `cat`, `ls`,
-  `true`, `false`, `test`) for POSIX.1-2024 XCU interfaces
-- `tests/` — QEMU harness (`test_runner.py`), Ring 3 tests (`ipccli`, `sigtest`,
-  `proctest`, `drvtest`, `timetest`, `pthreadtest`, `forkpipetest`,
-  `exechelper`, `aiotest`, `canceltest`, `libctest`, `heaptest`, `vfstest`,
-  `shmtest`, `ttytest`, `stdiotest`, `socktest`, `shtest`), `posix/`, and
-  `traceability/`
-- `config/sphinx/`, `tools/` — Sphinx-Needs traceability model, code marker
-  scanner, model auditor, and repository STE check
-- `scripts/` — container, build, format, pre-commit, and `boot.tar` helper
-  scripts
-- `docs/` — Sphinx-Needs requirements, architecture, decisions, records, HIL
-  test documents, and agent skills
-- `iso/` — GRUB Multiboot2 boot configuration
-- `cmake/` — Clang target toolchain for CMake
-- `Containerfile` — repeatable Podman build and QEMU container file
+- **Symmetric four-step build:** CMake and LLVM/Clang compile freestanding C17
+  into symmetric `build/x86-64/` and `build/arm64/` trees in four steps: sysroot
+  headers, `libc` and `/boot/ld.so`, Ring 3 user space (`boot.tar`), and kernel
+  images. Production `kernel.elf` and verification `kernel-test.elf` link from
+  the same unmodified `kernel_objs` library. Refer to the [Codebase
+  Map](docs/00-overview/codebase-map.md).
+- **Bidirectional traceability:** Sphinx-Needs connects decisions (`BDR_`,
+  `ADR_`, `WDR_`), requirements (`SYS_`, `SWR_`), design items (`ARC_`, `ICD_`,
+  `COMP_`), and verification items (`VER_`) to in-code `need::` tags and
+  Lean-exported `SWR_` records. Sphinx `-W` stops the build on broken links,
+  missing tests, or untagged code. Refer to [Document Author
+  Instructions](docs/00-overview/authoring.md) and the [Traceability
+  Matrix](docs/60-verification/traceability.md).
 
-## Code rules
+## Formal Verification (Lean 4 and LLVM IR)
 
-The kernel and the library use freestanding C17 with warnings as errors. Kernel
-code operates without a C runtime and maps code read-only (W^X). The kernel does
-not dereference user pointers directly. It examines page permissions and makes
-copies through the physical HHDM map with SMAP active. File names, source text,
-STE rules, traceability, and copyright rules stay in
-[docs/records/CONVENTIONS.md](docs/records/CONVENTIONS.md).
+Standard tests examine only finite inputs. To examine hardware registers, bit
+masks, memory barriers, and kernel invariants for all inputs, `microkernel` uses
+a four-layer **Lean 4** pipeline in `formal/` (built out of source into
+`build/formal/`):
 
-## Status
+1. **Canonical specifications (`formal/Canonical/`):** Minimal Lean 4
+   specifications derived from clean-room reference skills (`arm64-bcm2711-hw`,
+   `posix-issue8-os-dev`, `usb-device-host`) and audited against `.tsv`
+   manifests.
+2. **Design models and zero-`sorry` proofs (`formal/Design/`):** Colocated
+   internal specs, bit-vector models, and refinement proofs that mirror the C17
+   source tree with zero warnings and zero `sorry` statements.
+3. **Unmodified QEMU differential vectors (`build/formal/vectors/`):**
+   Deterministic test vectors exported from Lean 4 and executed by unmodified
+   C17 binaries in QEMU with no host hardware mocks.
+4. **Fail-closed LLVM IR proofs (`tools/llvm-lean/`):** A host C++ lifter
+   translates compiled LLVM IR into Lean 4. Equivalence theorems then prove that
+   compiled C functions agree with the design model bit for bit.
 
-Refer to [docs/records/TASKS.md](docs/records/TASKS.md) and
-[docs/records/HISTORY.md](docs/records/HISTORY.md) for the milestone plan and
-task records. The build completed milestones 1 to 6, POSIX clocks and timers,
-pthreads and semaphores, and `fork`, `execve`, `pipe2`, `dup3`, and `ppoll`. It
-also completed `<aio.h>`, cancellation points, `<stdio.h>` mutexes, and Issue 8
-C17 library functions. Milestones after that added the 4-check POSIX harness,
-`mmap`-backed heap reclamation, Ring 3 VFS (`bootfs` and `tmpfs`), and
-option-gated `SHM`, `ML`, and `MLR`. They also added Ring 3 COM1 TTY
-(`<termios.h>`), buffered `<stdio.h>`, `setenv`, `unsetenv`, `execvp`, and core
-C17 and POSIX headers.
+```mermaid
+flowchart TD
+    SKILL["Canonical Reference Skills<br/>(.tsv Hardware, API Manifests)"]
+    CANON["formal/Canonical/<br/>Audited Lean 4 Specifications"]
+    DESIGN["formal/Design/<br/>Specs, Models, Zero-sorry Proofs"]
+    QEMU["Unmodified QEMU<br/>Differential Vector Replay"]
+    LLVM["tools/llvm-lean/<br/>LLVM IR Lifter and IR == Model"]
+    TRACE["Sphinx-Needs Traceability<br/>(Markdown + Lean SWR_ and VER_)"]
 
-Newer milestones added Ring 3 `AF_UNIX` local sockets (`accept4`), the Ring 3
-command shell (`sh`) with job control, and `<sys/select.h>` leak tests. They
-also added ACPI `MADT`/`SPCR` driver discovery, isolated `x86-64` HAL code, and
-optional LLVM coverage (`./scripts/env.sh coverage`). The newest milestones must
-have `x86-64-v3` with `XSAVE`/`XRSTOR`, and add `<fenv.h>` and `<math.h>` with
-`FMA`. The newest milestones also mount disk-backed `ext2` (`/mnt`) on Ring 3
-`virtio-blk` (`/dev/blk`) on `x86-64` and on Ring 3 BCM2711 EMMC2/SDHCI on
-`arm64`.
+    SKILL -->|"manifest audit"| CANON
+    CANON -->|"refinement proof"| DESIGN
+    DESIGN -->|"export vectors"| QEMU
+    DESIGN -->|"IR equivalence"| LLVM
+    CANON --> TRACE
+    DESIGN --> TRACE
+    LLVM --> TRACE
+    QEMU --> TRACE
+```
 
-## Documents
+Assurance claims stay explicit with a documented Trusted Computing Base (we do
+not claim a verified compiler backend, verified silicon, or official standard
+certification). Phase 1 (`arm64` BCM2711 watchdog) finished, and Phases 2 to 4
+expand proofs across platform HALs, Ring 0 invariants, and Ring 3 modules. Refer
+to [Formal Verification Methodology](docs/00-overview/formal-verification.md),
+the [Formal Verification
+Specification](docs/60-verification/formal-verification.md), the [Formal
+Workspace Guide](formal/index.md), and the [Roadmap](docs/records/ROADMAP.md).
 
-- [AGENTS.md](AGENTS.md): governance for AI agents (commit mode, workflow,
-  pre-commit checklist)
-- [docs/index.md](docs/index.md): the Sphinx-Needs requirements, architecture,
-  and POSIX.1-2024 traceability model
-- [docs/00-overview/context.md](docs/00-overview/context.md): system overview,
-  directory structure, and integration points
-- [docs/records/CONVENTIONS.md](docs/records/CONVENTIONS.md): file names, source
-  text, STE rules, traceability, and copyright rules
-- [docs/30-architecture/adr/index.md](docs/30-architecture/adr/index.md),
-  [docs/10-product/bdr/index.md](docs/10-product/bdr/index.md), and
-  [docs/00-overview/wdr/index.md](docs/00-overview/wdr/index.md): architecture,
-  business, and workflow decision records
-- [docs/records/TASKS.md](docs/records/TASKS.md),
-  [docs/records/ROADMAP.md](docs/records/ROADMAP.md), and
-  [docs/records/HISTORY.md](docs/records/HISTORY.md): active tasks, roadmap, and
-  completed milestones
-- [docs/60-verification/qemu-harness.md](docs/60-verification/qemu-harness.md):
-  headless QEMU test harness architecture, boot modes, and error triage
-- Skills:
-  - [cmake](docs/skills/cmake/SKILL.md) — build, tests, and user executables
-  - [qemu-debug](docs/skills/qemu-debug/SKILL.md) — QEMU error triage, monitor
-    checks, and kernel symbols
-  - [clang-format](docs/skills/clang-format/SKILL.md) — code format checks
-  - [clang-tidy](docs/skills/clang-tidy/SKILL.md) — static analysis
-  - [dev-environment](docs/skills/dev-environment/SKILL.md) — the container
-    environment
-  - [git](docs/skills/git/SKILL.md) — commits and branches
-  - [state-management](docs/skills/state-management/SKILL.md) — tasks, history,
-    decisions, notices
-  - [keepachangelog](docs/skills/keepachangelog/SKILL.md) — the changelog format
-  - [create-skill](docs/skills/create-skill/SKILL.md) — new agent skills
-  - [arm64-bcm2711-hw](docs/skills/arm64-bcm2711-hw/SKILL.md) — Armv8-A and
-    BCM2711 hardware reference and manifest
-  - [usb-device-host](docs/skills/usb-device-host/SKILL.md) — USB 2.0, CDC-ACM,
-    DWC2, and xHCI reference and manifest
+## Verification, Coverage, and Hardware-in-the-Loop
+
+- **Headless QEMU testbeds:** Automated serial harnesses check `x86-64` and
+  `arm64` boots. They do tests of SMP scheduling, IPC, signals, POSIX.1-2024
+  `libc` and utilities, dynamic load, cold-boot `ext2` persistence, and
+  end-to-end OpenSSH. Refer to the [QEMU Test
+  Harness](docs/60-verification/qemu-harness.md).
+- **Four automated coverage suites:** `formal.coverage` monitors all six formal
+  pipeline boundaries. `posix.symbol_diff` compares sysroot headers, `libc`
+  symbols, and XCU utilities against POSIX.1-2024 Base. `./scripts/env.sh
+  coverage` makes on-demand LLVM C line and branch reports. `docs.audit` checks
+  full Sphinx-Needs traceability. Refer to [Verification Coverage Tests and
+  Reports](docs/60-verification/coverage.md).
+- **Static analysis and boundary checks:** `./scripts/build-agent.sh` checks
+  `clang-format`, `clang-tidy`, 80-column text rules, optional STE rules, and
+  `arch.microkernel_boundary` (`CNV_0007`). Refer to
+  [Conventions](docs/records/CONVENTIONS.md).
+- **Hardware-in-the-Loop (HIL):** A board-neutral, QEMU-first workflow targets
+  bare-metal hardware. The Raspberry Pi 400 (BCM2711) is the first hardware test
+  platform, with RAM-boot through one USB-C cable and watchdog self-reset or
+  `uhubctl` VBUS power control. Refer to the [HIL Test
+  Document](docs/60-verification/hil-testing.md), the [Raspberry Pi 400 HIL
+  Guide](docs/60-verification/hil-rpi400.md), and the [Raspberry Pi 400
+  Manual](docs/manual/administration/raspberry-pi-400.md).
+
+## Source Tree
+
+- `kernel/` — Ring 0 freestanding C17 kernel (`arch/x86-64`, `arch/arm64`,
+  `core/`)
+- `libc/` — freestanding C17 and POSIX.1-2024 `libc` (`libc.so`, `libc.a`) and
+  `/boot/ld.so`
+- `servers/` — isolated Ring 3 servers (`sysproc`, `vfsserv`, `pipeserv`,
+  `sockserv`, `ipcserv`, `ttyserv`, `rtcdrv`, `blkdrv`, `netserv`, `usbserv`)
+- `bin/` — Ring 3 command shell (`sh`) and POSIX.1-2024 XCU utilities
+- `formal/` — Lean 4 workspace (`Common/`, `Canonical/`, `Design/`, needs and
+  coverage exporters)
+- `tests/` — QEMU harnesses, Ring 0 and Ring 3 tests, POSIX checks, and boundary
+  checks
+- `docs/` — standalone [Microkernel Manual](docs/manual/index.md), Sphinx-Needs
+  model, records, and skills
+- `boards/` — Hardware-in-the-Loop board configuration files
+- `cmake/`, `iso/` — Clang target toolchains, port build files, and GRUB
+  Multiboot2 configuration
+- `config/`, `tools/`, `scripts/` — Sphinx extensions, `llvm-lean`, coverage,
+  HIL, and STE tools, and container scripts
+- `Containerfile` — repeatable Podman build, QEMU, and Lean 4 container image
+
+For build outputs, virtual memory constants, and checklists, refer to the
+[Codebase Map](docs/00-overview/codebase-map.md).
+
+## Documentation Map
+
+- **User and developer manual:** [Microkernel Manual](docs/manual/index.md) —
+  [Getting Started](docs/manual/getting-started/index.md), [System
+  Architecture](docs/manual/architecture/index.md), [System
+  Administration](docs/manual/administration/index.md), [Device
+  Drivers](docs/manual/drivers/index.md), [Programming
+  Guide](docs/manual/programming/index.md), [Security
+  Guide](docs/manual/security/index.md), and [Utilities
+  Reference](docs/manual/utilities/index.md).
+- **Formal verification and coverage:** [Formal Verification
+  Methodology](docs/00-overview/formal-verification.md), [Formal Verification
+  Specification](docs/60-verification/formal-verification.md), [Verification
+  Coverage](docs/60-verification/coverage.md), and [Formal Workspace
+  Guide](formal/index.md).
+- **Traceability and architecture:** [Traceability Root](docs/index.md), [System
+  Context](docs/00-overview/context.md), [Codebase
+  Map](docs/00-overview/codebase-map.md),
+  [Conventions](docs/records/CONVENTIONS.md),
+  [ADRs](docs/30-architecture/adr/index.md),
+  [BDRs](docs/10-product/bdr/index.md), and
+  [WDRs](docs/00-overview/wdr/index.md).
+- **Tests and HIL:** [QEMU Test Harness](docs/60-verification/qemu-harness.md),
+  [HIL Test Document](docs/60-verification/hil-testing.md), and [Raspberry Pi
+  400 HIL Guide](docs/60-verification/hil-rpi400.md).
+- **Project records:** [Tasks](docs/records/TASKS.md),
+  [Roadmap](docs/records/ROADMAP.md), [History](docs/records/HISTORY.md), and
+  [Changelog](CHANGELOG.md).
+- **AI agent governance:** [AGENTS.md](AGENTS.md) and project skills:
+
+| Skill | Purpose |
+| --- | --- |
+| [cmake](docs/skills/cmake/SKILL.md) | Four-step build and CTest |
+| [dev-environment](docs/skills/dev-environment/SKILL.md) | Podman container |
+| [qemu-debug](docs/skills/qemu-debug/SKILL.md) | QEMU triage and symbols |
+| [clang-format](docs/skills/clang-format/SKILL.md) | C source format |
+| [clang-tidy](docs/skills/clang-tidy/SKILL.md) | C static analysis |
+| [git](docs/skills/git/SKILL.md) | Commits and git hooks |
+| [state-management](docs/skills/state-management/SKILL.md) | State records |
+| [keepachangelog](docs/skills/keepachangelog/SKILL.md) | Changelog format |
+| [create-skill](docs/skills/create-skill/SKILL.md) | Make new skills |
+| [arm64-bcm2711-hw](docs/skills/arm64-bcm2711-hw/SKILL.md) | Arm64 / BCM2711 |
+| [usb-device-host](docs/skills/usb-device-host/SKILL.md) | USB, DWC2, xHCI |
 
 ## License
 

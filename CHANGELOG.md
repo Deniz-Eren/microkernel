@@ -22,6 +22,11 @@ a Changelog](https://keepachangelog.com).
 
 ### Changed
 
+- Rewrote `README.md` into a concise, diagram-backed project overview that
+  covers real-time, low-latency microkernel architecture, dual-architecture
+  `x86-64` and `arm64` parity, Lean 4 and LLVM IR formal verification, the four
+  automated coverage suites, and board-neutral HIL, linking to `docs/manual/`
+  and specialized verification documents for full technical detail.
 - Widened Sphinx HTML documentation pages fluidly up to `1280px` above the
   Alabaster `940px` sidebar breakpoint, added click-to-expand Mermaid lightbox
   viewing and compact flowchart spacing in `config/sphinx/readme_include.py`,
