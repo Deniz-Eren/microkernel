@@ -22,6 +22,17 @@ a Changelog](https://keepachangelog.com).
 
 ### Added
 
+- Added the POSIX.1-2024 XCU `pathchk` test suite
+  (`tests/utilstest/test_pathchk.c`) with default-mode file system checks, `-p`
+  portable character set and limit boundaries, `-P` empty pathname and
+  leading-hyphen checks, the combined `-pP` and `-Pp` options, the `--`
+  end-of-options form, multiple operand processing, the unknown option and
+  missing operand error paths with status `1`, the `V1_chap08` environment
+  variables, and inherited `SIG_IGN` dispositions under `SWR_LIBC_0075` and
+  `VER_LIBC_0073`. The `pathchk` utility now targets full compatibility with the
+  interfaces from the XCU specification, checks the underlying file system by
+  default, and applies the portable checks independently of the file system
+  (`TSK_0173`).
 - Added the POSIX.1-2024 XCU `mkfifo` test suite
   (`tests/utilstest/test_mkfifo.c`) with single and multiple FIFO creation, a
   write and read round-trip through a created FIFO, default `umask` application,

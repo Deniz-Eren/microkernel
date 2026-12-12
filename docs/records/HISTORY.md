@@ -21,6 +21,25 @@ initial IDs or links.
 :columns: id; title; status; traces as "Traces to"; traces_back as "Traced by"
 ```
 
+### TSK_0173 — Add `pathchk` and do tests (POSIX.1-2024)
+
+```{task} Add pathchk and do tests (POSIX.1-2024)
+:id: TSK_0173
+:status: done
+:traces: BDR_0003, SYS_LIBC_0001, RDM_0012
+
+Add the `pathchk` utility for full POSIX.1-2024 (Issue 8) compatibility. Add a
+test suite for the full interface in the specification at
+`https://pubs.opengroup.org/onlinepubs/9799919799/utilities/pathchk.html`.
+Include each command-line option, operand, and synopsis. Make sure that `stdin`,
+`stdout`, `stderr`, input files, output files, and `V1_chap08` environment
+parameters operate correctly. Do a check of asynchronous signal operation and
+the exit status for each condition.
+
+Update `docs/manual/utilities/pathchk.md` and `docs/manual/utilities/index.md`
+using the standard manual template.
+```
+
 ### TSK_0160 — Add `mkfifo` and do tests (POSIX.1-2024)
 
 ```{task} Add mkfifo and do tests (POSIX.1-2024)

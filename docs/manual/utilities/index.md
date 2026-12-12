@@ -87,7 +87,7 @@ official certification.
 - [nohup](nohup.md): Run a command immune to hangup signals.
 - [paste](paste.md): Merge corresponding lines of files.
 - [patch](patch.md): Apply a diff file to an original file.
-- [pathchk](pathchk.md): Validate pathnames for portability.
+- [pathchk](pathchk.md): Check pathname validity and portability.
 - [pax](pax.md): Read, write, and copy portable archives (ustar and cpio).
 - [ping](ping.md): Send ICMP echo requests over `/dev/net`.
 - [pr](pr.md): Format text files for paginated printing.

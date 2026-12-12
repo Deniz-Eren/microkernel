@@ -2297,5 +2297,8 @@ int main(void) {
     if (test_mkfifo_utility() != 0) {
         return 1;
     }
+    if (test_pathchk_utility() != 0) {
+        return 1;
+    }
     return 0;
 }

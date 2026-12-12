@@ -1085,3 +1085,21 @@ usage, invalid mode, existing file, and missing parent error paths with status
 1. It also covers the `V1_chap08` environment variables and asynchronous signal
 defaults ({need}`SWR_LIBC_0074`).
 ```
+
+```{ver} Test of the POSIX.1-2024 XCU pathchk utility in QEMU
+:id: VER_LIBC_0073
+:status: active
+:tags: integration
+:verifies: SWR_LIBC_0075
+
+The QEMU test harness starts `utilstest` (`tests/utilstest/test_pathchk.c`).
+This test does a check of valid default-mode pathnames, the non-directory
+component error, the unsearchable directory error, and the length limit errors.
+It also covers the `-p` portable character set and limit boundaries. It also
+covers the `-P` empty pathname and leading-hyphen checks, the combined `-pP` and
+`-Pp` options, and the `--` end-of-options form. It also covers the multiple
+operand processing, the unknown option, and the missing operand error paths with
+status
+1. It also covers the `V1_chap08` environment variables and asynchronous signal
+defaults ({need}`SWR_LIBC_0075`).
+```

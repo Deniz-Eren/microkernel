@@ -25,6 +25,7 @@
 /* need:: VER_LIBC_0070 */
 /* need:: VER_LIBC_0071 */
 /* need:: VER_LIBC_0072 */
+/* need:: VER_LIBC_0073 */
 
 struct util_run {
     int status;
@@ -68,5 +69,6 @@ int test_realpath_utility(void);
 int test_rmdir_utility(void);
 int test_mkdir_utility(void);
 int test_mkfifo_utility(void);
+int test_pathchk_utility(void);
 
 #endif /* TEST_UTILS_H */

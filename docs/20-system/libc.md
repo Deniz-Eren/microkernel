@@ -1083,6 +1083,23 @@ The exit status must be `0` for success and `1` for any error
 ({need}`SYS_LIBC_0001`).
 ```
 
+```{swr} Give the POSIX.1-2024 XCU pathchk utility
+:id: SWR_LIBC_0075
+:status: active
+:posix: XCU/pathchk
+:derives: SYS_LIBC_0001
+:traces: BDR_0003
+
+User space must give the isolated Ring 3 `pathchk` utility. It must check each
+`pathname` operand in the order given on the command line. The default checks
+must use the underlying file system, and the `-p` option must check the portable
+limits and character set instead. The `-P` option must reject an empty pathname
+and components that start with a hyphen. The `--` form must end option
+processing, and the utility must honor the `V1_chap08` environment variables.
+The exit status must be `0` for success and `1` for any error
+({need}`SYS_LIBC_0001`).
+```
+
 [xbd-13]:
   https://pubs.opengroup.org/onlinepubs/9799919799/basedefs/V1_chap13.html
 [xbd-14]:
