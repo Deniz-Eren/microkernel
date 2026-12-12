@@ -366,9 +366,13 @@ document.
 - **Mermaid diagrams for concepts and architecture:** When you document a
   subsystem, architecture, protocol, or workflow, add a focused Mermaid diagram
   where it helps show the system or concept. Keep diagrams purposeful and
-  prevent clutter. Prefer vertical layout (`flowchart TD`, `direction TB`) to
-  wide horizontal layouts so that diagrams stay easy to read. Do not put
-  temporary test or item counts in diagrams.
+  prevent clutter. Choose flowchart direction to minimize horizontal box count
+  so diagrams fit the HTML column without heavy scaling. Use `flowchart TD`
+  (with `direction TB`) for narrow or deep graphs (at most 3 parallel nodes in
+  one rank, or breadth <= depth). Use `flowchart LR` for shallow, wide fan-in or
+  fan-out graphs (4 or more parallel nodes in one rank and depth <= 3). Break
+  long labels with `<br/>`, and stack unconnected siblings inside `TD` subgraphs
+  with `~~~`. Do not put temporary test or item counts in diagrams.
 - **Milestone discipline:** Complete one milestone at a time and make a commit
   after each completed milestone. A milestone is completed only when its test
   gives exit code 0. Refer to [docs/records/TASKS.md](docs/records/TASKS.md) and

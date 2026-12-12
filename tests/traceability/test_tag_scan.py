@@ -33,6 +33,7 @@ from needs_model import (  # noqa: E402
 import readme_include  # noqa: E402
 from readme_include import (  # noqa: E402
     MermaidDirective,
+    _inject_layout_css,
     _inject_mermaid_css,
     rewrite_readme_for_docs,
 )
@@ -266,6 +267,32 @@ class TagScanTests(unittest.TestCase):
         self.assertIn('A["Line 1&lt;br/&gt;Line 2"]', html_out)
         self.assertIn("--&gt;", html_out)
 
+        ctx_layout_none: dict[str, object] = {
+            "body": "<p>No diagram here</p>",
+            "metatags": None,
+        }
+        _inject_layout_css(
+            None, "page", "page.html", ctx_layout_none, None  # type: ignore
+        )
+        layout_none = str(ctx_layout_none["metatags"])
+        self.assertTrue(layout_none.startswith("<style>\n"))
+        self.assertIn("body > div.document", layout_none)
+        self.assertIn("body > div.footer", layout_none)
+        self.assertIn("body > div.document div.body", layout_none)
+        self.assertIn("max-width: none;", layout_none)
+
+        ctx_layout: dict[str, object] = {
+            "body": "<p>No diagram here</p>",
+            "metatags": "<meta/>",
+        }
+        _inject_layout_css(
+            None, "page", "page.html", ctx_layout, None  # type: ignore
+        )
+        layout_css = str(ctx_layout["metatags"])
+        self.assertTrue(layout_css.startswith("<meta/><style>\n"))
+        self.assertIn("@media screen and (min-width: 941px)", layout_css)
+        self.assertIn("width: min(1280px, calc(100% - 40px))", layout_css)
+
         ctx_none: dict[str, object] = {
             "body": f"<p>Intro</p>{html_out}",
             "metatags": None,
@@ -278,6 +305,10 @@ class TagScanTests(unittest.TestCase):
         self.assertIn('div.mermaid:not([data-processed="true"])', css_none)
         self.assertIn('div.mermaid[data-processed="true"]', css_none)
         self.assertIn("div.body div.mermaid svg p", css_none)
+        self.assertIn(".mermaid-lightbox-box svg p", css_none)
+        self.assertIn(".mermaid-lightbox-close", css_none)
+        self.assertIn("box-sizing: border-box;", css_none)
+        self.assertIn("max-width: none;", css_none)
 
         ctx_existing: dict[str, object] = {
             "body": html_out,
@@ -314,8 +345,19 @@ class TagScanTests(unittest.TestCase):
 
         readme_include.setup(_FakeApp())  # type: ignore[arg-type]
         self.assertIs(directives.get("mermaid"), MermaidDirective)
+        self.assertIn(("html-page-context", _inject_layout_css), hooks)
         self.assertIn(("html-page-context", _inject_mermaid_css), hooks)
         self.assertTrue(len(js_files) >= 2)
+        init_body = str(js_files[-1][1].get("body", ""))
+        self.assertIn("nodeSpacing", init_body)
+        self.assertIn("mermaid-lightbox", init_body)
+        self.assertIn("Escape", init_body)
+        self.assertIn("closest('a')", init_body)
+        self.assertIn("viewBox", init_body)
+        self.assertIn("aria-modal", init_body)
+        self.assertIn("'role', 'dialog'", init_body)
+        self.assertIn("prevFocus", init_body)
+        self.assertIn("namespaceSvgIds", init_body)
 
 
 if __name__ == "__main__":

@@ -82,18 +82,18 @@ automatically sends `PULSE_CODE_FD_CLOSE` on `O_CLOEXEC` `execve` or process
 exit.
 
 ```mermaid
-flowchart TD
-    APP["User Executable (open, read, write, accept4, ppoll, select, close)"]
-    LIBC["libc Descriptor Layer (fd.c, vfs.c, tty.c, socket.c, select.c)"]
-    KFD["Kernel SYS_FD_OP Table (FD_KIND_*)"]
+flowchart LR
+    APP["User Executable<br/>open/read/write/close, accept4, ppoll, select"]
+    LIBC["libc Descriptor Layer<br/>(fd.c, vfs.c, tty.c, socket.c, select.c)"]
+    KFD["Kernel SYS_FD_OP Table<br/>(FD_KIND_*)"]
 
     subgraph SRVS["Ring 3 Descriptor Servers and Kernel Services"]
         direction TB
-        PIPE["pipeserv (/dev/pipe) - FD_KIND_SERVER"]
-        VFS["vfsserv (/dev/vfs) - FD_KIND_VFS"]
-        TTY["ttyserv (/dev/tty) - FD_KIND_TTY"]
-        SOCK["sockserv (/dev/sock) - FD_KIND_SOCK"]
-        SHM["Kernel SHM and Console - FD_KIND_SHM / CONSOLE"]
+        PIPE["pipeserv (/dev/pipe)<br/>FD_KIND_SERVER"]
+        VFS["vfsserv (/dev/vfs)<br/>FD_KIND_VFS"]
+        TTY["ttyserv (/dev/tty)<br/>FD_KIND_TTY"]
+        SOCK["sockserv (/dev/sock)<br/>FD_KIND_SOCK"]
+        SHM["Kernel SHM and Console<br/>FD_KIND_SHM / CONSOLE"]
     end
 
     APP --> LIBC

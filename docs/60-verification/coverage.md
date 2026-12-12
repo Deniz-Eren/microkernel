@@ -19,7 +19,7 @@ work-in-progress targets).
 | Traceability | `docs.audit` | `docs/60-verification/traceability.md` |
 
 ```mermaid
-flowchart TD
+flowchart LR
     TSV["Manifest TSVs<br/>arm64, usb, issue8"]
     LEAN["Lean 4 Environment<br/>ExportCoverage.lean"]
     CFILES["Production C Tree<br/>kernel, servers, libc, bin"]

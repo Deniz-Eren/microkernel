@@ -22,6 +22,13 @@ a Changelog](https://keepachangelog.com).
 
 ### Changed
 
+- Widened Sphinx HTML documentation pages fluidly up to `1280px` above the
+  Alabaster `940px` sidebar breakpoint, added click-to-expand Mermaid lightbox
+  viewing and compact flowchart spacing in `config/sphinx/readme_include.py`,
+  and updated `AGENTS.md` with the breadth-versus-depth `TD`/`LR` Mermaid
+  direction rule. Updated shallow, wide flowcharts (`coverage.md`, `ipc.md`,
+  `ADR_0041`, `ADR_0044`, `ADR_0046`, `ADR_0053`) to `flowchart LR` with wrapped
+  labels and stacked unconnected subgraph siblings in `ADR_0024` with `~~~`.
 - Modularized the build system out of the monolithic root `CMakeLists.txt` into
   dedicated `cmake/` helpers and subdirectory `CMakeLists.txt` files
   (`TSK_0275`). Moved shared Ring 3, Ring 0, port, and packaging rules into
