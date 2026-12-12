@@ -104,6 +104,7 @@ int test_true_utility(void) {
         close(in_p[0]);
         close(in_p[1]);
         close(ofd);
+        (void)unlink("/tmp/true_out.txt");
         return -1;
     }
     if (pid == 0) {

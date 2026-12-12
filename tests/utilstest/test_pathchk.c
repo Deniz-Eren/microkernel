@@ -121,10 +121,10 @@ int test_pathchk_utility(void) {
     char saved_cwd[256];
     char long256[300];
     char long130[300];
+    char p250[300];
     char p251[300];
-    char p252[300];
+    char full255[300];
     char full256[300];
-    char full257[300];
     char nonascii[16];
     mode_t saved_umask;
     int rc = -1;
@@ -162,45 +162,82 @@ int test_pathchk_utility(void) {
     char *a4[] = {"pathchk", "pc file.txt", NULL};
     char *a5[] = {"pathchk", "pc x@!.y", NULL};
     char *a6[] = {"pathchk", "--", "-foo", NULL};
+    char *a7[] = {"pathchk", "pc_nx", NULL};
     if (expect_ok(a0, "existing file", &r) != 0 ||
         expect_ok(a1, "existing directory", &r) != 0 ||
         expect_ok(a2, "missing leaf", &r) != 0 ||
         expect_ok(a3, "root", &r) != 0 ||
         expect_ok(a4, "space and dot", &r) != 0 ||
         expect_ok(a5, "punctuation missing leaf", &r) != 0 ||
-        expect_ok(a6, "-- leading hyphen", &r) != 0) {
+        expect_ok(a6, "-- leading hyphen", &r) != 0 ||
+        expect_ok(a7, "unsearchable final directory", &r) != 0) {
         goto cleanup;
     }
 
     /* 2. Default-mode file system errors: a non-directory intermediate
-     *    component, an unsearchable directory, a component over NAME_MAX, a
-     *    component over the file system limit, and a pathname over PATH_MAX. A
-     *    pathname at PATH_MAX still passes. */
+     *    component or trailing slash, an unsearchable directory prefix or cwd,
+     *    a component over NAME_MAX, a component over the file system limit, and
+     *    a pathname at or over PATH_MAX (including NUL). A 255-byte pathname
+     *    still passes. */
     build_long_comp(long256, 256u);
     build_long_comp(long130, 130u);
-    if (build_p_path(p251, 251u) != 0 || build_p_path(p252, 252u) != 0) {
+    if (build_p_path(p250, 250u) != 0 || build_p_path(p251, 251u) != 0) {
         printf("[FAIL] pathchk test path build failed\n");
         goto cleanup;
     }
+    tmp_prefix_path(full255, p250, 250u);
     tmp_prefix_path(full256, p251, 251u);
-    tmp_prefix_path(full257, p252, 252u);
     char *b0[] = {"pathchk", "/tmp/pc_file/child", NULL};
+    char *b0s[] = {"pathchk", "pc_file/", NULL};
     char *b1[] = {"pathchk", "pc_nx/child", NULL};
+    char *b1s[] = {"pathchk", "pc_nx/", NULL};
     char *b2[] = {"pathchk", long256, NULL};
     char *b3[] = {"pathchk", long130, NULL};
-    char *b4[] = {"pathchk", full257, NULL};
-    char *b5[] = {"pathchk", full256, NULL};
+    char *b4[] = {"pathchk", full256, NULL};
+    char *b5[] = {"pathchk", full255, NULL};
     if (expect_err(b0, "ENOTDIR intermediate", &r) != 0 ||
+        expect_err(b0s, "ENOTDIR trailing slash", &r) != 0 ||
         expect_err(b1, "EACCES directory", &r) != 0 ||
+        expect_err(b1s, "EACCES trailing slash", &r) != 0 ||
         expect_err(b2, "component over NAME_MAX", &r) != 0 ||
         expect_err(b3, "component over fs limit", &r) != 0 ||
-        expect_err(b4, "path over PATH_MAX", &r) != 0 ||
-        expect_ok(b5, "path at PATH_MAX", &r) != 0) {
+        expect_err(b4, "path 256 fails PATH_MAX", &r) != 0 ||
+        expect_ok(b5, "path 255 fits PATH_MAX", &r) != 0) {
+        goto cleanup;
+    }
+    /* Relative pathname inside an unsearchable cwd fails, while "." passes. */
+    pid_t cw_pid = fork();
+    if (cw_pid < 0) {
+        printf("[FAIL] pathchk unsearchable cwd fork failed\n");
+        goto cleanup;
+    }
+    if (cw_pid == 0) {
+        if (chdir("pc_nx") != 0) {
+            _exit(10);
+        }
+        struct util_run cr = {0};
+        char *rel_bad[] = {"pathchk", "child", NULL};
+        char *rel_dot[] = {"pathchk", ".", NULL};
+        if (util_run_capture("/bin/pathchk", rel_bad, NULL, &cr) != 0 ||
+            cr.status != 1 || cr.err[0] == '\0') {
+            _exit(11);
+        }
+        if (util_run_capture("/bin/pathchk", rel_dot, NULL, &cr) != 0 ||
+            cr.status != 0 || cr.err[0] != '\0') {
+            _exit(12);
+        }
+        _exit(0);
+    }
+    int cw_st = 0;
+    if (waitpid(cw_pid, &cw_st, 0) != cw_pid || !WIFEXITED(cw_st) ||
+        WEXITSTATUS(cw_st) != 0) {
+        printf("[FAIL] pathchk unsearchable cwd check failed st=%d\n",
+               WIFEXITED(cw_st) ? WEXITSTATUS(cw_st) : -1);
         goto cleanup;
     }
 
-    /* 3. -p boundaries: a 14-char component passes and 15 fails, a 256-byte
-     *    pathname passes and 257 fails, portable chars pass, and space, at,
+    /* 3. -p boundaries: a 14-char component passes and 15 fails, a 255-byte
+     *    pathname passes and 256 fails, portable chars pass, and space, at,
      *    tilde, and non-ASCII bytes fail. -p does not touch the file system, so
      *    /tmp/pc_file/child still passes. */
     nonascii[0] = 'p';
@@ -220,8 +257,8 @@ int test_pathchk_utility(void) {
     char *d5[] = {"pathchk", "-p", "pc~file", NULL};
     char *d6[] = {"pathchk", "-p", nonascii, NULL};
     char *d7[] = {"pathchk", "-p", "/tmp/pc_file/child", NULL};
-    char *d8[] = {"pathchk", "-p", full256, NULL};
-    char *d9[] = {"pathchk", "-p", full257, NULL};
+    char *d8[] = {"pathchk", "-p", full255, NULL};
+    char *d9[] = {"pathchk", "-p", full256, NULL};
     if (expect_ok(d0, "-p component 14", &r) != 0 ||
         expect_err(d1, "-p component 15", &r) != 0 ||
         expect_ok(d2, "-p portable chars", &r) != 0 ||
@@ -230,8 +267,8 @@ int test_pathchk_utility(void) {
         expect_err(d5, "-p tilde", &r) != 0 ||
         expect_err(d6, "-p non-ASCII", &r) != 0 ||
         expect_ok(d7, "-p ignores file system", &r) != 0 ||
-        expect_ok(d8, "-p path 256", &r) != 0 ||
-        expect_err(d9, "-p path 257", &r) != 0) {
+        expect_ok(d8, "-p path 255", &r) != 0 ||
+        expect_err(d9, "-p path 256", &r) != 0) {
         goto cleanup;
     }
 
@@ -243,6 +280,7 @@ int test_pathchk_utility(void) {
     char *e2[] = {"pathchk", "-p", "", NULL};
     char *e3[] = {"pathchk", "-pP", "", NULL};
     char *e4[] = {"pathchk", "-P", "--", "-a", NULL};
+    char *e4b[] = {"pathchk", "-P", "--", "-", NULL};
     char *e5[] = {"pathchk", "-P", "dir/-b", NULL};
     char *e6[] = {"pathchk", "-P", "/tmp/-baz", NULL};
     char *e7[] = {"pathchk", "-P", "a-b", NULL};
@@ -256,6 +294,7 @@ int test_pathchk_utility(void) {
         expect_ok(e2, "-p empty", &r) != 0 ||
         expect_err(e3, "-pP empty", &r) != 0 ||
         expect_err(e4, "-P -- leading hyphen", &r) != 0 ||
+        expect_err(e4b, "-P -- single hyphen", &r) != 0 ||
         expect_err(e5, "-P nested hyphen", &r) != 0 ||
         expect_err(e6, "-P tmp hyphen", &r) != 0 ||
         expect_ok(e7, "-P inner hyphen", &r) != 0 ||

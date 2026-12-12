@@ -38,6 +38,7 @@ static int parse_mode(const char *spec, mode_t *out_mode) {
     const char *p = spec;
     while (*p != '\0') {
         unsigned who = 0u;
+        int has_a = 0;
         while (*p == 'u' || *p == 'g' || *p == 'o' || *p == 'a') {
             if (*p == 'u') {
                 who |= 1u;
@@ -47,6 +48,7 @@ static int parse_mode(const char *spec, mode_t *out_mode) {
                 who |= 4u;
             } else {
                 who |= 7u;
+                has_a = 1;
             }
             p++;
         }
@@ -60,52 +62,66 @@ static int parse_mode(const char *spec, mode_t *out_mode) {
         while (*p == '+' || *p == '-' || *p == '=') {
             char op = *p++;
             mode_t bits = 0u;
-            while (*p == 'r' || *p == 'w' || *p == 'x' || *p == 'X' ||
-                   *p == 's' || *p == 't') {
-                char c = *p++;
-                if (c == 'r') {
-                    if (who & 1u) {
-                        bits |= S_IRUSR;
+            if (*p == 'u' || *p == 'g' || *p == 'o') {
+                char src = *p++;
+                unsigned rwx = (src == 'u')   ? ((mode >> 6) & 7u)
+                               : (src == 'g') ? ((mode >> 3) & 7u)
+                                              : (mode & 7u);
+                if (who & 1u) {
+                    bits |= (mode_t)(rwx << 6);
+                }
+                if (who & 2u) {
+                    bits |= (mode_t)(rwx << 3);
+                }
+                if (who & 4u) {
+                    bits |= (mode_t)rwx;
+                }
+            } else {
+                while (*p == 'r' || *p == 'w' || *p == 'x' || *p == 'X' ||
+                       *p == 's' || *p == 't') {
+                    char c = *p++;
+                    if (c == 'r') {
+                        if (who & 1u) {
+                            bits |= S_IRUSR;
+                        }
+                        if (who & 2u) {
+                            bits |= S_IRGRP;
+                        }
+                        if (who & 4u) {
+                            bits |= S_IROTH;
+                        }
+                    } else if (c == 'w') {
+                        if (who & 1u) {
+                            bits |= S_IWUSR;
+                        }
+                        if (who & 2u) {
+                            bits |= S_IWGRP;
+                        }
+                        if (who & 4u) {
+                            bits |= S_IWOTH;
+                        }
+                    } else if (c == 'x' ||
+                               (c == 'X' &&
+                                (mode & (S_IXUSR | S_IXGRP | S_IXOTH)) != 0u)) {
+                        if (who & 1u) {
+                            bits |= S_IXUSR;
+                        }
+                        if (who & 2u) {
+                            bits |= S_IXGRP;
+                        }
+                        if (who & 4u) {
+                            bits |= S_IXOTH;
+                        }
+                    } else if (c == 's') {
+                        if (who & 1u) {
+                            bits |= S_ISUID;
+                        }
+                        if (who & 2u) {
+                            bits |= S_ISGID;
+                        }
+                    } else if (c == 't') {
+                        bits |= S_ISVTX;
                     }
-                    if (who & 2u) {
-                        bits |= S_IRGRP;
-                    }
-                    if (who & 4u) {
-                        bits |= S_IROTH;
-                    }
-                } else if (c == 'w') {
-                    if (who & 1u) {
-                        bits |= S_IWUSR;
-                    }
-                    if (who & 2u) {
-                        bits |= S_IWGRP;
-                    }
-                    if (who & 4u) {
-                        bits |= S_IWOTH;
-                    }
-                } else if (c == 'x') {
-                    if (who & 1u) {
-                        bits |= S_IXUSR;
-                    }
-                    if (who & 2u) {
-                        bits |= S_IXGRP;
-                    }
-                    if (who & 4u) {
-                        bits |= S_IXOTH;
-                    }
-                } else if (c == 'X') {
-                    /* X sets execute only for a directory or a file with
-                     * existing execute bits. The assumed initial mode a=rw has
-                     * neither, so X adds no bits to a new FIFO. */
-                } else if (c == 's') {
-                    if (who & 1u) {
-                        bits |= S_ISUID;
-                    }
-                    if (who & 2u) {
-                        bits |= S_ISGID;
-                    }
-                } else if (c == 't') {
-                    bits |= S_ISVTX;
                 }
             }
             if (!explicit_who) {
@@ -119,7 +135,10 @@ static int parse_mode(const char *spec, mode_t *out_mode) {
                 wmask |= S_ISGID | S_IRWXG;
             }
             if (who & 4u) {
-                wmask |= S_ISVTX | S_IRWXO;
+                wmask |= S_IRWXO;
+            }
+            if (!explicit_who || has_a) {
+                wmask |= S_ISVTX;
             }
             if (op == '+') {
                 mode |= bits;
@@ -131,6 +150,9 @@ static int parse_mode(const char *spec, mode_t *out_mode) {
         }
         if (*p == ',') {
             p++;
+            if (*p == '\0') {
+                return -1;
+            }
         } else if (*p != '\0') {
             return -1;
         }

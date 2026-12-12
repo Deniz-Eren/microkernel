@@ -5,15 +5,15 @@ Print the current user login name.
 ## Synopsis
 
 ```sh
-logname [--]
+logname
 ```
 
 ## Description
 
 `logname` writes the user's login name to `stdout`. The login name is the string
 that `getlogin()` returns for the calling session. The utility ignores the
-`LOGNAME` environment variable because environment changes can produce erroneous
-results. The asynchronous events follow the default behavior.
+`LOGNAME` environment variable so shell edits to `LOGNAME` do not alter the
+reported login name. The asynchronous events follow the default behavior.
 
 ## Options
 

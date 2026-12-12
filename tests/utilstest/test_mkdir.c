@@ -144,6 +144,11 @@ int test_mkdir_utility(void) {
     char *c7[] = {"mkdir", "-m", "4700", "mksetuid", NULL};
     char *c8[] = {"mkdir", "-m", "-w", "mk_wno", NULL};
     char *c9[] = {"mkdir", "-m", "=rw", "mk_eq", NULL};
+    char *c10[] = {"mkdir", "-m", "u=rwx,g=u-w,o=g", "mk_pcopy", NULL};
+    char *c11[] = {"mkdir", "-m", "a-x,a+X", "mk_bigx", NULL};
+    char *c12[] = {"mkdir", "-m", "u+s,g+s", "mk_sug", NULL};
+    char *c13[] = {"mkdir", "-m", "+t,o=rx", "mk_tkeep", NULL};
+    char *c14[] = {"mkdir", "-m", "+t,a=rx", "mk_tclr", NULL};
     if (expect_ok(c0, "-m 0700", &r) != 0 || mk_mode_of("mk700") != 0700u ||
         expect_ok(c1, "-m 0777 unmasked", &r) != 0 ||
         mk_mode_of("mk777") != 0777u ||
@@ -158,7 +163,17 @@ int test_mkdir_utility(void) {
         expect_ok(c8, "-m -w who-omitted umask", &r) != 0 ||
         mk_mode_of("mk_wno") != 0577u ||
         expect_ok(c9, "-m =rw who-omitted umask", &r) != 0 ||
-        mk_mode_of("mk_eq") != 0644u) {
+        mk_mode_of("mk_eq") != 0644u ||
+        expect_ok(c10, "-m permcopy", &r) != 0 ||
+        mk_mode_of("mk_pcopy") != 0755u ||
+        expect_ok(c11, "-m a-x,a+X", &r) != 0 ||
+        mk_mode_of("mk_bigx") != 0777u ||
+        expect_ok(c12, "-m u+s,g+s", &r) != 0 ||
+        mk_mode_of("mk_sug") != 06777u ||
+        expect_ok(c13, "-m +t,o=rx keeps sticky", &r) != 0 ||
+        mk_mode_of("mk_tkeep") != 01775u ||
+        expect_ok(c14, "-m +t,a=rx clears sticky", &r) != 0 ||
+        mk_mode_of("mk_tclr") != 0555u) {
         goto cleanup;
     }
 
@@ -200,19 +215,21 @@ int test_mkdir_utility(void) {
         !mk_is_dir("mkr/a/b/c")) {
         goto cleanup;
     }
-    if (mk_mode_of("mkr/a") != 0755u) {
-        printf("[FAIL] mkdir -p restrictive umask parent mode wrong\n");
+    if (mk_mode_of("mkr/a") != 0755u || mk_mode_of("mkr/a/b/c") != 0555u) {
+        printf("[FAIL] mkdir -p restrictive umask modes wrong\n");
         goto cleanup;
     }
     (void)umask(022u);
 
-    /* 5. -p on an existing regular file fails with a diagnostic. */
+    /* 5. -p on an existing regular file or file intermediate fails. */
     if (util_write_text_file("mk_file", "x\n") != 0) {
         printf("[FAIL] mkdir test seed mk_file failed\n");
         goto cleanup;
     }
     char *e0[] = {"mkdir", "-p", "mk_file", NULL};
-    if (expect_err(e0, "-p on regular file", &r) != 0) {
+    char *e1[] = {"mkdir", "-p", "mk_file/sub", NULL};
+    if (expect_err(e0, "-p on regular file", &r) != 0 ||
+        expect_err(e1, "-p through regular file", &r) != 0) {
         goto cleanup;
     }
 
@@ -238,12 +255,14 @@ int test_mkdir_utility(void) {
     if (expect_usage(g0, "unknown option", &r) != 0 ||
         expect_usage(g1, "unknown option with operand", &r) != 0 ||
         expect_usage(g2, "missing -m argument", &r) != 0 ||
-        expect_usage(g3, "missing operand", &r) != 0) {
+        expect_usage(g3, "missing operand", &r) != 0 || mk_is_dir("mkz")) {
         goto cleanup;
     }
     char *h0[] = {"mkdir", "-m", "xyz", "mkbad1", NULL};
     char *h1[] = {"mkdir", "-m", "0888", "mkbad2", NULL};
     char *h2[] = {"mkdir", "-m", "", "mkbad3", NULL};
+    char *h2a[] = {"mkdir", "-m", "u=rwx,", "mkbad4", NULL};
+    char *h2b[] = {"mkdir", "-m", "g=ux", "mkbad5", NULL};
     char *h3[] = {"mkdir", "", NULL};
     char *h4[] = {"mkdir", "-p", "", NULL};
     char *h5[] = {"mkdir", "mkex2", NULL};
@@ -255,6 +274,8 @@ int test_mkdir_utility(void) {
     if (expect_err(h0, "-m xyz", &r) != 0 || mk_is_dir("mkbad1") ||
         expect_err(h1, "-m 0888", &r) != 0 || mk_is_dir("mkbad2") ||
         expect_err(h2, "-m empty", &r) != 0 || mk_is_dir("mkbad3") ||
+        expect_err(h2a, "-m trailing comma", &r) != 0 || mk_is_dir("mkbad4") ||
+        expect_err(h2b, "-m permcopy mix", &r) != 0 || mk_is_dir("mkbad5") ||
         expect_err(h3, "empty operand", &r) != 0 ||
         expect_err(h4, "-p empty operand", &r) != 0 ||
         expect_err(h5, "existing directory without -p", &r) != 0 ||
@@ -336,6 +357,14 @@ cleanup:
     (void)rmdir("mksetuid");
     (void)rmdir("mk_wno");
     (void)rmdir("mk_eq");
+    (void)rmdir("mk_pcopy");
+    (void)rmdir("mk_bigx");
+    (void)rmdir("mk_sug");
+    (void)rmdir("mk_tkeep");
+    (void)rmdir("mk_tclr");
+    (void)rmdir("mkz");
+    (void)rmdir("mkbad4");
+    (void)rmdir("mkbad5");
     (void)rmdir("mkex");
     (void)rmdir("mkex2");
     (void)rmdir("mk_env");

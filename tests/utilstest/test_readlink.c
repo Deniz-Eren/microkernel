@@ -53,6 +53,14 @@ static int run_rl(char *const argv[], int in_tmp, int close_stdout,
     int out_p[2] = {-1, -1};
     int err_p[2] = {-1, -1};
     if (pipe2(out_p, O_CLOEXEC) != 0 || pipe2(err_p, O_CLOEXEC) != 0) {
+        if (out_p[0] >= 0) {
+            (void)close(out_p[0]);
+            (void)close(out_p[1]);
+        }
+        if (err_p[0] >= 0) {
+            (void)close(err_p[0]);
+            (void)close(err_p[1]);
+        }
         return -1;
     }
     res->status = -1;
@@ -252,11 +260,58 @@ int test_readlink_utility(void) {
     char *f1[] = {"readlink", RL_DIR, NULL};
     char *f2[] = {"readlink", RL_MISS, NULL};
     char *f3[] = {"readlink", RL_SLDIR "/", NULL};
+    char *f4[] = {"readlink", "", NULL};
     if (expect_fail(f0, NULL, "regular file", &r) != 0 ||
         expect_fail(f1, NULL, "directory", &r) != 0 ||
         expect_fail(f2, NULL, "missing path", &r) != 0 ||
-        expect_fail(f3, NULL, "symlink dir with slash", &r) != 0) {
+        expect_fail(f3, NULL, "symlink dir with slash", &r) != 0 ||
+        expect_fail(f4, NULL, "empty operand", &r) != 0) {
         goto cleanup;
+    }
+    /* readlink leaves stdin unread. */
+    {
+        static const char keep[] = "rl-unread\n";
+        int in_p[2] = {-1, -1};
+        if (pipe2(in_p, O_CLOEXEC) != 0) {
+            printf("[FAIL] readlink stdin pipe2 failed\n");
+            goto cleanup;
+        }
+        ssize_t wn = write(in_p[1], keep, sizeof(keep) - 1u);
+        pid_t upid = fork();
+        if (upid < 0) {
+            (void)close(in_p[0]);
+            (void)close(in_p[1]);
+            printf("[FAIL] readlink stdin fork failed\n");
+            goto cleanup;
+        }
+        if (upid == 0) {
+            (void)dup2(in_p[0], STDIN_FILENO);
+            (void)close(in_p[0]);
+            (void)close(in_p[1]);
+            int nfd = open("/dev/null", O_WRONLY | O_CLOEXEC);
+            if (nfd >= 0) {
+                (void)dup2(nfd, STDOUT_FILENO);
+                (void)close(nfd);
+            }
+            (void)execv("/bin/readlink", a0);
+            _exit(127);
+        }
+        (void)close(in_p[1]);
+        int ust = 0;
+        if (waitpid(upid, &ust, 0) != upid) {
+            (void)close(in_p[0]);
+            printf("[FAIL] readlink stdin waitpid failed\n");
+            goto cleanup;
+        }
+        char rest[32] = {0};
+        ssize_t rn = read(in_p[0], rest, sizeof(rest) - 1u);
+        (void)close(in_p[0]);
+        if (wn != (ssize_t)(sizeof(keep) - 1u) || !WIFEXITED(ust) ||
+            WEXITSTATUS(ust) != 0 || rn != (ssize_t)(sizeof(keep) - 1u) ||
+            strcmp(rest, keep) != 0) {
+            printf("[FAIL] readlink unread stdin check failed\n");
+            goto cleanup;
+        }
     }
     char *g0[] = {"readlink", RL_ABS, NULL};
     if (run_rl(g0, 0, 1, &r) != 0 || r.status != 1 || r.out[0] != '\0' ||

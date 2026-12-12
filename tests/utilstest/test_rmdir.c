@@ -10,11 +10,13 @@
 
 #include "test_utils.h"
 
+#include <fcntl.h>
 #include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
+#include <sys/wait.h>
 #include <unistd.h>
 
 /* need:: VER_LIBC_0070 */
@@ -122,8 +124,15 @@ int test_rmdir_utility(void) {
         mkdir("rd3s", 0755u) != 0 || mkdir("rd3s/a", 0755u) != 0 ||
         mkdir("rd3s/a/b", 0755u) != 0 || mkdir("rd3s/a/b/c", 0755u) != 0 ||
         mkdir("rd3p", 0755u) != 0 || mkdir("rd3p/a", 0755u) != 0 ||
-        mkdir("rd3p/a/b", 0755u) != 0 || mkdir("rd4", 0755u) != 0 ||
-        mkdir("rd4/a", 0755u) != 0 || mkdir("rd4/a/b", 0755u) != 0 ||
+        mkdir("rd3p/a/b", 0755u) != 0 || mkdir("rd3pp", 0755u) != 0 ||
+        mkdir("rd3pp/a", 0755u) != 0 || mkdir("/rd_root_slash", 0755u) != 0 ||
+        mkdir("rd_dot", 0755u) != 0 || mkdir("rd_dot/a", 0755u) != 0 ||
+        mkdir("rd_dot/a/b", 0755u) != 0 || mkdir("rd_m1", 0755u) != 0 ||
+        mkdir("rd_m1/a", 0755u) != 0 ||
+        util_write_text_file("rd_m1/f", "x\n") != 0 ||
+        mkdir("rd_m2", 0755u) != 0 || mkdir("rd_m2/b", 0755u) != 0 ||
+        mkdir("rd4", 0755u) != 0 || mkdir("rd4/a", 0755u) != 0 ||
+        mkdir("rd4/a/b", 0755u) != 0 ||
         util_write_text_file("rd4/a/f", "x\n") != 0) {
         printf("[FAIL] rmdir test -p seed trees failed\n");
         goto cleanup;
@@ -131,21 +140,39 @@ int test_rmdir_utility(void) {
     char *c0[] = {"rmdir", "-p", "rd3/a/b/c", NULL};
     char *c1[] = {"rmdir", "-p", "rd3s/a///b///c///", NULL};
     char *c2[] = {"rmdir", "-p", "-p", "rd3p/a/b", NULL};
-    char *c3[] = {"rmdir", "-p", "rd4/a/b", NULL};
+    char *c2b[] = {"rmdir", "-pp", "rd3pp/a", NULL};
+    char *c2r[] = {"rmdir", "-p", "///rd_root_slash", NULL};
+    char *c2d[] = {"rmdir", "-p", "./rd_dot/a/b", NULL};
+    char *c2m[] = {"rmdir", "-p", "rd_m1/a", "rd_m2/b", NULL};
+    char *c3[] = {"rmdir", "-p", "rd4/a///b", NULL};
     if (expect_ok(c0, "-p chain", &r) != 0 || !rd_gone("rd3") ||
         expect_ok(c1, "-p repeated and trailing slashes", &r) != 0 ||
         !rd_gone("rd3s") || expect_ok(c2, "-p -p repeated", &r) != 0 ||
-        !rd_gone("rd3p")) {
+        !rd_gone("rd3p") || expect_ok(c2b, "-pp grouped", &r) != 0 ||
+        !rd_gone("rd3pp") ||
+        expect_ok(c2r, "-p ///dir stops at root", &r) != 0 ||
+        !rd_gone("/rd_root_slash")) {
         goto cleanup;
     }
+    if (expect_err(c2d, "-p ./a/b stops at dot", &r) != 0 ||
+        !rd_gone("rd_dot")) {
+        goto cleanup;
+    }
+    if (expect_err(c2m, "-p multi-operand continues", &r) != 0 ||
+        !rd_gone("rd_m1/a") || rd_gone("rd_m1/f") || !rd_gone("rd_m2")) {
+        goto cleanup;
+    }
+    (void)unlink("rd_m1/f");
+    (void)rmdir("rd_m1");
     if (expect_err(c3, "-p non-empty parent", &r) != 0 || !rd_gone("rd4/a/b") ||
         rd_gone("rd4/a/f")) {
         goto cleanup;
     }
-    /* The non-empty parent stays, and the diagnostic names the first failure.
-     * The operand directory itself was removed before the parent failed. */
-    if (strstr(r.err, "rd4/a") == NULL) {
-        printf("[FAIL] rmdir -p diagnostic missing parent name\n");
+    /* The non-empty parent stays, and the diagnostic names the normalized
+     * parent without trailing slashes. */
+    if (strstr(r.err, "rd4/a:") == NULL) {
+        printf("[FAIL] rmdir -p diagnostic missing clean parent name: '%s'\n",
+               r.err);
         goto cleanup;
     }
     (void)unlink("rd4/a/f");
@@ -214,10 +241,16 @@ int test_rmdir_utility(void) {
     char *g1[] = {"rmdir", "rd8f", NULL};
     char *g2[] = {"rmdir", "rd_missing_path", NULL};
     char *g3[] = {"rmdir", "rd9link", NULL};
+    char *g4[] = {"rmdir", "", NULL};
+    char *g5[] = {"rmdir", ".", NULL};
+    char *g6[] = {"rmdir", "/", NULL};
     if (expect_err(g0, "non-empty directory", &r) != 0 ||
         expect_err(g1, "regular file", &r) != 0 ||
         expect_err(g2, "missing path", &r) != 0 ||
-        expect_err(g3, "symlink not followed", &r) != 0) {
+        expect_err(g3, "symlink not followed", &r) != 0 ||
+        expect_err(g4, "empty operand", &r) != 0 ||
+        expect_err(g5, "dot operand", &r) != 0 ||
+        expect_err(g6, "root operand", &r) != 0) {
         goto cleanup;
     }
     if (rd_gone("rd7x") || rd_gone("rd7/f") || rd_gone("rd8f") ||
@@ -228,14 +261,14 @@ int test_rmdir_utility(void) {
 
     /* 7. The V1_chap08 variables and an inherited SIG_IGN disposition do not
      *    change the output or the status. */
-    (void)setenv("LANG", "C.UTF-8", 1);
-    (void)setenv("LC_ALL", "C", 1);
-    (void)setenv("LC_CTYPE", "UTF-8", 1);
-    (void)setenv("LC_MESSAGES", "C", 1);
     if (mkdir("rdenv", 0755u) != 0) {
         printf("[FAIL] rmdir test mkdir rdenv failed\n");
         goto cleanup;
     }
+    (void)setenv("LANG", "C.UTF-8", 1);
+    (void)setenv("LC_ALL", "C", 1);
+    (void)setenv("LC_CTYPE", "UTF-8", 1);
+    (void)setenv("LC_MESSAGES", "C", 1);
     char *h0[] = {"rmdir", "rdenv", NULL};
     int env_ok = (expect_ok(h0, "locale env", &r) == 0 && rd_gone("rdenv"));
     (void)unsetenv("LANG");
@@ -245,15 +278,15 @@ int test_rmdir_utility(void) {
     if (!env_ok) {
         goto cleanup;
     }
+    if (mkdir("rdsig", 0755u) != 0) {
+        printf("[FAIL] rmdir test mkdir rdsig failed\n");
+        goto cleanup;
+    }
     struct sigaction ig = {0};
     ig.sa_handler = SIG_IGN;
     sigemptyset(&ig.sa_mask);
     if (sigaction(SIGUSR1, &ig, NULL) != 0) {
         printf("[FAIL] rmdir test SIGUSR1 ignore failed\n");
-        goto cleanup;
-    }
-    if (mkdir("rdsig", 0755u) != 0) {
-        printf("[FAIL] rmdir test mkdir rdsig failed\n");
         goto cleanup;
     }
     char *h1[] = {"rmdir", "rdsig", NULL};
@@ -267,6 +300,52 @@ int test_rmdir_utility(void) {
         goto cleanup;
     }
 
+    /* 8. rmdir leaves stdin data unread while removing a directory. */
+    if (mkdir("rdin", 0755u) != 0) {
+        printf("[FAIL] rmdir test mkdir rdin failed\n");
+        goto cleanup;
+    }
+    {
+        static const char keep[] = "rd-unread\n";
+        int in_p[2] = {-1, -1};
+        if (pipe2(in_p, O_CLOEXEC) != 0) {
+            printf("[FAIL] rmdir stdin pipe2 failed\n");
+            goto cleanup;
+        }
+        ssize_t wn = write(in_p[1], keep, sizeof(keep) - 1u);
+        pid_t upid = fork();
+        if (upid < 0) {
+            (void)close(in_p[0]);
+            (void)close(in_p[1]);
+            printf("[FAIL] rmdir stdin fork failed\n");
+            goto cleanup;
+        }
+        if (upid == 0) {
+            (void)dup2(in_p[0], STDIN_FILENO);
+            (void)close(in_p[0]);
+            (void)close(in_p[1]);
+            char *uargv[] = {"rmdir", "rdin", NULL};
+            (void)execv("/bin/rmdir", uargv);
+            _exit(127);
+        }
+        (void)close(in_p[1]);
+        int ust = 0;
+        if (waitpid(upid, &ust, 0) != upid) {
+            (void)close(in_p[0]);
+            printf("[FAIL] rmdir stdin waitpid failed\n");
+            goto cleanup;
+        }
+        char rest[32] = {0};
+        ssize_t rn = read(in_p[0], rest, sizeof(rest) - 1u);
+        (void)close(in_p[0]);
+        if (wn != (ssize_t)(sizeof(keep) - 1u) || !WIFEXITED(ust) ||
+            WEXITSTATUS(ust) != 0 || !rd_gone("rdin") ||
+            rn != (ssize_t)(sizeof(keep) - 1u) || strcmp(rest, keep) != 0) {
+            printf("[FAIL] rmdir unread stdin check failed\n");
+            goto cleanup;
+        }
+    }
+
     printf("[OK] rmdir environment, streams, and signal defaults "
            "verified\n");
     rc = 0;
@@ -274,6 +353,7 @@ int test_rmdir_utility(void) {
 cleanup:
     (void)unlink("rd2bad/f");
     (void)rmdir("rd2bad");
+    (void)rmdir("rd2good");
     (void)rmdir("rd2/a/b");
     (void)rmdir("rd2/a");
     (void)rmdir("rd2");
@@ -288,6 +368,17 @@ cleanup:
     (void)rmdir("rd3p/a/b");
     (void)rmdir("rd3p/a");
     (void)rmdir("rd3p");
+    (void)rmdir("rd3pp/a");
+    (void)rmdir("rd3pp");
+    (void)rmdir("/rd_root_slash");
+    (void)rmdir("rd_dot/a/b");
+    (void)rmdir("rd_dot/a");
+    (void)rmdir("rd_dot");
+    (void)unlink("rd_m1/f");
+    (void)rmdir("rd_m1/a");
+    (void)rmdir("rd_m1");
+    (void)rmdir("rd_m2/b");
+    (void)rmdir("rd_m2");
     (void)unlink("rd4/a/f");
     (void)rmdir("rd4/a/b");
     (void)rmdir("rd4/a");
@@ -306,6 +397,7 @@ cleanup:
     (void)rmdir("rd9dir");
     (void)rmdir("rdenv");
     (void)rmdir("rdsig");
+    (void)rmdir("rdin");
     (void)rmdir("rd1");
     (void)chdir(saved_cwd);
     return rc;

@@ -73,7 +73,7 @@ and `LC_MESSAGES`. `pathchk` defines no message catalogs.
 ## Examples
 
 ```sh
-pathchk /tmp/my file.txt
+pathchk '/tmp/my file.txt'
 pathchk -p /tmp/valid_name.txt
 pathchk -P /tmp/-bad
 pathchk -pP /tmp/valid_name.txt

@@ -8,6 +8,8 @@
  *
  */
 
+#include <errno.h>
+#include <limits.h>
 #include <locale.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -59,7 +61,8 @@ int main(int argc, char **argv) {
         if ((size_t)n < cap) {
             break;
         }
-        if (cap > SIZE_MAX / 2u) {
+        if (cap > (size_t)SSIZE_MAX / 2u) {
+            errno = ENOMEM;
             perror("readlink");
             free(buf);
             return 1;

@@ -393,6 +393,22 @@ a Changelog](https://keepachangelog.com).
 
 ### Fixed
 
+- Hardened POSIX.1-2024 XCU compatibility, tests, and manuals for `realpath`,
+  `rmdir`, `pathchk`, `mkdir`, `mkfifo`, `tty`, `readlink`, `logname`, and
+  `true`. Replaced lexical normalization in `realpath` with a
+  component-by-component XBD 4.16 resolver that enforces `ENOTDIR` on trailing
+  slashes over non-directories and `ENAMETOOLONG` on overflow. Fixed `rmdir -p`
+  root slash stopping and parent trailing-slash stripping. Fixed `pathchk`
+  `pathconf()` directory tracking, unsearchable final-directory and cwd checks,
+  dynamic buffer allocation, and `PATH_MAX` NUL boundaries. Added `permcopy`
+  (`u`, `g`, `o`), sticky-bit preservation on `o=`, trailing-comma rejection,
+  `mkfifo` conditional `X`, and `mkdir` `errno` preservation. Fixed `tty`
+  `errno` preservation and non-`ENOTTY`/`EBADF` `ttyname()` error handling, and
+  capped `readlink` buffer growth at `SSIZE_MAX` with `ENOMEM`. Fixed the PTY
+  master FD leak in `test_tty.c`, pipe FD leaks in test helpers, the
+  `test_logname.c` `waitpid` race, and the `test_mkfifo.c` reader-error
+  deadlock, and updated the `logname`, `pathchk`, and `realpath` manual pages
+  and verification records.
 - Fixed trailing-slash pathname resolution in `servers/vfsserv/main.c` so
   trailing slashes on existing non-directories or symlinks to non-directories
   fail with `ENOTDIR`, trailing-slash non-directory creation and non-directory

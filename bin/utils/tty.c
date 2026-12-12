@@ -8,6 +8,7 @@
  *
  */
 
+#include <errno.h>
 #include <locale.h>
 #include <stdio.h>
 #include <unistd.h>
@@ -20,7 +21,6 @@ static int usage_error(void) {
 }
 
 static int stdout_error(void) {
-    (void)fflush(stdout);
     perror("stdout");
     return 2;
 }
@@ -37,11 +37,15 @@ int main(int argc, char **argv) {
         return usage_error();
     }
 
+    errno = 0;
     char *name = ttyname(STDIN_FILENO);
     if (name != NULL) {
-        if (printf("%s\n", name) == EOF) {
+        if (puts(name) == EOF) {
             return stdout_error();
         }
+    } else if (errno != 0 && errno != ENOTTY && errno != EBADF) {
+        perror("tty");
+        return 2;
     } else if (puts("not a tty") == EOF) {
         return stdout_error();
     }

@@ -1081,9 +1081,9 @@ round-trip through a created FIFO, and default `umask` application. It also
 covers the `-m` octal and symbolic modes relative to `a=rw`, repeated `-m` last
 wins, and exact modes without `umask` stripping. It also covers the `--`
 end-of-options form with a leading-hyphen operand name. It also covers the
-usage, invalid mode, existing file, and missing parent error paths with status
-1. It also covers the `V1_chap08` environment variables and asynchronous signal
-defaults ({need}`SWR_LIBC_0074`).
+usage, invalid mode, existing file, and missing parent error paths with exit
+status `1`. It also covers the `V1_chap08` environment variables and
+asynchronous signal defaults ({need}`SWR_LIBC_0074`).
 ```
 
 ```{ver} Test of the POSIX.1-2024 XCU pathchk utility in QEMU
@@ -1099,9 +1099,8 @@ It also covers the `-p` portable character set and limit boundaries. It also
 covers the `-P` empty pathname and leading-hyphen checks, the combined `-pP` and
 `-Pp` options, and the `--` end-of-options form. It also covers the multiple
 operand processing, the unknown option, and the missing operand error paths with
-status
-1. It also covers the `V1_chap08` environment variables and asynchronous signal
-defaults ({need}`SWR_LIBC_0075`).
+exit status `1`. It also covers the `V1_chap08` environment variables and
+asynchronous signal defaults ({need}`SWR_LIBC_0075`).
 ```
 
 ```{ver} Test of the POSIX.1-2024 XCU logname utility in QEMU

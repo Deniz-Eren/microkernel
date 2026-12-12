@@ -33,8 +33,9 @@ exit status `1`.
 
 With `-E`, a missing final component expands the final symbolic links. The
 parent directory of the expanded pathname must exist and be a directory.
-Trailing slash characters after a non-slash character are ignored and never
+Trailing slash characters on a missing final component are ignored and never
 appear in the output, so `realpath -E /tmp/nofile/` prints `/tmp/nofile`. A
+trailing slash on an existing non-directory fails with exit status `1`. A
 missing intermediate component, a non-directory parent, an unresolved expanded
 prefix, and a symbolic link loop fail with exit status `1`. With `-e`, every
 component must exist, and a dangling symbolic link fails.

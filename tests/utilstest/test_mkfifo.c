@@ -91,11 +91,15 @@ static int mf_round_trip(const char *path) {
         _exit(0);
     }
     int rf = open(path, O_RDONLY | O_CLOEXEC);
-    char fbuf[16] = {0};
-    ssize_t fn = (rf >= 0) ? read(rf, fbuf, sizeof(fbuf) - 1u) : -1;
-    if (rf >= 0) {
-        (void)close(rf);
+    if (rf < 0) {
+        (void)kill(pid, SIGKILL);
+        (void)waitpid(pid, NULL, 0);
+        printf("[FAIL] mkfifo round-trip reader open failed\n");
+        return -1;
     }
+    char fbuf[16] = {0};
+    ssize_t fn = read(rf, fbuf, sizeof(fbuf) - 1u);
+    (void)close(rf);
     int wst = 0;
     (void)waitpid(pid, &wst, 0);
     if (fn != 7 || strcmp(fbuf, "fifo_ok") != 0 || !WIFEXITED(wst) ||
@@ -124,13 +128,26 @@ int test_mkfifo_utility(void) {
     }
     (void)umask(022u);
 
-    /* 1. Single FIFO creation with the default 0666 mode masked by umask, plus
-     *    a real open, write, and read round-trip through the FIFO. */
+    /* 1. Single FIFO creation with the default 0666 mode masked by umask (022,
+     *    077, and 0), plus a real open, write, and read round-trip. */
     char *a0[] = {"mkfifo", "mf1", NULL};
     if (expect_ok(a0, "single FIFO", &r) != 0 || !mf_is_fifo("mf1") ||
         mf_mode_of("mf1") != 0644u || mf_round_trip("mf1") != 0) {
         goto cleanup;
     }
+    (void)umask(077u);
+    char *au1[] = {"mkfifo", "mfum77", NULL};
+    if (expect_ok(au1, "umask 077 default", &r) != 0 ||
+        mf_mode_of("mfum77") != 0600u) {
+        goto cleanup;
+    }
+    (void)umask(0u);
+    char *au2[] = {"mkfifo", "mfum0", NULL};
+    if (expect_ok(au2, "umask 0 default", &r) != 0 ||
+        mf_mode_of("mfum0") != 0666u) {
+        goto cleanup;
+    }
+    (void)umask(022u);
 
     /* 2. Multiple operands in one invocation, and error continuation over the
      *    remaining operands after a missing parent directory. */
@@ -156,6 +173,13 @@ int test_mkfifo_utility(void) {
     char *b6[] = {"mkfifo", "-m", "-w", "mf_wno", NULL};
     char *b7[] = {"mkfifo", "-m", "=rw", "mf_eq", NULL};
     char *b8[] = {"mkfifo", "-m", "4600", "mfsetuid", NULL};
+    char *b9[] = {"mkfifo", "-m0600", "mfatt", NULL};
+    char *b10[] = {"mkfifo", "-m", "a+x", "mfx", NULL};
+    char *b11[] = {"mkfifo", "-m", "a+X", "mfbigx0", NULL};
+    char *b12[] = {"mkfifo", "-m", "u+x,a+X", "mfbigx1", NULL};
+    char *b13[] = {"mkfifo", "-m", "u+s,g+s", "mfsug", NULL};
+    char *b14[] = {"mkfifo", "-m", "+t,o=r", "mftkeep", NULL};
+    char *b15[] = {"mkfifo", "-m", "u=rw,g=u-w,o=g", "mfpcopy", NULL};
     if (expect_ok(b0, "-m 0600", &r) != 0 || mf_mode_of("mf600") != 0600u ||
         expect_ok(b1, "-m 0666 unmasked", &r) != 0 ||
         mf_mode_of("mf666") != 0666u ||
@@ -169,7 +193,19 @@ int test_mkfifo_utility(void) {
         expect_ok(b7, "-m =rw who-omitted umask", &r) != 0 ||
         mf_mode_of("mf_eq") != 0644u ||
         expect_ok(b8, "-m 4600 special bits", &r) != 0 ||
-        mf_mode_of("mfsetuid") != 04600u) {
+        mf_mode_of("mfsetuid") != 04600u ||
+        expect_ok(b9, "-m0600 attached", &r) != 0 ||
+        mf_mode_of("mfatt") != 0600u || expect_ok(b10, "-m a+x", &r) != 0 ||
+        mf_mode_of("mfx") != 0777u || expect_ok(b11, "-m a+X noop", &r) != 0 ||
+        mf_mode_of("mfbigx0") != 0666u ||
+        expect_ok(b12, "-m u+x,a+X sets x", &r) != 0 ||
+        mf_mode_of("mfbigx1") != 0777u ||
+        expect_ok(b13, "-m u+s,g+s", &r) != 0 ||
+        mf_mode_of("mfsug") != 06666u ||
+        expect_ok(b14, "-m +t,o=r keeps sticky", &r) != 0 ||
+        mf_mode_of("mftkeep") != 01664u ||
+        expect_ok(b15, "-m permcopy", &r) != 0 ||
+        mf_mode_of("mfpcopy") != 0644u) {
         goto cleanup;
     }
 
@@ -205,13 +241,17 @@ int test_mkfifo_utility(void) {
     char *e3[] = {"mkfifo", "-m", " 0644", "mfbad4", NULL};
     char *e4[] = {"mkfifo", "-m", "+0644", "mfbad5", NULL};
     char *e5[] = {"mkfifo", "-m", "xyz", "mfbad6", "mfgood", NULL};
+    char *e6[] = {"mkfifo", "-m", "u=rw,", "mfbad7", NULL};
+    char *e7[] = {"mkfifo", "-m", "g=ux", "mfbad8", NULL};
     if (expect_err(e0, "-m xyz", &r) != 0 || mf_is_fifo("mfbad1") ||
         expect_err(e1, "-m 0888", &r) != 0 || mf_is_fifo("mfbad2") ||
         expect_err(e2, "-m empty", &r) != 0 || mf_is_fifo("mfbad3") ||
         expect_err(e3, "-m leading space", &r) != 0 || mf_is_fifo("mfbad4") ||
         expect_err(e4, "-m leading plus", &r) != 0 || mf_is_fifo("mfbad5") ||
         expect_err(e5, "-m invalid before create", &r) != 0 ||
-        mf_is_fifo("mfbad6") || mf_is_fifo("mfgood")) {
+        mf_is_fifo("mfbad6") || mf_is_fifo("mfgood") ||
+        expect_err(e6, "-m trailing comma", &r) != 0 || mf_is_fifo("mfbad7") ||
+        expect_err(e7, "-m permcopy mix", &r) != 0 || mf_is_fifo("mfbad8")) {
         goto cleanup;
     }
     if (mkfifo("mf_ex", 0666u) != 0 ||
@@ -222,9 +262,11 @@ int test_mkfifo_utility(void) {
     char *f0[] = {"mkfifo", "mf_ex", NULL};
     char *f1[] = {"mkfifo", "mf_file", NULL};
     char *f2[] = {"mkfifo", "mf_np/x", NULL};
+    char *f3[] = {"mkfifo", "", NULL};
     if (expect_err(f0, "existing FIFO", &r) != 0 ||
         expect_err(f1, "existing regular file", &r) != 0 ||
-        expect_err(f2, "missing parent", &r) != 0) {
+        expect_err(f2, "missing parent", &r) != 0 ||
+        expect_err(f3, "empty operand", &r) != 0) {
         goto cleanup;
     }
 
@@ -269,6 +311,8 @@ cleanup:
     (void)unlink("-fifo2");
     (void)unlink("-fifo");
     (void)unlink("mf1");
+    (void)unlink("mfum77");
+    (void)unlink("mfum0");
     (void)unlink("mf2");
     (void)unlink("mf3");
     (void)unlink("mf4");
@@ -281,6 +325,15 @@ cleanup:
     (void)unlink("mf_wno");
     (void)unlink("mf_eq");
     (void)unlink("mfsetuid");
+    (void)unlink("mfatt");
+    (void)unlink("mfx");
+    (void)unlink("mfbigx0");
+    (void)unlink("mfbigx1");
+    (void)unlink("mfsug");
+    (void)unlink("mftkeep");
+    (void)unlink("mfpcopy");
+    (void)unlink("mfbad7");
+    (void)unlink("mfbad8");
     (void)unlink("mf_env");
     (void)unlink("mf_sig");
     (void)unlink("mf_ex");

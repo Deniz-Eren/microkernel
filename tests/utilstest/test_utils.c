@@ -901,7 +901,11 @@ static int test_cred_pwd_grp_rlimit(void) {
             ts_ok = 0;
         }
         errno = 0;
-        if (open("/tmp/vfs_tslash_file/", O_RDONLY) != -1 || errno != ENOTDIR) {
+        int ofd = open("/tmp/vfs_tslash_file/", O_RDONLY | O_CLOEXEC);
+        if (ofd != -1 || errno != ENOTDIR) {
+            if (ofd >= 0) {
+                close(ofd);
+            }
             ts_ok = 0;
         }
         errno = 0;
@@ -2255,6 +2259,18 @@ int util_run_capture(const char *exe, char *const argv[], const char *input,
     int err_p[2] = {-1, -1};
     if (pipe2(in_p, O_CLOEXEC) != 0 || pipe2(out_p, O_CLOEXEC) != 0 ||
         pipe2(err_p, O_CLOEXEC) != 0) {
+        if (in_p[0] >= 0) {
+            (void)close(in_p[0]);
+            (void)close(in_p[1]);
+        }
+        if (out_p[0] >= 0) {
+            (void)close(out_p[0]);
+            (void)close(out_p[1]);
+        }
+        if (err_p[0] >= 0) {
+            (void)close(err_p[0]);
+            (void)close(err_p[1]);
+        }
         return -1;
     }
     res->status = -1;
@@ -2263,6 +2279,12 @@ int util_run_capture(const char *exe, char *const argv[], const char *input,
     res->err[0] = '\0';
     pid_t pid = fork();
     if (pid < 0) {
+        (void)close(in_p[0]);
+        (void)close(in_p[1]);
+        (void)close(out_p[0]);
+        (void)close(out_p[1]);
+        (void)close(err_p[0]);
+        (void)close(err_p[1]);
         return -1;
     }
     if (pid == 0) {
@@ -2282,6 +2304,11 @@ int util_run_capture(const char *exe, char *const argv[], const char *input,
     (void)close(out_p[1]);
     (void)close(err_p[1]);
     if (input != NULL) {
+        struct sigaction ign = {0};
+        struct sigaction old_pipe = {0};
+        ign.sa_handler = SIG_IGN;
+        sigemptyset(&ign.sa_mask);
+        int pipe_saved = (sigaction(SIGPIPE, &ign, &old_pipe) == 0);
         size_t left = strlen(input);
         const char *p = input;
         while (left > 0u) {
@@ -2291,6 +2318,9 @@ int util_run_capture(const char *exe, char *const argv[], const char *input,
             }
             p += w;
             left -= (size_t)w;
+        }
+        if (pipe_saved) {
+            (void)sigaction(SIGPIPE, &old_pipe, NULL);
         }
     }
     (void)close(in_p[1]);

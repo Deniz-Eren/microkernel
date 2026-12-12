@@ -39,17 +39,14 @@ static int remove_parents(const char *path) {
         if (slash == NULL) {
             break;
         }
-        *slash = '\0';
-        int only_slashes = (work[0] == '\0');
-        for (size_t i = 0; work[i] != '\0'; i++) {
-            if (work[i] != '/') {
-                only_slashes = 0;
-                break;
-            }
+        size_t n = (size_t)(slash - work);
+        while (n > 0u && work[n - 1u] == '/') {
+            n--;
         }
-        if (only_slashes) {
+        if (n == 0u) {
             break; /* Stop before the root directory. */
         }
+        work[n] = '\0';
         if (rmdir(work) != 0) {
             perror(work);
             rc = 1;

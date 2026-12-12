@@ -12,6 +12,7 @@
 #include <limits.h>
 #include <locale.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
 #include <unistd.h>
@@ -81,7 +82,7 @@ static int check_P(const char *path) {
 /* -p checks: portable limits and the portable filename character set. These
  * checks do not touch the underlying file system. */
 static int check_p(const char *path, size_t len) {
-    if (len > (size_t)_POSIX_PATH_MAX) {
+    if (len >= (size_t)_POSIX_PATH_MAX) {
         (void)fprintf(stderr, "pathchk: path exceeds limit: %s\n", path);
         return 1;
     }
@@ -111,17 +112,29 @@ static int check_p(const char *path, size_t len) {
  * symbolic links as pathname resolution does, so a symlinked directory prefix
  * such as /bin resolves correctly. */
 static int check_fs(const char *path, size_t len) {
-    /* Reject components over the NAME_MAX fallback before the file system walk,
-     * because long components cannot resolve. */
-    if (check_component_lengths(path, (size_t)NAME_MAX) != 0) {
+    /* Verify search permission on the starting directory when traversing into
+     * components below it. */
+    if (path[0] == '/') {
+        if (len > 1u && access("/", X_OK) != 0) {
+            (void)fprintf(stderr, "pathchk: directory not searchable: %s\n",
+                          path);
+            return 1;
+        }
+    } else if (strcmp(path, ".") != 0 && access(".", X_OK) != 0) {
+        (void)fprintf(stderr, "pathchk: directory not searchable: %s\n", path);
+        return 1;
+    }
+
+    char *buf = malloc(len + 1u);
+    if (buf == NULL) {
+        perror("pathchk");
         return 1;
     }
 
     /* Walk the existing component prefixes. A missing component (ENOENT) is not
      * an error. A non-directory component (ENOTDIR) and an unsearchable
-     * directory (EACCES) are. */
-    char buf[PATH_MAX + 1];
-    const char *last_dir = NULL;
+     * directory prefix (EACCES) are. */
+    size_t last_dir_len = 0u;
     size_t pos = 0;
     while (pos < len) {
         size_t start = pos;
@@ -135,24 +148,23 @@ static int check_fs(const char *path, size_t len) {
         while (end < len && path[end] != '/') {
             end++;
         }
-        if (end > (size_t)PATH_MAX) {
-            break;
-        }
         memcpy(buf, path, end);
         buf[end] = '\0';
         struct stat st;
         if (stat(buf, &st) == 0) {
             if (S_ISDIR(st.st_mode)) {
-                last_dir = buf;
-                if (access(buf, X_OK) != 0) {
+                last_dir_len = end;
+                if (end < len && access(buf, X_OK) != 0) {
                     (void)fprintf(stderr,
                                   "pathchk: directory not searchable: %s\n",
                                   path);
+                    free(buf);
                     return 1;
                 }
             } else if (end < len) {
                 (void)fprintf(stderr,
                               "pathchk: component not a directory: %s\n", path);
+                free(buf);
                 return 1;
             }
             pos = end;
@@ -161,6 +173,7 @@ static int check_fs(const char *path, size_t len) {
             if (e == ENOENT) {
                 break; /* Missing components are not an error. */
             }
+            free(buf);
             if (e == ENOTDIR) {
                 (void)fprintf(stderr,
                               "pathchk: component not a directory: %s\n", path);
@@ -181,21 +194,25 @@ static int check_fs(const char *path, size_t len) {
         }
     }
 
-    /* Use pathconf() on the longest existing directory prefix when it is
-     * available, and fall back cleanly to PATH_MAX and NAME_MAX. */
+    /* Use pathconf() on the longest existing directory prefix (or "/" / "."),
+     * falling back to PATH_MAX and NAME_MAX if pathconf() is unavailable. */
+    const char *pc_dir = (path[0] == '/') ? "/" : ".";
+    if (last_dir_len > 0u) {
+        buf[last_dir_len] = '\0';
+        pc_dir = buf;
+    }
     size_t path_lim = (size_t)PATH_MAX;
     size_t name_lim = (size_t)NAME_MAX;
-    if (last_dir != NULL) {
-        long pc = pathconf(last_dir, _PC_PATH_MAX);
-        if (pc > 0) {
-            path_lim = (size_t)pc;
-        }
-        pc = pathconf(last_dir, _PC_NAME_MAX);
-        if (pc > 0) {
-            name_lim = (size_t)pc;
-        }
+    long pc = pathconf(pc_dir, _PC_PATH_MAX);
+    if (pc > 0) {
+        path_lim = (size_t)pc;
     }
-    if (len > path_lim) {
+    pc = pathconf(pc_dir, _PC_NAME_MAX);
+    if (pc > 0) {
+        name_lim = (size_t)pc;
+    }
+    free(buf);
+    if (len >= path_lim) {
         (void)fprintf(stderr, "pathchk: path exceeds limit: %s\n", path);
         return 1;
     }

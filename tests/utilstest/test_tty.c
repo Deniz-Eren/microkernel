@@ -27,6 +27,14 @@ static int run_tty_fd(int in_fd, int close_stdout, char *const argv[],
     int out_p[2] = {-1, -1};
     int err_p[2] = {-1, -1};
     if (pipe2(out_p, O_CLOEXEC) != 0 || pipe2(err_p, O_CLOEXEC) != 0) {
+        if (out_p[0] >= 0) {
+            (void)close(out_p[0]);
+            (void)close(out_p[1]);
+        }
+        if (err_p[0] >= 0) {
+            (void)close(err_p[0]);
+            (void)close(err_p[1]);
+        }
         return -1;
     }
     res->status = -1;
@@ -42,14 +50,20 @@ static int run_tty_fd(int in_fd, int close_stdout, char *const argv[],
         return -1;
     }
     if (pid == 0) {
-        (void)dup2(in_fd, STDIN_FILENO);
+        if (in_fd < 0) {
+            (void)close(STDIN_FILENO);
+        } else {
+            (void)dup2(in_fd, STDIN_FILENO);
+        }
         if (close_stdout != 0) {
             (void)close(STDOUT_FILENO);
         } else {
             (void)dup2(out_p[1], STDOUT_FILENO);
         }
         (void)dup2(err_p[1], STDERR_FILENO);
-        (void)close(in_fd);
+        if (in_fd >= 0 && in_fd != STDIN_FILENO) {
+            (void)close(in_fd);
+        }
         (void)close(out_p[0]);
         (void)close(out_p[1]);
         (void)close(err_p[0]);
@@ -88,8 +102,9 @@ static int run_tty_fd(int in_fd, int close_stdout, char *const argv[],
     return 0;
 }
 
-/* Open a PTY slave and store the slave fd and its /dev/pts path. */
-static int open_pty_slave(int *slave_fd, char *path, size_t path_sz) {
+/* Open a PTY pair and store both fds and the /dev/pts slave path. */
+static int open_pty_pair(int *master_fd, int *slave_fd, char *path,
+                         size_t path_sz) {
     int master = posix_openpt(O_RDWR | O_NOCTTY | O_CLOEXEC);
     if (master < 0 || grantpt(master) != 0 || unlockpt(master) != 0) {
         if (master >= 0) {
@@ -106,6 +121,7 @@ static int open_pty_slave(int *slave_fd, char *path, size_t path_sz) {
         (void)close(master);
         return -1;
     }
+    *master_fd = master;
     *slave_fd = slave;
     return 0;
 }
@@ -126,8 +142,9 @@ int test_tty_utility(void) {
 
     /* 1. A real PTY slave on stdin prints its exact pts path with status 0. */
     char pts_path[64] = {0};
+    int master = -1;
     int slave = -1;
-    if (open_pty_slave(&slave, pts_path, sizeof(pts_path)) != 0) {
+    if (open_pty_pair(&master, &slave, pts_path, sizeof(pts_path)) != 0) {
         printf("[FAIL] tty PTY setup failed\n");
         return -1;
     }
@@ -140,15 +157,18 @@ int test_tty_utility(void) {
         printf("[FAIL] tty pty stdin st=%d err='%s' out='%s'\n", r.status,
                r.err, r.out);
         (void)close(slave);
+        (void)close(master);
         return -1;
     }
     if (run_tty_fd(slave, 0, s1, &r) != 0 || strcmp(r.out, want) != 0 ||
         r.err[0] != '\0' || r.status != 0) {
         printf("[FAIL] tty -- pty stdin st=%d out='%s'\n", r.status, r.out);
         (void)close(slave);
+        (void)close(master);
         return -1;
     }
     (void)close(slave);
+    (void)close(master);
 
     /* 2. Pipe and /dev/null stdin give "not a tty" with status 1 and the piped
      *    stdin data stays unread. */
@@ -189,6 +209,12 @@ int test_tty_utility(void) {
         printf("[FAIL] tty /dev/null stdin st=%d out='%s'\n", r.status, r.out);
         return -1;
     }
+    if (run_tty_fd(-1, 0, s0, &r) != 0 || strcmp(r.out, "not a tty\n") != 0 ||
+        r.err[0] != '\0' || r.status != 1) {
+        printf("[FAIL] tty closed stdin st=%d out='%s' err='%s'\n", r.status,
+               r.out, r.err);
+        return -1;
+    }
 
     printf("[OK] tty utility PTY, options, operands, and exit status "
            "verified\n");
@@ -208,13 +234,14 @@ int test_tty_utility(void) {
 
     /* 4. Closed stdout gives a "stdout:" diagnostic and status 2 on the
      *    terminal and the non-terminal paths. */
-    if (open_pty_slave(&slave, pts_path, sizeof(pts_path)) != 0) {
+    if (open_pty_pair(&master, &slave, pts_path, sizeof(pts_path)) != 0) {
         printf("[FAIL] tty closed-stdout PTY setup failed\n");
         return -1;
     }
     int pty_err_ok = (run_tty_fd(slave, 1, s0, &r) == 0 && r.status == 2 &&
                       strncmp(r.err, "stdout:", 7u) == 0);
     (void)close(slave);
+    (void)close(master);
     if (!pty_err_ok) {
         printf("[FAIL] tty closed stdout pty st=%d err='%s'\n", r.status,
                r.err);

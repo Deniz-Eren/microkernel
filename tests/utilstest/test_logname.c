@@ -73,14 +73,22 @@ static int test_closed_stdout(struct util_run *r) {
     }
     (void)close(err_p[1]);
     char ebuf[256] = {0};
-    ssize_t en = read(err_p[0], ebuf, sizeof(ebuf) - 1u);
+    size_t en = 0u;
+    while (en < sizeof(ebuf) - 1u) {
+        ssize_t got = read(err_p[0], ebuf + en, sizeof(ebuf) - 1u - en);
+        if (got <= 0) {
+            break;
+        }
+        en += (size_t)got;
+    }
+    ebuf[en] = '\0';
     (void)close(err_p[0]);
     int st = 0;
     if (waitpid(pid, &st, 0) != pid) {
         printf("[FAIL] logname closed-stdout waitpid failed\n");
         return -1;
     }
-    if (!WIFEXITED(st) || WEXITSTATUS(st) != 1 || en <= 0 ||
+    if (!WIFEXITED(st) || WEXITSTATUS(st) != 1 || en == 0u ||
         strncmp(ebuf, "stdout:", 7u) != 0) {
         printf("[FAIL] logname closed stdout st=%d err='%s'\n",
                WIFEXITED(st) ? WEXITSTATUS(st) : -1, ebuf);
@@ -146,14 +154,15 @@ static int test_unread_stdin(const char *expected) {
         on += (size_t)got;
     }
     (void)close(out_p[0]);
-    /* The child must leave the stdin pipe untouched. */
-    ssize_t rn = read(in_p[0], rbuf, sizeof(payload) - 1u);
-    (void)close(in_p[0]);
     int st = 0;
     if (waitpid(pid, &st, 0) != pid) {
+        (void)close(in_p[0]);
         printf("[FAIL] logname unread-stdin waitpid failed\n");
         return -1;
     }
+    /* The child has exited and must have left the stdin pipe untouched. */
+    ssize_t rn = read(in_p[0], rbuf, sizeof(payload) - 1u);
+    (void)close(in_p[0]);
     if (w != (ssize_t)(sizeof(payload) - 1u) || on != strlen(expected) ||
         strcmp(obuf, expected) != 0 || rn != (ssize_t)(sizeof(payload) - 1u) ||
         memcmp(rbuf, payload, sizeof(payload) - 1u) != 0 || !WIFEXITED(st) ||
@@ -205,6 +214,58 @@ int test_logname_utility(void) {
         expect_usage(c1, "unknown option with operand", &r) != 0 ||
         expect_usage(c2, "positional operand", &r) != 0 ||
         expect_usage(c3, "operand after --", &r) != 0) {
+        return -1;
+    }
+
+    /* 3b. A non-root mapped UID prints its login name, and an unmapped UID
+     *     fails with empty stdout, a stderr diagnostic, and status 1. */
+    pid_t p_nobody = fork();
+    if (p_nobody < 0) {
+        printf("[FAIL] logname nobody fork failed\n");
+        return -1;
+    }
+    if (p_nobody == 0) {
+        if (setuid(65534u) != 0) {
+            _exit(20);
+        }
+        struct util_run cr = {0};
+        char *ca[] = {"logname", NULL};
+        if (util_run_capture("/bin/logname", ca, NULL, &cr) != 0 ||
+            cr.status != 0 || strcmp(cr.out, "nobody\n") != 0 ||
+            cr.err[0] != '\0') {
+            _exit(21);
+        }
+        _exit(0);
+    }
+    int nst = 0;
+    if (waitpid(p_nobody, &nst, 0) != p_nobody || !WIFEXITED(nst) ||
+        WEXITSTATUS(nst) != 0) {
+        printf("[FAIL] logname non-root UID check failed st=%d\n",
+               WIFEXITED(nst) ? WEXITSTATUS(nst) : -1);
+        return -1;
+    }
+    pid_t p_unmap = fork();
+    if (p_unmap < 0) {
+        printf("[FAIL] logname unmapped fork failed\n");
+        return -1;
+    }
+    if (p_unmap == 0) {
+        if (setuid(12345u) != 0) {
+            _exit(30);
+        }
+        struct util_run cr = {0};
+        char *ca[] = {"logname", NULL};
+        if (util_run_capture("/bin/logname", ca, NULL, &cr) != 0 ||
+            cr.status != 1 || cr.out[0] != '\0' || cr.err[0] == '\0') {
+            _exit(31);
+        }
+        _exit(0);
+    }
+    int ust = 0;
+    if (waitpid(p_unmap, &ust, 0) != p_unmap || !WIFEXITED(ust) ||
+        WEXITSTATUS(ust) != 0) {
+        printf("[FAIL] logname unmapped UID error path failed st=%d\n",
+               WIFEXITED(ust) ? WEXITSTATUS(ust) : -1);
         return -1;
     }
 
