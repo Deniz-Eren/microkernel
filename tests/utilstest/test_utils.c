@@ -789,6 +789,10 @@ static int test_cred_pwd_grp_rlimit(void) {
         if (setuid(65534u) != 0 || getuid() != 65534u || geteuid() != 65534u) {
             _exit(18);
         }
+        char nb[32];
+        if (getlogin_r(nb, sizeof(nb)) != 0 || strcmp(nb, "nobody") != 0) {
+            _exit(23);
+        }
         errno = 0;
         if (setuid(0u) != -1 || errno != EPERM) {
             _exit(19);
@@ -812,6 +816,168 @@ static int test_cred_pwd_grp_rlimit(void) {
         WEXITSTATUS(st) != 0) {
         printf("[FAIL] cred/rlimit child exited status=%d\n",
                WIFEXITED(st) ? WEXITSTATUS(st) : -1);
+        return -1;
+    }
+
+    /* 4. Unmapped UID must fail getlogin/getlogin_r with ENOENT. */
+    pid_t unmapped = fork();
+    if (unmapped < 0) {
+        printf("[FAIL] unmapped getlogin fork failed\n");
+        return -1;
+    }
+    if (unmapped == 0) {
+        if (setuid(12345u) != 0) {
+            _exit(30);
+        }
+        char ub[32];
+        if (getlogin_r(ub, sizeof(ub)) != ENOENT) {
+            _exit(31);
+        }
+        errno = 0;
+        if (getlogin() != NULL || errno != ENOENT) {
+            _exit(32);
+        }
+        _exit(0);
+    }
+    int ust = 0;
+    if (waitpid(unmapped, &ust, 0) != unmapped || !WIFEXITED(ust) ||
+        WEXITSTATUS(ust) != 0) {
+        printf("[FAIL] unmapped getlogin child exited status=%d\n",
+               WIFEXITED(ust) ? WEXITSTATUS(ust) : -1);
+        return -1;
+    }
+
+    /* 5. Trailing-slash pathname resolution (XBD 4.16). */
+    (void)unlink("/tmp/vfs_tslash_lnk2");
+    (void)unlink("/tmp/vfs_tslash_lnk1");
+    (void)unlink("/tmp/vfs_tslash_dlnk2");
+    (void)unlink("/tmp/vfs_tslash_dlnk1");
+    (void)unlink("/tmp/vfs_tslash_dangling");
+    (void)unlink("/tmp/vfs_tslash_new");
+    (void)unlink("/tmp/vfs_tslash_missing");
+    (void)unlink("/tmp/vfs_tslash_fifo");
+    (void)unlink("/tmp/vfs_tslash_newlnk");
+    (void)unlink("/tmp/vfs_tslash_newhlnk");
+    (void)unlink("/tmp/vfs_tslash_newren");
+    (void)rmdir("/tmp/vfs_tslash_newdir");
+    (void)rmdir("/tmp/vfs_tslash_dir");
+    (void)unlink("/tmp/vfs_tslash_file");
+
+    int ts_ok = 1;
+    int tfd = open("/tmp/vfs_tslash_file", O_CREAT | O_TRUNC | O_WRONLY, 0644u);
+    if (tfd < 0) {
+        ts_ok = 0;
+    } else {
+        close(tfd);
+    }
+    if (ts_ok &&
+        (mkdir("/tmp/vfs_tslash_dir", 0755u) != 0 ||
+         symlink("/tmp/vfs_tslash_file", "/tmp/vfs_tslash_lnk1") != 0 ||
+         symlink("/tmp/vfs_tslash_lnk1", "/tmp/vfs_tslash_lnk2") != 0 ||
+         symlink("/tmp/vfs_tslash_dir", "/tmp/vfs_tslash_dlnk1") != 0 ||
+         symlink("/tmp/vfs_tslash_dlnk1", "/tmp/vfs_tslash_dlnk2") != 0 ||
+         symlink("/tmp/vfs_tslash_missing", "/tmp/vfs_tslash_dangling") != 0)) {
+        ts_ok = 0;
+    }
+
+    struct stat tst;
+    char rlbuf[64];
+    if (ts_ok) {
+        /* 2-hop symlink to dir with trailing slash resolves; to file fails. */
+        if (lstat("/tmp/vfs_tslash_dlnk2/", &tst) != 0 ||
+            !S_ISDIR(tst.st_mode)) {
+            ts_ok = 0;
+        }
+        errno = 0;
+        if (stat("/tmp/vfs_tslash_file/", &tst) != -1 || errno != ENOTDIR) {
+            ts_ok = 0;
+        }
+        errno = 0;
+        if (lstat("/tmp/vfs_tslash_file/", &tst) != -1 || errno != ENOTDIR) {
+            ts_ok = 0;
+        }
+        errno = 0;
+        if (lstat("/tmp/vfs_tslash_lnk2/", &tst) != -1 || errno != ENOTDIR) {
+            ts_ok = 0;
+        }
+        errno = 0;
+        if (open("/tmp/vfs_tslash_file/", O_RDONLY) != -1 || errno != ENOTDIR) {
+            ts_ok = 0;
+        }
+        errno = 0;
+        if (unlink("/tmp/vfs_tslash_file/") != -1 || errno != ENOTDIR) {
+            ts_ok = 0;
+        }
+        errno = 0;
+        if (readlink("/tmp/vfs_tslash_lnk2/", rlbuf, sizeof(rlbuf)) != -1 ||
+            errno != ENOTDIR) {
+            ts_ok = 0;
+        }
+        /* Non-directory creation and non-dir rename with trailing slash fail.
+         */
+        int cfd = open("/tmp/vfs_tslash_new/", O_CREAT | O_WRONLY, 0644u);
+        if (cfd >= 0 || stat("/tmp/vfs_tslash_new", &tst) == 0) {
+            if (cfd >= 0) {
+                close(cfd);
+            }
+            ts_ok = 0;
+        }
+        int dfd = open("/tmp/vfs_tslash_dangling/", O_CREAT | O_WRONLY, 0644u);
+        if (dfd >= 0 || stat("/tmp/vfs_tslash_missing", &tst) == 0) {
+            if (dfd >= 0) {
+                close(dfd);
+            }
+            ts_ok = 0;
+        }
+        if (mkfifo("/tmp/vfs_tslash_fifo/", 0644u) != -1 ||
+            stat("/tmp/vfs_tslash_fifo", &tst) == 0) {
+            ts_ok = 0;
+        }
+        if (symlink("/tmp/vfs_tslash_file", "/tmp/vfs_tslash_newlnk/") != -1 ||
+            lstat("/tmp/vfs_tslash_newlnk", &tst) == 0) {
+            ts_ok = 0;
+        }
+        if (link("/tmp/vfs_tslash_file", "/tmp/vfs_tslash_newhlnk/") != -1 ||
+            stat("/tmp/vfs_tslash_newhlnk", &tst) == 0) {
+            ts_ok = 0;
+        }
+        if (rename("/tmp/vfs_tslash_file", "/tmp/vfs_tslash_newren/") != -1 ||
+            stat("/tmp/vfs_tslash_newren", &tst) == 0) {
+            ts_ok = 0;
+        }
+        /* mkdir with trailing slash: EEXIST on existing file/symlink, OK on
+         * new. */
+        errno = 0;
+        if (mkdir("/tmp/vfs_tslash_file/", 0755u) != -1 || errno != EEXIST) {
+            ts_ok = 0;
+        }
+        errno = 0;
+        if (mkdir("/tmp/vfs_tslash_lnk1/", 0755u) != -1 || errno != EEXIST) {
+            ts_ok = 0;
+        }
+        if (mkdir("/tmp/vfs_tslash_newdir/", 0755u) != 0 ||
+            stat("/tmp/vfs_tslash_newdir", &tst) != 0 ||
+            !S_ISDIR(tst.st_mode)) {
+            ts_ok = 0;
+        }
+    }
+
+    (void)unlink("/tmp/vfs_tslash_lnk2");
+    (void)unlink("/tmp/vfs_tslash_lnk1");
+    (void)unlink("/tmp/vfs_tslash_dlnk2");
+    (void)unlink("/tmp/vfs_tslash_dlnk1");
+    (void)unlink("/tmp/vfs_tslash_dangling");
+    (void)unlink("/tmp/vfs_tslash_new");
+    (void)unlink("/tmp/vfs_tslash_missing");
+    (void)unlink("/tmp/vfs_tslash_fifo");
+    (void)unlink("/tmp/vfs_tslash_newlnk");
+    (void)unlink("/tmp/vfs_tslash_newhlnk");
+    (void)unlink("/tmp/vfs_tslash_newren");
+    (void)rmdir("/tmp/vfs_tslash_newdir");
+    (void)rmdir("/tmp/vfs_tslash_dir");
+    (void)unlink("/tmp/vfs_tslash_file");
+    if (!ts_ok) {
+        printf("[FAIL] trailing-slash pathname resolution failed\n");
         return -1;
     }
 

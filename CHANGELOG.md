@@ -393,6 +393,15 @@ a Changelog](https://keepachangelog.com).
 
 ### Fixed
 
+- Fixed trailing-slash pathname resolution in `servers/vfsserv/main.c` so
+  trailing slashes on existing non-directories or symlinks to non-directories
+  fail with `ENOTDIR`, trailing-slash non-directory creation and non-directory
+  `rename` fail without creating entries, multi-hop symlinks with trailing
+  slashes dereference completely, and `mkdir` on an existing file or symlink
+  with a trailing slash returns `EEXIST`. Fixed `getlogin_r()` in
+  `libc/src/cred.c` to return `ENOENT` when the current UID has no password
+  database entry instead of returning `"root"`. Added regression checks in
+  `tests/utilstest/test_utils.c`.
 - Fixed the arm64 kernel coverage attribution: `kernel/arch/arm64/linker.ld`
   keeps the `__llvm_prf_data`, `__llvm_prf_cnts`, and `__llvm_prf_names`
   sections as separate `KEEP()` output sections after `.data` with `__data_end`

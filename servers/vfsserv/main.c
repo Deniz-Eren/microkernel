@@ -504,12 +504,15 @@ static void release_handle(uint32_t handle) {
     }
 }
 
+#define VFS_RES_FOLLOW_LAST 1u
+#define VFS_RES_NOFOLLOW_SLASH 2u
+#define VFS_RES_CREATE_DIR 4u
+
 /* Resolve `path` starting from `start` into `(parent, leaf, target)` with
- * optional symlink traversal. */
-static int resolve_path_ex(vfs_node_t *start, const char *path, int follow_last,
+ * optional symlink traversal controlled by `VFS_RES_*` flags. */
+static int resolve_path_ex(vfs_node_t *start, const char *path, uint32_t flags,
                            int depth, vfs_node_t **out_parent, char *out_leaf,
-                           size_t leaf_cap, vfs_node_t **out_node,
-                           int nofollow_last) {
+                           size_t leaf_cap, vfs_node_t **out_node) {
     if (!path || path[0] == '\0') {
         return -ENOENT;
     }
@@ -572,9 +575,14 @@ static int resolve_path_ex(vfs_node_t *start, const char *path, int follow_last,
             }
         }
 
-        /* nofollow_last keeps a final symlink unresolved for rmdir(). */
+        int follow_last = (flags & VFS_RES_FOLLOW_LAST) != 0u;
+        int nofollow_slash = (flags & VFS_RES_NOFOLLOW_SLASH) != 0u;
+        int create_dir = (flags & VFS_RES_CREATE_DIR) != 0u;
+
+        /* VFS_RES_NOFOLLOW_SLASH keeps a final symlink unresolved for rmdir()
+         * and mkdir(). */
         if (next && S_ISLNK(next->mode) &&
-            (!last || follow_last || (had_slash && !nofollow_last))) {
+            (!last || follow_last || (had_slash && !nofollow_slash))) {
             char target[VFS_PATH_MAX];
             size_t tlen = next->size;
             if (tlen >= sizeof(target)) {
@@ -585,13 +593,40 @@ static int resolve_path_ex(vfs_node_t *start, const char *path, int follow_last,
             }
             target[tlen] = '\0';
             if (last) {
-                return resolve_path_ex(cur, target, follow_last, depth + 1,
-                                       out_parent, out_leaf, leaf_cap, out_node,
-                                       nofollow_last);
+                vfs_node_t *res = NULL;
+                uint32_t sub_flags = (flags & ~VFS_RES_CREATE_DIR) |
+                                     (had_slash ? VFS_RES_FOLLOW_LAST : 0u);
+                int sr = resolve_path_ex(cur, target, sub_flags, depth + 1,
+                                         out_parent, out_leaf, leaf_cap, &res);
+                if (had_slash && sr < 0) {
+                    if (out_parent) {
+                        *out_parent = NULL;
+                    }
+                    if (out_leaf && leaf_cap > 0u) {
+                        out_leaf[0] = '\0';
+                    }
+                }
+                if (had_slash && !create_dir && sr == 0 && res &&
+                    !S_ISDIR(res->mode)) {
+                    if (out_parent) {
+                        *out_parent = NULL;
+                    }
+                    if (out_leaf && leaf_cap > 0u) {
+                        out_leaf[0] = '\0';
+                    }
+                    if (out_node) {
+                        *out_node = NULL;
+                    }
+                    return -ENOTDIR;
+                }
+                if (out_node) {
+                    *out_node = res;
+                }
+                return sr;
             }
             vfs_node_t *resolved = NULL;
-            int sr = resolve_path_ex(cur, target, 1, depth + 1, NULL, NULL, 0u,
-                                     &resolved, 0);
+            int sr = resolve_path_ex(cur, target, VFS_RES_FOLLOW_LAST,
+                                     depth + 1, NULL, NULL, 0u, &resolved);
             if (sr < 0 || !resolved) {
                 return sr < 0 ? sr : -ENOENT;
             }
@@ -599,6 +634,23 @@ static int resolve_path_ex(vfs_node_t *start, const char *path, int follow_last,
         }
 
         if (last) {
+            if (had_slash && !create_dir) {
+                if (next && !S_ISDIR(next->mode)) {
+                    return -ENOTDIR;
+                }
+                if (!next) {
+                    if (out_parent) {
+                        *out_parent = NULL;
+                    }
+                    if (out_leaf && leaf_cap > 0u) {
+                        out_leaf[0] = '\0';
+                    }
+                    if (out_node) {
+                        *out_node = NULL;
+                    }
+                    return -ENOENT;
+                }
+            }
             if (out_parent) {
                 *out_parent = cur;
             }
@@ -620,8 +672,8 @@ static int resolve_path_ex(vfs_node_t *start, const char *path, int follow_last,
 static int resolve_path(vfs_node_t *start, const char *path,
                         vfs_node_t **out_parent, char *out_leaf,
                         size_t leaf_cap, vfs_node_t **out_node) {
-    return resolve_path_ex(start, path, 1, 0, out_parent, out_leaf, leaf_cap,
-                           out_node, 0);
+    return resolve_path_ex(start, path, VFS_RES_FOLLOW_LAST, 0, out_parent,
+                           out_leaf, leaf_cap, out_node);
 }
 
 static void fill_stat(const vfs_node_t *n, vfs_stat_t *st) {
@@ -711,9 +763,10 @@ static int handle_open(uint32_t msgid, const vfs_req_t *req, vfs_rep_t *rep) {
     vfs_node_t *parent = NULL;
     vfs_node_t *node = NULL;
     char leaf[VFS_NAME_MAX] = {0};
-    int follow = (req->flags & (uint32_t)O_NOFOLLOW) == 0u;
-    int r = resolve_path_ex(start, req->u.path, follow, 0, &parent, leaf,
-                            sizeof(leaf), &node, 0);
+    uint32_t rflags =
+        (req->flags & (uint32_t)O_NOFOLLOW) == 0u ? VFS_RES_FOLLOW_LAST : 0u;
+    int r = resolve_path_ex(start, req->u.path, rflags, 0, &parent, leaf,
+                            sizeof(leaf), &node);
     uint32_t acc = req->flags & (uint32_t)O_ACCMODE;
 
     if (r == 0 && node) {
@@ -1209,9 +1262,11 @@ static void handle_stat(const vfs_req_t *req, vfs_rep_t *rep) {
         return;
     }
     vfs_node_t *node = NULL;
-    int follow = (req->flags & (uint32_t)AT_SYMLINK_NOFOLLOW) == 0u;
-    int r = resolve_path_ex(start, req->u.path, follow, 0, NULL, NULL, 0u,
-                            &node, 0);
+    uint32_t rflags = (req->flags & (uint32_t)AT_SYMLINK_NOFOLLOW) == 0u
+                          ? VFS_RES_FOLLOW_LAST
+                          : 0u;
+    int r =
+        resolve_path_ex(start, req->u.path, rflags, 0, NULL, NULL, 0u, &node);
     if (r < 0 || !node) {
         rep->err = r < 0 ? r : -ENOENT;
         return;
@@ -1230,8 +1285,9 @@ static void handle_mkdir(const vfs_req_t *req, vfs_rep_t *rep) {
     vfs_node_t *parent = NULL;
     vfs_node_t *node = NULL;
     char leaf[VFS_NAME_MAX] = {0};
-    int r =
-        resolve_path(start, req->u.path, &parent, leaf, sizeof(leaf), &node);
+    int r = resolve_path_ex(start, req->u.path,
+                            VFS_RES_CREATE_DIR | VFS_RES_NOFOLLOW_SLASH, 0,
+                            &parent, leaf, sizeof(leaf), &node);
     if (r == 0 && node) {
         rep->err = -EEXIST;
         return;
@@ -1293,8 +1349,9 @@ static void handle_unlink(const vfs_req_t *req, vfs_rep_t *rep) {
     char leaf[VFS_NAME_MAX] = {0};
     int want_dir = (req->flags & (uint32_t)AT_REMOVEDIR) != 0u;
     /* POSIX rmdir() fails with ENOTDIR when the path names a symlink. */
-    int r = resolve_path_ex(start, req->u.path, 0, 0, &parent, leaf,
-                            sizeof(leaf), &node, want_dir);
+    int r = resolve_path_ex(start, req->u.path,
+                            want_dir ? VFS_RES_NOFOLLOW_SLASH : 0u, 0, &parent,
+                            leaf, sizeof(leaf), &node);
     if (r < 0 || !node) {
         rep->err = r < 0 ? r : -ENOENT;
         return;
@@ -1486,8 +1543,8 @@ static void handle_rename(const vfs_req_t *req, vfs_rep_t *rep) {
     vfs_node_t *old_parent = NULL;
     vfs_node_t *old_node = NULL;
     char old_leaf[VFS_NAME_MAX] = {0};
-    int r1 = resolve_path_ex(old_start, req->u.ren.old_path, 0, 0, &old_parent,
-                             old_leaf, sizeof(old_leaf), &old_node, 0);
+    int r1 = resolve_path_ex(old_start, req->u.ren.old_path, 0u, 0, &old_parent,
+                             old_leaf, sizeof(old_leaf), &old_node);
     if (r1 < 0 || !old_node) {
         rep->err = r1 < 0 ? r1 : -ENOENT;
         return;
@@ -1505,8 +1562,10 @@ static void handle_rename(const vfs_req_t *req, vfs_rep_t *rep) {
     vfs_node_t *new_parent = NULL;
     vfs_node_t *new_node = NULL;
     char new_leaf[VFS_NAME_MAX] = {0};
-    int r2 = resolve_path_ex(new_start, req->u.ren.new_path, 0, 0, &new_parent,
-                             new_leaf, sizeof(new_leaf), &new_node, 0);
+    uint32_t new_flags = S_ISDIR(old_node->mode) ? VFS_RES_CREATE_DIR : 0u;
+    int r2 =
+        resolve_path_ex(new_start, req->u.ren.new_path, new_flags, 0,
+                        &new_parent, new_leaf, sizeof(new_leaf), &new_node);
     if ((r2 < 0 && r2 != -ENOENT) || !new_parent || new_leaf[0] == '\0') {
         rep->err = (r2 < 0 && r2 != -ENOENT) ? r2 : -ENOENT;
         return;
@@ -1660,8 +1719,9 @@ static vfs_node_t *resolve_node_or_fd(const vfs_req_t *req, int follow,
         return NULL;
     }
     vfs_node_t *node = NULL;
-    int r = resolve_path_ex(start, req->u.path, follow, 0, NULL, NULL, 0u,
-                            &node, 0);
+    int r =
+        resolve_path_ex(start, req->u.path, follow ? VFS_RES_FOLLOW_LAST : 0u,
+                        0, NULL, NULL, 0u, &node);
     if (r < 0 || !node) {
         *err_out = r < 0 ? r : -ENOENT;
         return NULL;
@@ -1737,9 +1797,11 @@ static void handle_utimens(const vfs_req_t *req, vfs_rep_t *rep) {
             rep->err = err;
             return;
         }
-        int follow = (req->flags & (uint32_t)AT_SYMLINK_NOFOLLOW) == 0u;
-        int r = resolve_path_ex(start, req->u.utimes.path, follow, 0, NULL,
-                                NULL, 0u, &node, 0);
+        uint32_t rflags = (req->flags & (uint32_t)AT_SYMLINK_NOFOLLOW) == 0u
+                              ? VFS_RES_FOLLOW_LAST
+                              : 0u;
+        int r = resolve_path_ex(start, req->u.utimes.path, rflags, 0, NULL,
+                                NULL, 0u, &node);
         if (r < 0 || !node) {
             rep->err = r < 0 ? r : -ENOENT;
             return;
@@ -1795,9 +1857,11 @@ static void handle_link(const vfs_req_t *req, vfs_rep_t *rep) {
         return;
     }
     vfs_node_t *target = NULL;
-    int follow = (req->flags & (uint32_t)AT_SYMLINK_FOLLOW) != 0u;
-    int r1 = resolve_path_ex(old_start, req->u.ren.old_path, follow, 0, NULL,
-                             NULL, 0u, &target, 0);
+    uint32_t rflags = (req->flags & (uint32_t)AT_SYMLINK_FOLLOW) != 0u
+                          ? VFS_RES_FOLLOW_LAST
+                          : 0u;
+    int r1 = resolve_path_ex(old_start, req->u.ren.old_path, rflags, 0, NULL,
+                             NULL, 0u, &target);
     if (r1 < 0 || !target) {
         rep->err = r1 < 0 ? r1 : -ENOENT;
         return;
@@ -1809,8 +1873,8 @@ static void handle_link(const vfs_req_t *req, vfs_rep_t *rep) {
     vfs_node_t *new_parent = NULL;
     vfs_node_t *existing = NULL;
     char new_leaf[VFS_NAME_MAX] = {0};
-    int r2 = resolve_path_ex(new_start, req->u.ren.new_path, 0, 0, &new_parent,
-                             new_leaf, sizeof(new_leaf), &existing, 0);
+    int r2 = resolve_path_ex(new_start, req->u.ren.new_path, 0u, 0, &new_parent,
+                             new_leaf, sizeof(new_leaf), &existing);
     if (r2 == 0 && existing) {
         rep->err = -EEXIST;
         return;
@@ -1851,8 +1915,8 @@ static void handle_symlink(const vfs_req_t *req, vfs_rep_t *rep) {
     vfs_node_t *parent = NULL;
     vfs_node_t *existing = NULL;
     char leaf[VFS_NAME_MAX] = {0};
-    int r = resolve_path_ex(start, req->u.ren.new_path, 0, 0, &parent, leaf,
-                            sizeof(leaf), &existing, 0);
+    int r = resolve_path_ex(start, req->u.ren.new_path, 0u, 0, &parent, leaf,
+                            sizeof(leaf), &existing);
     if (r == 0 && existing) {
         rep->err = -EEXIST;
         return;
@@ -1897,7 +1961,7 @@ static void handle_readlink(const vfs_req_t *req, vfs_rep_t *rep) {
         return;
     }
     vfs_node_t *node = NULL;
-    int r = resolve_path_ex(start, req->u.path, 0, 0, NULL, NULL, 0u, &node, 0);
+    int r = resolve_path_ex(start, req->u.path, 0u, 0, NULL, NULL, 0u, &node);
     if (r < 0 || !node) {
         rep->err = r < 0 ? r : -ENOENT;
         return;
@@ -1928,8 +1992,8 @@ static void handle_mkfifo(const vfs_req_t *req, vfs_rep_t *rep) {
     vfs_node_t *parent = NULL;
     vfs_node_t *existing = NULL;
     char leaf[VFS_NAME_MAX] = {0};
-    int r = resolve_path_ex(start, req->u.path, 0, 0, &parent, leaf,
-                            sizeof(leaf), &existing, 0);
+    int r = resolve_path_ex(start, req->u.path, 0u, 0, &parent, leaf,
+                            sizeof(leaf), &existing);
     if (r == 0 && existing) {
         rep->err = -EEXIST;
         return;

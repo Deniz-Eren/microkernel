@@ -564,12 +564,14 @@ int getlogin_r(char *name, size_t namesize) {
     if (err != 0) {
         return err;
     }
-    const char *login = res ? res->pw_name : "root";
-    size_t need = strlen(login) + 1u;
+    if (!res || !res->pw_name || res->pw_name[0] == '\0') {
+        return ENOENT;
+    }
+    size_t need = strlen(res->pw_name) + 1u;
     if (need > namesize) {
         return ERANGE;
     }
-    memcpy(name, login, need);
+    memcpy(name, res->pw_name, need);
     return 0;
 }
 
