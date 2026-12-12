@@ -319,6 +319,8 @@ EXPECTATIONS = (
     r"\[OK\] mkfifo environment, streams, and signal defaults verified",
     r"\[OK\] pathchk utility operands, options, and exit status verified",
     r"\[OK\] pathchk environment, streams, and signal defaults verified",
+    r"\[OK\] logname utility output, options, and error paths verified",
+    r"\[OK\] logname environment, streams, and signal defaults verified",
     r"\[OK\] setpgid, getpgid, setsid, waitpid\(-pgid\), and kill\(-pgid\)",
     r"\[OK\] TTY ISIG Ctrl-C SIGINT and tcgetpgrp/tcsetpgrp verified",
     r"\[OK\] Ring 3 core utilities \(mkdir, rm, cp, mv, uname, env, wc, "

@@ -1100,6 +1100,21 @@ The exit status must be `0` for success and `1` for any error
 ({need}`SYS_LIBC_0001`).
 ```
 
+```{swr} Give the POSIX.1-2024 XCU logname utility
+:id: SWR_LIBC_0076
+:status: active
+:posix: XCU/logname
+:derives: SYS_LIBC_0001
+:traces: BDR_0003
+
+User space must give the isolated Ring 3 `logname` utility. It must write the
+login name from `getlogin()` to `stdout` as one line. It must reject every
+option and operand with a usage diagnostic. The `--` form must end option
+processing with zero operands. The utility must honor the `V1_chap08`
+environment variables. The exit status must be `0` for success and `1` for any
+error ({need}`SYS_LIBC_0001`).
+```
+
 [xbd-13]:
   https://pubs.opengroup.org/onlinepubs/9799919799/basedefs/V1_chap13.html
 [xbd-14]:

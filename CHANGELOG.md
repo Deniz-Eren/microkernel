@@ -22,6 +22,14 @@ a Changelog](https://keepachangelog.com).
 
 ### Added
 
+- Added the POSIX.1-2024 XCU `logname` test suite
+  (`tests/utilstest/test_logname.c`) with the default output and `--` form, the
+  ignored `LOGNAME` variable, the unknown option, trailing operand, and operand
+  after `--` error paths with status `1`, the closed `stdout` diagnostic, the
+  unread `stdin` pipe, the `V1_chap08` environment variables, and inherited
+  `SIG_IGN` dispositions under `SWR_LIBC_0076` and `VER_LIBC_0074`. The
+  `logname` utility now targets full compatibility with the interfaces from the
+  XCU specification and prints the `getlogin()` login name (`TSK_0151`).
 - Added the POSIX.1-2024 XCU `pathchk` test suite
   (`tests/utilstest/test_pathchk.c`) with default-mode file system checks, `-p`
   portable character set and limit boundaries, `-P` empty pathname and

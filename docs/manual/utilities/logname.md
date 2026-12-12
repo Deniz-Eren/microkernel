@@ -5,17 +5,25 @@ Print the current user login name.
 ## Synopsis
 
 ```sh
-logname
+logname [--]
 ```
 
 ## Description
 
-`logname` queries `getlogin()` and prints the login name associated with the
-calling session.
+`logname` writes the user's login name to `stdout`. The login name is the string
+that `getlogin()` returns for the calling session. The utility ignores the
+`LOGNAME` environment variable because environment changes can produce erroneous
+results. The asynchronous events follow the default behavior.
 
 ## Options
 
-Accepts no command-line options in the current build.
+| Option | Behavior |
+| --- | --- |
+| `--` | End option processing. Arguments after `--` count as operands |
+
+`logname` accepts no other options. An unknown option or an operand writes the
+usage message `logname: usage: logname` to `stderr`. The utility gives exit
+status `1` for these errors.
 
 ## Operands
 
@@ -23,20 +31,27 @@ Accepts no command-line options in the current build.
 
 ## Environment
 
-Uses no custom environment variables in the current build.
+`logname` calls `setlocale(LC_ALL, "")` to honor `LANG`, `LC_ALL`, `LC_CTYPE`,
+and `LC_MESSAGES`. `logname` defines no message catalogs.
 
 ## Input and Output
 
-Writes the login name followed by a newline to `stdout`.
+`logname` reads no `stdin` data and writes no output files. It writes a single
+line with the login name and a newline to `stdout`. The standard error carries
+diagnostic messages only.
 
 ## Exit Status
 
-`0` on success. Non-zero if no login name is available.
+| Value | Meaning |
+| --- | --- |
+| `0` | The login name printed successfully |
+| `>0` | An error occurred |
 
 ## Examples
 
 ```sh
 logname
+logname --
 ```
 
 ## See Also

@@ -8,21 +8,22 @@
  *
  */
 
+#include <locale.h>
 #include <stdio.h>
 #include <unistd.h>
 
 /* need:: COMP_PROC_0010 */
 
 int main(int argc, char **argv) {
+    (void)setlocale(LC_ALL, "");
     opterr = 0;
     int c;
     while ((c = getopt(argc, argv, "")) != -1) {
-        (void)fprintf(stderr, "logname: invalid option -%c\n", optopt);
+        (void)fprintf(stderr, "logname: usage: logname\n");
         return 1;
     }
     if (optind < argc) {
-        (void)fprintf(stderr, "logname: unexpected operand: %s\n",
-                      argv[optind]);
+        (void)fprintf(stderr, "logname: usage: logname\n");
         return 1;
     }
 
@@ -31,6 +32,9 @@ int main(int argc, char **argv) {
         (void)fprintf(stderr, "logname: no login name\n");
         return 1;
     }
-    (void)puts(name);
+    if (puts(name) == EOF || ferror(stdout) != 0 || fflush(stdout) != 0) {
+        perror("stdout");
+        return 1;
+    }
     return 0;
 }
