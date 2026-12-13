@@ -17,4 +17,6 @@
 int blk_backend_init(void);
 uint64_t blk_backend_capacity(void);
 uint64_t blk_backend_irq_count(void);
+uint32_t blk_backend_flush_count(void);
 int blk_backend_io(int is_write, uint64_t lba, uint32_t count, void *buf);
+int blk_backend_flush(void);

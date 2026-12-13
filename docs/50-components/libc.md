@@ -545,15 +545,16 @@ CTest checks the `PT_INTERP` and `DT_NEEDED` ELF ABI for each architecture
 ```{comp} Ring 3 fsync and durable ext2 flush path
 :id: COMP_LIBC_0040
 :status: active
-:posix: XSH/fsync (BASE)
+:posix: XSH/fsync (FSC)
 :refines: ARC_LIBC_0001
 :satisfies: SWR_LIBC_0077
 
 `libc/src/vfs.c` gives the `fsync` cancellation point over `VFS_OP_FSYNC`, and
-`libc/src/aio.c` runs `aio_fsync` on the AIO worker thread.
-`servers/vfsserv/main.c` dispatches `VFS_OP_FSYNC`, and `servers/vfsserv/ext2.c`
-rewrites the file inode and writes the superblock, group descriptor, and bitmaps
-through `/dev/blk` ({need}`SWR_LIBC_0077`).
+`libc/src/aio.c` runs `aio_fsync` on the AIO worker thread in FIFO order.
+`servers/vfsserv/main.c` dispatches `VFS_OP_FSYNC` and persists ext2 mode and
+ownership changes. `servers/vfsserv/ext2.c` commits the file inode, superblock,
+group descriptor, and bitmaps and issues `BLK_OP_FLUSH` through `/dev/blk`
+({need}`SWR_LIBC_0077`).
 ```
 
 ```{comp} Ring 3 wcwidth and wcswidth column width tables

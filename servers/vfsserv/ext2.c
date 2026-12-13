@@ -160,6 +160,20 @@ static int blk_write_block(uint32_t blk, const void *buf) {
     return 0;
 }
 
+static int blk_flush(void) {
+    static blk_req_t req;
+    static blk_rep_t rep;
+    memset(&req, 0, sizeof(req));
+    memset(&rep, 0, sizeof(rep));
+    req.op = BLK_OP_FLUSH;
+    long r = SendMsg(g_blk_conn, &req, offsetof(blk_req_t, data), &rep,
+                     offsetof(blk_rep_t, data));
+    if (r < 0 || rep.err != 0) {
+        return -EIO;
+    }
+    return 0;
+}
+
 static int flush_meta(void) {
     uint8_t buf[EXT2_BLK_SIZE];
     memset(buf, 0, sizeof(buf));
@@ -679,6 +693,8 @@ int ext2_stat_inode(uint32_t ino, ext2_inode_info_t *out) {
     }
     out->ino = ino;
     out->mode = in.i_mode;
+    out->uid = in.i_uid;
+    out->gid = in.i_gid;
     out->nlink = in.i_links_count;
     out->size = in.i_size;
     out->atime = in.i_atime;
@@ -696,6 +712,20 @@ int ext2_set_times(uint32_t ino, uint32_t atime, uint32_t mtime,
     }
     in.i_atime = atime;
     in.i_mtime = mtime;
+    in.i_ctime = ctime;
+    return write_inode(ino, &in);
+}
+
+int ext2_set_meta(uint32_t ino, uint16_t mode, uint16_t uid, uint16_t gid,
+                  uint32_t ctime) {
+    ext2_inode_t in = {0};
+    int rc = read_inode(ino, &in);
+    if (rc < 0) {
+        return rc;
+    }
+    in.i_mode = (uint16_t)((in.i_mode & S_IFMT) | (mode & 07777u));
+    in.i_uid = uid;
+    in.i_gid = gid;
     in.i_ctime = ctime;
     return write_inode(ino, &in);
 }
@@ -901,6 +931,7 @@ long ext2_write_data(uint32_t ino, size_t offset, const void *buf, size_t len,
     uint8_t blkbuf[EXT2_BLK_SIZE];
     const uint8_t *src = (const uint8_t *)buf;
 
+    int err = 0;
     while (done < len) {
         size_t pos = offset + done;
         uint32_t lblk = (uint32_t)(pos / EXT2_BLK_SIZE);
@@ -912,29 +943,37 @@ long ext2_write_data(uint32_t ino, size_t offset, const void *buf, size_t len,
         uint32_t pblk = 0u;
         int rc = inode_get_block(&in, lblk, 1, &pblk, &dirty_meta);
         if (rc < 0) {
-            return rc;
+            err = rc;
+            break;
         }
         if (take < EXT2_BLK_SIZE) {
             if (blk_read_block(pblk, blkbuf) < 0) {
-                return -EIO;
+                err = -EIO;
+                break;
             }
         }
         memcpy(blkbuf + boff, src + done, take);
         if (blk_write_block(pblk, blkbuf) < 0) {
-            return -EIO;
+            err = -EIO;
+            break;
         }
         done += take;
     }
 
-    if (offset + done > in.i_size) {
-        in.i_size = (uint32_t)(offset + done);
+    if (done > 0u || dirty_meta != 0) {
+        if (done > 0u && offset + done > in.i_size) {
+            in.i_size = (uint32_t)(offset + done);
+        }
+        in.i_mtime = mtime;
+        if (write_inode(ino, &in) < 0) {
+            return -EIO;
+        }
+        if (dirty_meta != 0 && flush_meta() < 0) {
+            return -EIO;
+        }
     }
-    in.i_mtime = mtime;
-    if (write_inode(ino, &in) < 0) {
-        return -EIO;
-    }
-    if (dirty_meta && flush_meta() < 0) {
-        return -EIO;
+    if (err < 0) {
+        return (done > 0u) ? (long)done : err;
     }
     return (long)done;
 }
@@ -1093,15 +1132,35 @@ static void dir_update_dotdot(uint32_t dir_ino, uint32_t new_parent_ino) {
     }
 }
 
-int ext2_fsync(uint32_t ino) {
+int ext2_fsync(uint32_t ino, uint16_t mode, uint16_t uid, uint16_t gid,
+               uint32_t atime, uint32_t mtime, uint32_t ctime, uint32_t now) {
+    if (ino == 0u || ino > g_sb.s_inodes_count) {
+        return -EINVAL;
+    }
+    uint32_t idx = ino - 1u;
+    uint32_t blk = g_bgd.bg_inode_table + (idx / EXT2_INODES_PER_BLK);
+    uint32_t off = (idx % EXT2_INODES_PER_BLK) * EXT2_INODE_SIZE;
+    uint8_t buf[EXT2_BLK_SIZE];
+    if (blk_read_block(blk, buf) < 0) {
+        return -EIO;
+    }
     ext2_inode_t in = {0};
-    if (read_inode(ino, &in) < 0) {
+    memcpy(&in, buf + off, sizeof(in));
+    in.i_mode = (uint16_t)((in.i_mode & S_IFMT) | (mode & 07777u));
+    in.i_uid = uid;
+    in.i_gid = gid;
+    in.i_atime = atime;
+    in.i_mtime = mtime;
+    in.i_ctime = ctime;
+    memcpy(buf + off, &in, sizeof(in));
+    if (blk_write_block(blk, buf) < 0) {
         return -EIO;
     }
-    if (write_inode(ino, &in) < 0) {
-        return -EIO;
-    }
+    g_sb.s_wtime = now;
     if (flush_meta() < 0) {
+        return -EIO;
+    }
+    if (blk_flush() < 0) {
         return -EIO;
     }
     g_fsync_flush_count++;

@@ -1124,21 +1124,23 @@ pipe, the `V1_chap08` environment variables, and asynchronous signal defaults
 :verifies: SWR_LIBC_0077
 
 The QEMU test harness starts `ext2test` (`tests/ext2test/test_ext2.c`). This
-test does a check of the `fsync` error paths with `EBADF` for negative and
-closed descriptors and `EINVAL` for pipe and FIFO descriptors.
+test checks `EBADF` for negative and closed descriptors. It also checks `EINVAL`
+for pipe, FIFO, socket, terminal, and `/dev/null` descriptors.
 
-It also covers `fsync` success on `tmpfs` files and ext2 directories, the ext2
-marker write with `fsync`, and the same-boot read-back. It also checks the
-vfsserv ext2 flush counter through `VFS_OP_STATS` after an ext2 `fsync`, so the
-flush path itself is mandatory.
+It covers `fsync` success on `tmpfs` and `bootfs` files without advancing the
+`/dev/blk` flush counter. It also covers an atomic save on ext2 (`write`,
+`fchmod` to `0640`, `fsync`, `rename`, and directory `fsync`). It checks both
+the `vfsserv` `VFS_OP_STATS` counter and the `blkdrv` `BLK_OP_FLUSH` counter
+after an ext2 `fsync`.
 
-The `aiotest` covers the `aio_fsync` completion and the asynchronous `EINVAL`
-report for pipes. The `utilstest` covers `sysconf(_SC_FSYNC)` equal to the
-`_POSIX_FSYNC` header macro.
+The `aiotest` covers `aio_fsync(O_SYNC)` and `aio_fsync(O_DSYNC)`, FIFO
+submission ordering, `EBADF` on read-only and invalid descriptors, and
+asynchronous `EINVAL` for pipes. The `utilstest` covers `sysconf(_SC_FSYNC)`
+equal to the `_POSIX_FSYNC` header macro.
 
 The `ipc.vfs_persist` CTest (`tests/boot/test_ext2_persist.py`) reboots QEMU on
-the same disk image and checks the fsync-flushed marker with zero data loss on
-both architectures ({need}`SWR_LIBC_0077`).
+the same disk image. It verifies the fsync-flushed marker bytes and `0640`
+permissions with zero data loss on both architectures ({need}`SWR_LIBC_0077`).
 ```
 
 ```{ver} Test of the POSIX.1-2024 wcwidth and wcswidth interfaces in QEMU

@@ -86,6 +86,7 @@ ASYNC_SIGNAL_SAFE_FNS: tuple[str, ...] = (
     "openat",
     "creat",
     "lseek",
+    "fsync",
     "ftruncate",
     "stat",
     "fstat",

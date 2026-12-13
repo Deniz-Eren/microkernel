@@ -182,8 +182,9 @@ include `<sys/microkernel.h>` ({need}`ARC_IPC_0001`, {need}`SWR_DOCS_0004`).
 :satisfies: SWR_IPC_0010
 
 `libc/include/sys/blk.h` gives `BLK_SECTOR_SIZE` (`512`), `BLK_MAX_SECTORS`,
-`BLK_OP_INFO`, `BLK_OP_READ`, `BLK_OP_WRITE`, `blk_req_t`, and `blk_rep_t` for
-Ring 3 `/dev/blk` IPC ({need}`ARC_IPC_0001`, {need}`SWR_IPC_0010`).
+`BLK_OP_INFO`, `BLK_OP_READ`, `BLK_OP_WRITE`, `BLK_OP_FLUSH`, `blk_req_t`, and
+`blk_rep_t` (with `flush_count`) for Ring 3 `/dev/blk` IPC
+({need}`ARC_IPC_0001`, {need}`SWR_IPC_0010`).
 ```
 
 ```{icd} POSIX.1-2024 Base VFS metadata, link, FIFO, dirent, and statvfs headers
@@ -193,11 +194,11 @@ Ring 3 `/dev/blk` IPC ({need}`ARC_IPC_0001`, {need}`SWR_IPC_0010`).
 :refines: ARC_IPC_0001
 :satisfies: SWR_IPC_0012
 
-`libc/include/sys/vfs.h` gives `VFS_OP_CHMOD` through `VFS_OP_STATVFS` and
-`vfs_statvfs_t`. `libc/include/sys/statvfs.h`, `sys/stat.h`, `unistd.h`,
-`dirent.h`, `stdio.h`, and `stdlib.h` give POSIX.1-2024 Base permissions, links,
-FIFOs, offset I/O, `posix_getdents`, `statvfs`, and temporary file APIs
-({need}`ARC_IPC_0001`, {need}`SWR_IPC_0012`).
+`libc/include/sys/vfs.h` gives `VFS_OP_CHMOD` through `VFS_OP_FSYNC` (plus
+`VFS_OP_STATS` flush count) and `vfs_statvfs_t`. `libc/include/sys/statvfs.h`,
+`sys/stat.h`, `unistd.h`, `dirent.h`, `stdio.h`, and `stdlib.h` give
+POSIX.1-2024 Base permissions, links, FIFOs, offset I/O, `posix_getdents`,
+`statvfs`, and temporary file APIs ({need}`ARC_IPC_0001`, {need}`SWR_IPC_0012`).
 ```
 
 ```{icd} Ring 3 network stack and virtio-net IPC protocol (/dev/net)

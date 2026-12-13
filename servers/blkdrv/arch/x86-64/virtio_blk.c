@@ -37,8 +37,10 @@
 #define VRING_DESC_F_NEXT 1u
 #define VRING_DESC_F_WRITE 2u
 
+#define VIRTIO_BLK_F_FLUSH (1u << 9)
 #define VIRTIO_BLK_T_IN 0u
 #define VIRTIO_BLK_T_OUT 1u
+#define VIRTIO_BLK_T_FLUSH 4u
 #define VIRTIO_BLK_S_OK 0u
 
 #define BLK_QSIZE 16u
@@ -114,6 +116,8 @@ typedef struct {
     uint16_t last_used;
     uint64_t capacity;
     uint64_t irq_count;
+    uint32_t flush_count;
+    uint8_t has_flush;
     uint8_t *dma_va;
     uint64_t dma_phys;
     int irq_chan;
@@ -258,7 +262,7 @@ int blk_backend_init(void) {
         return -1;
     }
 
-    /* VirtIO 1.0 reset and feature negotiation (VIRTIO_F_VERSION_1 only). */
+    /* VirtIO 1.0 reset and feature negotiation (VERSION_1 + optional FLUSH). */
     g_blk.common->device_status = 0u;
     while (g_blk.common->device_status != 0u) {
         arch_cpu_relax();
@@ -266,13 +270,17 @@ int blk_backend_init(void) {
     g_blk.common->device_status = VIRTIO_STATUS_ACK;
     g_blk.common->device_status = VIRTIO_STATUS_ACK | VIRTIO_STATUS_DRIVER;
 
+    g_blk.common->device_feature_select = 0u;
+    uint32_t feat_lo = g_blk.common->device_feature;
+    uint32_t drv_lo = feat_lo & VIRTIO_BLK_F_FLUSH;
+    g_blk.has_flush = (drv_lo != 0u) ? 1u : 0u;
     g_blk.common->device_feature_select = 1u;
     uint32_t feat_hi = g_blk.common->device_feature;
     if ((feat_hi & 1u) == 0u) {
         return -1; /* VIRTIO_F_VERSION_1 required */
     }
     g_blk.common->driver_feature_select = 0u;
-    g_blk.common->driver_feature = 0u;
+    g_blk.common->driver_feature = drv_lo;
     g_blk.common->driver_feature_select = 1u;
     g_blk.common->driver_feature = 1u;
 
@@ -357,6 +365,79 @@ uint64_t blk_backend_irq_count(void) {
     return g_blk.irq_count;
 }
 
+uint32_t blk_backend_flush_count(void) {
+    return g_blk.flush_count;
+}
+
+static void submit_and_wait(uint16_t head_desc) {
+    vring_avail_t *avail = (vring_avail_t *)(g_blk.dma_va + DMA_AVAIL_OFF);
+    volatile vring_used_t *used =
+        (volatile vring_used_t *)(g_blk.dma_va + DMA_USED_OFF);
+
+    uint16_t slot = (uint16_t)(avail->idx % g_blk.qsize);
+    avail->ring[slot] = head_desc;
+    __atomic_thread_fence(__ATOMIC_RELEASE);
+    avail->idx = (uint16_t)(avail->idx + 1u);
+    __atomic_thread_fence(__ATOMIC_SEQ_CST);
+
+    /* Ring MMIO doorbell for virtqueue 0. */
+    volatile uint16_t *doorbell =
+        (volatile uint16_t *)(g_blk.notify_base +
+                              (size_t)g_blk.notify_off * g_blk.notify_mult);
+    *doorbell = 0u;
+
+    /* Block on dedicated IRQ channel until hardware completion pulse arrives.
+     */
+    while (used->idx == g_blk.last_used) {
+        ipc_pulse_t pulse = {0};
+        ipc_recv_info_t rinfo = {0};
+        long r = ReceiveMsg(g_blk.irq_chan, &pulse, sizeof(pulse), &rinfo);
+        if (r == 0 && pulse.code == PULSE_CODE_IRQ) {
+            (void)*g_blk.isr_cfg; /* clear level-triggered PCI INTx */
+            g_blk.irq_count++;
+            (void)IntrUnmask(pulse.value);
+        }
+    }
+    __atomic_thread_fence(__ATOMIC_ACQUIRE);
+    g_blk.last_used = used->idx;
+}
+
+int blk_backend_flush(void) {
+    if (g_blk.has_flush == 0u) {
+        /* VirtIO 1.0 Sec 5.2.6.1: without VIRTIO_BLK_F_FLUSH writes are
+         * write-through once acknowledged. */
+        __atomic_thread_fence(__ATOMIC_SEQ_CST);
+        g_blk.flush_count++;
+        return 0;
+    }
+
+    vring_desc_t *desc = (vring_desc_t *)g_blk.dma_va;
+    virtio_blk_hdr_t *hdr = (virtio_blk_hdr_t *)(g_blk.dma_va + DMA_HDR_OFF);
+    volatile uint8_t *stat = (volatile uint8_t *)(g_blk.dma_va + DMA_STAT_OFF);
+
+    hdr->type = VIRTIO_BLK_T_FLUSH;
+    hdr->reserved = 0u;
+    hdr->sector = 0ULL;
+    *stat = 0xFFu;
+
+    desc[0].addr = g_blk.dma_phys + DMA_HDR_OFF;
+    desc[0].len = (uint32_t)sizeof(virtio_blk_hdr_t);
+    desc[0].flags = VRING_DESC_F_NEXT;
+    desc[0].next = 1u;
+
+    desc[1].addr = g_blk.dma_phys + DMA_STAT_OFF;
+    desc[1].len = 1u;
+    desc[1].flags = VRING_DESC_F_WRITE;
+    desc[1].next = 0u;
+
+    submit_and_wait(0u);
+    if (*stat != VIRTIO_BLK_S_OK) {
+        return -EIO;
+    }
+    g_blk.flush_count++;
+    return 0;
+}
+
 int blk_backend_io(int is_write, uint64_t lba, uint32_t count, void *buf) {
     if (count == 0u || count > BLK_MAX_SECTORS || lba >= g_blk.capacity ||
         count > g_blk.capacity - lba) {
@@ -365,9 +446,6 @@ int blk_backend_io(int is_write, uint64_t lba, uint32_t count, void *buf) {
     uint32_t nbytes = count * BLK_SECTOR_SIZE;
 
     vring_desc_t *desc = (vring_desc_t *)g_blk.dma_va;
-    vring_avail_t *avail = (vring_avail_t *)(g_blk.dma_va + DMA_AVAIL_OFF);
-    volatile vring_used_t *used =
-        (volatile vring_used_t *)(g_blk.dma_va + DMA_USED_OFF);
     virtio_blk_hdr_t *hdr = (virtio_blk_hdr_t *)(g_blk.dma_va + DMA_HDR_OFF);
     volatile uint8_t *stat = (volatile uint8_t *)(g_blk.dma_va + DMA_STAT_OFF);
     uint8_t *data = g_blk.dma_va + DMA_DATA_OFF;
@@ -396,32 +474,7 @@ int blk_backend_io(int is_write, uint64_t lba, uint32_t count, void *buf) {
     desc[2].flags = VRING_DESC_F_WRITE;
     desc[2].next = 0u;
 
-    uint16_t slot = (uint16_t)(avail->idx % g_blk.qsize);
-    avail->ring[slot] = 0u;
-    __atomic_thread_fence(__ATOMIC_RELEASE);
-    avail->idx = (uint16_t)(avail->idx + 1u);
-    __atomic_thread_fence(__ATOMIC_SEQ_CST);
-
-    /* Ring MMIO doorbell for virtqueue 0. */
-    volatile uint16_t *doorbell =
-        (volatile uint16_t *)(g_blk.notify_base +
-                              (size_t)g_blk.notify_off * g_blk.notify_mult);
-    *doorbell = 0u;
-
-    /* Block on dedicated IRQ channel until hardware completion pulse arrives.
-     */
-    while (used->idx == g_blk.last_used) {
-        ipc_pulse_t pulse = {0};
-        ipc_recv_info_t rinfo = {0};
-        long r = ReceiveMsg(g_blk.irq_chan, &pulse, sizeof(pulse), &rinfo);
-        if (r == 0 && pulse.code == PULSE_CODE_IRQ) {
-            (void)*g_blk.isr_cfg; /* clear level-triggered PCI INTx */
-            g_blk.irq_count++;
-            (void)IntrUnmask(pulse.value);
-        }
-    }
-    __atomic_thread_fence(__ATOMIC_ACQUIRE);
-    g_blk.last_used = used->idx;
+    submit_and_wait(0u);
 
     if (*stat != VIRTIO_BLK_S_OK) {
         return -EIO;

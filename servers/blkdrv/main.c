@@ -63,6 +63,15 @@ int main(void) {
         if (req.op == BLK_OP_INFO) {
             rep.err = 0;
             rep.irq_count = blk_backend_irq_count();
+            rep.flush_count = blk_backend_flush_count();
+            (void)ReplyMsg((int)msgid, &rep, offsetof(blk_rep_t, data));
+            continue;
+        }
+        if (req.op == BLK_OP_FLUSH) {
+            int rc = blk_backend_flush();
+            rep.err = rc;
+            rep.irq_count = blk_backend_irq_count();
+            rep.flush_count = blk_backend_flush_count();
             (void)ReplyMsg((int)msgid, &rep, offsetof(blk_rep_t, data));
             continue;
         }
@@ -70,6 +79,7 @@ int main(void) {
             int rc = blk_backend_io(0, req.lba, req.count, rep.data);
             rep.err = rc;
             rep.irq_count = blk_backend_irq_count();
+            rep.flush_count = blk_backend_flush_count();
             rep.bytes = (rc == 0) ? (req.count * BLK_SECTOR_SIZE) : 0u;
             ipc_iov_t iov = {
                 .base = &rep,
@@ -94,6 +104,7 @@ int main(void) {
             }
             rep.err = rc;
             rep.irq_count = blk_backend_irq_count();
+            rep.flush_count = blk_backend_flush_count();
             rep.bytes = (rc == 0) ? (uint32_t)want : 0u;
             (void)ReplyMsg((int)msgid, &rep, offsetof(blk_rep_t, data));
             continue;

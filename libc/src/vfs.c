@@ -462,6 +462,9 @@ int fsync(int fildes) {
     req.op = VFS_OP_FSYNC;
     req.handle = e.srv_handle;
     long r = vfs_rpc(&req, &rep);
+    if (r == -EINTR) {
+        __libc_cancel_point();
+    }
     if (r < 0) {
         errno = (int)(-r);
         return -1;

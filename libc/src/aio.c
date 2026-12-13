@@ -45,6 +45,7 @@ typedef struct {
 typedef struct {
     unsigned int used;
     unsigned int op;
+    uint64_t seq;
     struct aiocb *cb;
     lio_batch_t *batch;
 } aio_slot_t;
@@ -54,6 +55,7 @@ static lio_batch_t g_batches[LIO_BATCH_MAX];
 static unsigned int g_queue_lock;
 static unsigned int g_work_seq;
 static unsigned int g_done_seq;
+static uint64_t g_submit_seq;
 static pid_t g_worker_pid;
 
 static void q_lock(void) {
@@ -103,28 +105,41 @@ static void aio_worker(void *arg) {
         lio_batch_t *batch = NULL;
 
         q_lock();
-        for (int i = 0; i < AIO_QUEUE_MAX; i++) {
-            if (!g_slots[i].used) {
-                continue;
+        /* Pick the oldest queued slot (strict FIFO submission order) so an
+         * aio_fsync never overtakes an earlier queued aio_write. */
+        while (found < 0) {
+            int best = -1;
+            uint64_t best_seq = UINT64_MAX;
+            for (int i = 0; i < AIO_QUEUE_MAX; i++) {
+                if (!g_slots[i].used) {
+                    continue;
+                }
+                if (best < 0 || g_slots[i].seq < best_seq) {
+                    best = i;
+                    best_seq = g_slots[i].seq;
+                }
             }
-            struct aiocb *cand = g_slots[i].cb;
+            if (best < 0) {
+                break;
+            }
+            struct aiocb *cand = g_slots[best].cb;
             unsigned int expected = AIO_ST_QUEUED;
             if (__atomic_compare_exchange_n(&cand->__aio_state, &expected,
                                             AIO_ST_RUNNING, 0, __ATOMIC_ACQ_REL,
                                             __ATOMIC_ACQUIRE)) {
-                found = i;
-                op = g_slots[i].op;
+                found = best;
+                op = g_slots[best].op;
                 cb = cand;
-                batch = g_slots[i].batch;
-                g_slots[i].used = 0;
-                g_slots[i].cb = NULL;
-                g_slots[i].batch = NULL;
+                batch = g_slots[best].batch;
+                g_slots[best].used = 0;
+                g_slots[best].cb = NULL;
+                g_slots[best].batch = NULL;
                 break;
             }
             /* Request was already canceled while queued: drop slot. */
-            g_slots[i].used = 0;
-            g_slots[i].cb = NULL;
-            g_slots[i].batch = NULL;
+            g_slots[best].used = 0;
+            g_slots[best].cb = NULL;
+            g_slots[best].batch = NULL;
         }
         q_unlock();
 
@@ -190,11 +205,18 @@ static int enqueue_aio(struct aiocb *cb, unsigned int op, lio_batch_t *batch) {
         errno = EINVAL;
         return -1;
     }
-    if (cb->aio_reqprio < 0) {
+    if (op != AIO_OP_FSYNC && cb->aio_reqprio < 0) {
         errno = EINVAL;
         return -1;
     }
-    if (fcntl(cb->aio_fildes, F_GETFD) < 0) {
+    if (op == AIO_OP_FSYNC) {
+        int fl = fcntl(cb->aio_fildes, F_GETFL);
+        if (fl < 0 ||
+            ((fl & O_ACCMODE) != O_WRONLY && (fl & O_ACCMODE) != O_RDWR)) {
+            errno = EBADF;
+            return -1;
+        }
+    } else if (fcntl(cb->aio_fildes, F_GETFD) < 0) {
         errno = EBADF;
         return -1;
     }
@@ -229,6 +251,7 @@ static int enqueue_aio(struct aiocb *cb, unsigned int op, lio_batch_t *batch) {
 
     g_slots[slot].used = 1;
     g_slots[slot].op = op;
+    g_slots[slot].seq = ++g_submit_seq;
     g_slots[slot].cb = cb;
     g_slots[slot].batch = batch;
     q_unlock();

@@ -417,6 +417,16 @@ a Changelog](https://keepachangelog.com).
 
 ### Fixed
 
+- Hardened `fsync`, `aio_fsync`, `vfsserv`, and `blkdrv` durability for
+  `TSK_0237`. Added `BLK_OP_FLUSH` (`VIRTIO_BLK_F_FLUSH` / `VIRTIO_BLK_T_FLUSH`
+  on `x86-64` and `CMD13` `SEND_STATUS` `tran` completion on `arm64`) with a
+  hardware flush counter in `/dev/blk`. Persisted ext2 `chmod`/`chown` metadata
+  to disk and loaded `i_uid`/`i_gid` on mount, committed partial
+  `ext2_write_data` allocations without leaking bitmap blocks, added mid-IPC
+  `-EINTR` cancellation in `fsync()`, enforced `O_WRONLY`/`O_RDWR` `EBADF` and
+  FIFO worker ordering in `aio_fsync()`, added `fsync` to
+  `ASYNC_SIGNAL_SAFE_FNS`, and expanded `ext2test` and `aiotest` with hardware
+  flush-counter and atomic-save cross-reboot checks.
 - Hardened POSIX.1-2024 XCU compatibility, tests, and manuals for `realpath`,
   `rmdir`, `pathchk`, `mkdir`, `mkfifo`, `tty`, `readlink`, `logname`, and
   `true`. Replaced lexical normalization in `realpath` with a

@@ -18,6 +18,8 @@
 typedef struct {
     uint32_t ino;
     uint16_t mode;
+    uint16_t uid;
+    uint16_t gid;
     uint16_t nlink;
     uint32_t size;
     uint32_t atime;
@@ -48,6 +50,8 @@ long ext2_write_data(uint32_t ino, size_t offset, const void *buf, size_t len,
 int ext2_truncate_inode(uint32_t ino, size_t new_size, uint32_t mtime);
 int ext2_set_times(uint32_t ino, uint32_t atime, uint32_t mtime,
                    uint32_t ctime);
+int ext2_set_meta(uint32_t ino, uint16_t mode, uint16_t uid, uint16_t gid,
+                  uint32_t ctime);
 
 int ext2_unlink_entry(uint32_t parent_ino, const char *name, int is_dir,
                       uint32_t mtime, uint32_t *unlinked_ino_out);
@@ -57,11 +61,11 @@ int ext2_rename_entry(uint32_t old_parent_ino, const char *old_name,
                       uint32_t new_parent_ino, const char *new_name, int is_dir,
                       uint32_t mtime, uint32_t *replaced_ino_out);
 
-/* Commit the inode of `ino` and all cached filesystem metadata (superblock,
- * group descriptor, block bitmap, and inode bitmap) to /dev/blk. Data blocks
- * and indirect blocks already reach the device on each write. Returns 0 on
- * success or -EIO. */
-int ext2_fsync(uint32_t ino);
+/* Commit the inode metadata of `ino`, all cached filesystem metadata
+ * (superblock, group descriptor, block bitmap, and inode bitmap), and issue
+ * BLK_OP_FLUSH to /dev/blk. Returns 0 on success or -EIO. */
+int ext2_fsync(uint32_t ino, uint16_t mode, uint16_t uid, uint16_t gid,
+               uint32_t atime, uint32_t mtime, uint32_t ctime, uint32_t now);
 
 /* Number of completed ext2_fsync metadata flushes since mount. */
 uint32_t ext2_fsync_flush_count(void);

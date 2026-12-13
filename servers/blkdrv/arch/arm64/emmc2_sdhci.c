@@ -105,12 +105,23 @@
 #define CARD_OCR_BUSY (1u << 31)
 #define CARD_OCR_CCS (1u << 30)
 #define CARD_ACMD41_MAX_TRIES 100u
-#define CARD_R1_ERROR_MASK 0xFDF9E080u
+#define CARD_R1_READY_FOR_DATA (1u << 8)
+#define CARD_R1_STATE_SHIFT 9u
+#define CARD_R1_STATE_MASK 0xFu
+#define CARD_R1_STATE_TRAN 4u
+/* SD Physical Layer Simplified Specification Sec 4.10.1 Table 4-42 (R1 Card
+ * Status): Error (E) bits only (bits 31..26, 24..19, 16, 15, and 3). */
+#define CARD_R1_ERROR_MASK                                                     \
+    ((1u << 31) | (1u << 30) | (1u << 29) | (1u << 28) | (1u << 27) |          \
+     (1u << 26) | (1u << 24) | (1u << 23) | (1u << 22) | (1u << 21) |          \
+     (1u << 20) | (1u << 19) | (1u << 16) | (1u << 15) | (1u << 3))
+#define CARD_FLUSH_MAX_POLLS 500u
 
 typedef struct {
     volatile uint8_t *base;
     uint64_t irq_count;
     uint64_t capacity;
+    uint32_t flush_count;
     uint32_t rca;
     int hc_addressing;
     int irq_chan;
@@ -166,6 +177,7 @@ static uint16_t g_status_latch;
 /* Reset the CMD and DAT state machines after a transfer error so CMD_INHIBIT
  * and DATA_INHIBIT cannot stay stuck high (SDHCI v3.0 Sec 3.10.1). */
 static void reset_error_lines(void) {
+    g_status_latch = 0u;
     wr8(SDHC_SWRST, (uint8_t)(SDHC_SWRST_CMD | SDHC_SWRST_DAT));
     for (uint32_t guard = 0; guard < 100000u; guard++) {
         if ((rd8(SDHC_SWRST) & (SDHC_SWRST_CMD | SDHC_SWRST_DAT)) == 0u) {
@@ -226,6 +238,16 @@ static long wait_status(uint16_t want) {
     return -ETIMEDOUT;
 }
 
+static int wait_cmd_idle(void) {
+    for (uint32_t guard = 0; guard < 1000000u; guard++) {
+        if ((rd32(SDHC_PRNSTS) & SDHC_PRNSTS_CMD_INHIBIT) == 0u) {
+            return 0;
+        }
+        arch_cpu_relax();
+    }
+    return -ETIMEDOUT;
+}
+
 static int wait_host_idle(void) {
     for (uint32_t guard = 0; guard < 1000000u; guard++) {
         if ((rd32(SDHC_PRNSTS) &
@@ -238,11 +260,13 @@ static int wait_host_idle(void) {
 }
 
 /* Issue one command and wait for the command complete pulse (plus transfer
- * complete for R1b busy responses). Returns 0 or a negative errno; the 32-bit
- * response (when present) lands in *rsp. */
+ * complete for R1b busy responses). Per SDHCI v3.0 Sec 3.7.1.1, non-data
+ * non-busy commands (such as CMD13 SEND_STATUS) wait only on CMD_INHIBIT. */
 static int send_cmd(uint8_t idx, uint32_t arg, uint16_t rsp_type,
                     uint16_t extra_flags, uint32_t *rsp) {
-    int idle_rc = wait_host_idle();
+    int needs_dat = (rsp_type == SDHC_CMD_RSP_48_BUSY) ||
+                    ((extra_flags & SDHC_CMD_DATA_PRESENT) != 0u);
+    int idle_rc = needs_dat ? wait_host_idle() : wait_cmd_idle();
     if (idle_rc != 0) {
         return idle_rc;
     }
@@ -554,6 +578,40 @@ uint64_t blk_backend_capacity(void) {
 
 uint64_t blk_backend_irq_count(void) {
     return g_emmc.irq_count;
+}
+
+uint32_t blk_backend_flush_count(void) {
+    return g_emmc.flush_count;
+}
+
+/* Verify SD card programming completion via CMD13 (SEND_STATUS) until the card
+ * reports READY_FOR_DATA in the tran state (SD Physical Layer Spec Sec 4.7.4).
+ * CMD13 checks only CMD_INHIBIT so it can poll while DAT0 is busy in prg. */
+int blk_backend_flush(void) {
+    struct timespec backoff = {.tv_sec = 0, .tv_nsec = 1000000L}; /* 1 ms */
+    barrier_out();
+    for (uint32_t tries = 0u; tries < CARD_FLUSH_MAX_POLLS; tries++) {
+        uint32_t rsp = 0u;
+        int rc =
+            send_cmd(13u, g_emmc.rca << 16, SDHC_CMD_RSP_48,
+                     (uint16_t)(SDHC_CMD_CRC_CHECK | SDHC_CMD_IDX_CHECK), &rsp);
+        if (rc != 0) {
+            return rc;
+        }
+        if ((rsp & CARD_R1_ERROR_MASK) != 0u) {
+            reset_error_lines();
+            return -EIO;
+        }
+        uint32_t state = (rsp >> CARD_R1_STATE_SHIFT) & CARD_R1_STATE_MASK;
+        if ((rsp & CARD_R1_READY_FOR_DATA) != 0u &&
+            state == CARD_R1_STATE_TRAN) {
+            barrier_in();
+            g_emmc.flush_count++;
+            return 0;
+        }
+        (void)clock_nanosleep(CLOCK_MONOTONIC, 0, &backoff, NULL);
+    }
+    return -ETIMEDOUT;
 }
 
 /* Move one 512-byte block through the Buffer Data Port in PIO mode. */

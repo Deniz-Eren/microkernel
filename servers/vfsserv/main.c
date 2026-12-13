@@ -1198,8 +1198,15 @@ static void handle_fsync(const vfs_req_t *req, vfs_rep_t *rep) {
         return;
     }
     if (S_ISREG(f->node->mode) || S_ISDIR(f->node->mode)) {
-        if (f->node->dev == VFS_DEV_EXT2) {
-            rep->err = ext2_fsync(f->node->ext2_ino);
+        if (f->node->dev == VFS_DEV_EXT2 && f->node->ext2_ino != 0u) {
+            int64_t sec = 0;
+            int64_t nsec = 0;
+            get_now(&sec, &nsec);
+            rep->err = ext2_fsync(
+                f->node->ext2_ino, (uint16_t)(f->node->mode & 07777u),
+                (uint16_t)f->node->uid, (uint16_t)f->node->gid,
+                (uint32_t)f->node->atime_sec, (uint32_t)f->node->mtime_sec,
+                (uint32_t)f->node->ctime_sec, (uint32_t)sec);
         } else {
             rep->err = 0;
         }
@@ -1758,8 +1765,22 @@ static void handle_chmod(const vfs_req_t *req, vfs_rep_t *rep) {
         rep->err = -EROFS;
         return;
     }
-    node->mode = (node->mode & S_IFMT) | (req->mode & 07777u);
-    get_now(&node->ctime_sec, &node->ctime_nsec);
+    uint32_t new_mode = (node->mode & S_IFMT) | (req->mode & 07777u);
+    int64_t sec = 0;
+    int64_t nsec = 0;
+    get_now(&sec, &nsec);
+    if (node->dev == VFS_DEV_EXT2 && node->ext2_ino != 0u) {
+        int mr = ext2_set_meta(node->ext2_ino, (uint16_t)(new_mode & 07777u),
+                               (uint16_t)node->uid, (uint16_t)node->gid,
+                               (uint32_t)sec);
+        if (mr < 0) {
+            rep->err = mr;
+            return;
+        }
+    }
+    node->mode = new_mode;
+    node->ctime_sec = sec;
+    node->ctime_nsec = nsec;
     rep->err = 0;
 }
 
@@ -1775,13 +1796,24 @@ static void handle_chown(const vfs_req_t *req, vfs_rep_t *rep) {
         rep->err = -EROFS;
         return;
     }
-    if (req->mode != (uint32_t)-1) {
-        node->uid = req->mode;
+    uint32_t new_uid = (req->mode != (uint32_t)-1) ? req->mode : node->uid;
+    uint32_t new_gid = (req->whence != (uint32_t)-1) ? req->whence : node->gid;
+    int64_t sec = 0;
+    int64_t nsec = 0;
+    get_now(&sec, &nsec);
+    if (node->dev == VFS_DEV_EXT2 && node->ext2_ino != 0u) {
+        int mr =
+            ext2_set_meta(node->ext2_ino, (uint16_t)(node->mode & 07777u),
+                          (uint16_t)new_uid, (uint16_t)new_gid, (uint32_t)sec);
+        if (mr < 0) {
+            rep->err = mr;
+            return;
+        }
     }
-    if (req->whence != (uint32_t)-1) {
-        node->gid = req->whence;
-    }
-    get_now(&node->ctime_sec, &node->ctime_nsec);
+    node->uid = new_uid;
+    node->gid = new_gid;
+    node->ctime_sec = sec;
+    node->ctime_nsec = nsec;
     rep->err = 0;
 }
 
@@ -2144,6 +2176,8 @@ static int populate_ext2_cb(const char *name, uint32_t ino, uint8_t ftype,
         return -ENOMEM;
     }
     child->ext2_ino = ino;
+    child->uid = info.uid;
+    child->gid = info.gid;
     child->size = info.size;
     child->atime_sec = (int64_t)info.atime;
     child->atime_nsec = 0;

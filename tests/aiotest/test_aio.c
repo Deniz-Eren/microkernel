@@ -181,7 +181,8 @@ static int test_aio_cancel_suspend_timeout_and_fsync(void) {
         return 1;
     }
 
-    /* aio_fsync on a real file flushes and completes with success. */
+    /* aio_fsync(O_SYNC and O_DSYNC) on a writable file flushes and succeeds,
+     * ignoring aio_reqprio; an O_RDONLY descriptor must fail with EBADF. */
     int ffd = open("/tmp/aiofsync.bin", O_CREAT | O_RDWR | O_TRUNC, 0600u);
     if (ffd < 0 || write(ffd, "ABC", 3u) != 3) {
         if (ffd >= 0) {
@@ -191,20 +192,145 @@ static int test_aio_cancel_suspend_timeout_and_fsync(void) {
         return 1;
     }
     fcb.aio_fildes = ffd;
-    if (aio_fsync(O_DSYNC, &fcb) != 0) {
+    fcb.aio_reqprio = -1; /* POSIX aio_fsync ignores aio_reqprio. */
+    if (aio_fsync(O_SYNC, &fcb) != 0) {
         (void)close(ffd);
-        printf("[FAIL] aio_fsync(O_DSYNC) failed\n");
+        (void)unlink("/tmp/aiofsync.bin");
+        printf("[FAIL] aio_fsync(O_SYNC) failed\n");
         return 1;
     }
     const struct aiocb *flist[1] = {&fcb};
     if (aio_suspend(flist, 1, NULL) != 0 || aio_error(&fcb) != 0 ||
         aio_return(&fcb) != 0) {
         (void)close(ffd);
-        printf("[FAIL] aio_fsync completion check failed\n");
+        (void)unlink("/tmp/aiofsync.bin");
+        printf("[FAIL] aio_fsync(O_SYNC) completion check failed\n");
+        return 1;
+    }
+    if (aio_fsync(O_DSYNC, &fcb) != 0 || aio_suspend(flist, 1, NULL) != 0 ||
+        aio_error(&fcb) != 0 || aio_return(&fcb) != 0) {
+        (void)close(ffd);
+        (void)unlink("/tmp/aiofsync.bin");
+        printf("[FAIL] aio_fsync(O_DSYNC) completion check failed\n");
         return 1;
     }
     (void)close(ffd);
+    int rfd = open("/tmp/aiofsync.bin", O_RDONLY);
+    if (rfd < 0) {
+        (void)unlink("/tmp/aiofsync.bin");
+        printf("[FAIL] aiotest open O_RDONLY failed\n");
+        return 1;
+    }
+    struct aiocb rcb = {0};
+    rcb.aio_fildes = rfd;
+    rcb.aio_sigevent.sigev_notify = SIGEV_NONE;
+    errno = 0;
+    int rres = aio_fsync(O_SYNC, &rcb);
+    int rerr = errno;
+    (void)close(rfd);
     (void)unlink("/tmp/aiofsync.bin");
+    if (rres != -1 || rerr != EBADF) {
+        printf("[FAIL] aio_fsync(O_RDONLY) did not yield EBADF\n");
+        return 1;
+    }
+    rcb.aio_fildes = -1;
+    errno = 0;
+    if (aio_fsync(O_SYNC, &rcb) != -1 || errno != EBADF) {
+        printf("[FAIL] aio_fsync(-1) did not yield EBADF\n");
+        return 1;
+    }
+
+    /* Slot-inversion FIFO test: ensure later writes/aio_fsync placed in a
+     * lower-index freed slot never overtake earlier queued aio_write calls. */
+    int pa[2] = {-1, -1};
+    int pb[2] = {-1, -1};
+    int ofd = open("/tmp/aiofifo.bin", O_CREAT | O_RDWR | O_TRUNC, 0600u);
+    if (pipe2(pa, O_CLOEXEC) != 0 || pipe2(pb, O_CLOEXEC) != 0 || ofd < 0) {
+        if (pa[0] >= 0) {
+            (void)close(pa[0]);
+            (void)close(pa[1]);
+        }
+        if (pb[0] >= 0) {
+            (void)close(pb[0]);
+            (void)close(pb[1]);
+        }
+        if (ofd >= 0) {
+            (void)close(ofd);
+        }
+        (void)unlink("/tmp/aiofifo.bin");
+        printf("[FAIL] aiotest FIFO setup failed\n");
+        return 1;
+    }
+    char ba[4] = {0};
+    char bb[4] = {0};
+    char w1[2] = "1";
+    char w2[2] = "2";
+    struct aiocb cb_b0 = {0};
+    struct aiocb cb_b1 = {0};
+    struct aiocb cb_w1 = {0};
+    struct aiocb cb_w2 = {0};
+    struct aiocb cb_fs = {0};
+    cb_b0.aio_fildes = pa[0];
+    cb_b0.aio_buf = ba;
+    cb_b0.aio_nbytes = 1u;
+    cb_b0.aio_sigevent.sigev_notify = SIGEV_NONE;
+    cb_b1.aio_fildes = pb[0];
+    cb_b1.aio_buf = bb;
+    cb_b1.aio_nbytes = 1u;
+    cb_b1.aio_sigevent.sigev_notify = SIGEV_NONE;
+    cb_w1.aio_fildes = ofd;
+    cb_w1.aio_buf = w1;
+    cb_w1.aio_nbytes = 1u;
+    cb_w1.aio_sigevent.sigev_notify = SIGEV_NONE;
+    cb_w2.aio_fildes = ofd;
+    cb_w2.aio_buf = w2;
+    cb_w2.aio_nbytes = 1u;
+    cb_w2.aio_sigevent.sigev_notify = SIGEV_NONE;
+    cb_fs.aio_fildes = ofd;
+    cb_fs.aio_sigevent.sigev_notify = SIGEV_NONE;
+
+    int fifo_ok = 0;
+    if (aio_read(&cb_b0) == 0) {
+        /* Wait briefly so the worker claims cb_b0 (freeing slot 0) and blocks
+         * on pipe A, then queue cb_b1 (slot 0) and cb_w1 (slot 1). */
+        struct timespec nap = {.tv_sec = 0, .tv_nsec = 15000000L};
+        (void)clock_nanosleep(CLOCK_MONOTONIC, 0, &nap, NULL);
+        if (aio_read(&cb_b1) == 0 && aio_write(&cb_w1) == 0 &&
+            write(pa[1], "A", 1u) == 1) {
+            const struct aiocb *l0[1] = {&cb_b0};
+            if (aio_suspend(l0, 1, NULL) == 0 && aio_return(&cb_b0) == 1) {
+                /* Worker now claims cb_b1 (slot 0) and blocks on pipe B while
+                 * cb_w1 remains in slot 1. New cb_w2 takes freed slot 0. */
+                (void)clock_nanosleep(CLOCK_MONOTONIC, 0, &nap, NULL);
+                if (aio_write(&cb_w2) == 0 && aio_fsync(O_SYNC, &cb_fs) == 0 &&
+                    write(pb[1], "B", 1u) == 1) {
+                    const struct aiocb *lfs[1] = {&cb_fs};
+                    if (aio_suspend(lfs, 1, NULL) == 0 &&
+                        aio_error(&cb_fs) == 0 && aio_return(&cb_fs) == 0 &&
+                        aio_error(&cb_b1) == 0 && aio_return(&cb_b1) == 1 &&
+                        aio_error(&cb_w1) == 0 && aio_return(&cb_w1) == 1 &&
+                        aio_error(&cb_w2) == 0 && aio_return(&cb_w2) == 1) {
+                        char got[4] = {0};
+                        if (lseek(ofd, 0, SEEK_SET) == 0 &&
+                            read(ofd, got, 2u) == 2 &&
+                            memcmp(got, "12", 2u) == 0) {
+                            fifo_ok = 1;
+                        }
+                    }
+                }
+            }
+        }
+    }
+    (void)close(pa[0]);
+    (void)close(pa[1]);
+    (void)close(pb[0]);
+    (void)close(pb[1]);
+    (void)close(ofd);
+    (void)unlink("/tmp/aiofifo.bin");
+    if (!fifo_ok) {
+        printf("[FAIL] aio_fsync FIFO submission ordering check failed\n");
+        return 1;
+    }
 
     /* aio_fsync on a pipe reports the fsync EINVAL error asynchronously. */
     struct aiocb pcb = {0};

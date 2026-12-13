@@ -28,8 +28,9 @@ per-thread local storage (`FS.base` on `x86-64`, `TPIDR_EL0` on `arm64`).
 
 - High-resolution clocks and timers use `clock_gettime()`, `clock_nanosleep()`,
   `timer_create()`, `timer_settime()`, and `alarm()`.
-- `<aio.h>` (`aio_read`, `aio_write`, `aio_error`, `aio_return`, `aio_suspend`)
-  operates over worker threads in Ring 3 `libc`.
+- `<aio.h>` (`aio_read`, `aio_write`, `aio_fsync`, `aio_error`, `aio_return`,
+  `aio_suspend`, `aio_cancel`, `lio_listio`) operates over worker threads in
+  Ring 3 `libc`.
 
 ## See Also
 
