@@ -91,6 +91,7 @@ IXON console write hold and release verified
 cbreak ISIG SIGINT, ICRNL, and OPOST/ONLCR output verified
 IXON, IXANY, and IXOFF flow control verified
 OXTABS/TAB3 expansion and OPOST column tracking verified
+raw hangup, EINTR safety, O_NONBLOCK, TCOFLUSH, VSUSP, and cfmakeraw verified
 buffered stdio fopen, fread/fwrite, fgets, ungetc, fseek, and
 setenv/unsetenv and execvp PATH lookup with environ
 ctype, strings, inttypes, limits, assert, strdup, strstr, and

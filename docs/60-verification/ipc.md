@@ -273,10 +273,13 @@ verdicts also cover `-EFAULT` on invalid and read-only user pointers
 :tags: integration
 :verifies: SWR_IPC_0022
 
-`ttytest` (`tests/ttytest/test_tty.c`) does a check of the four non-canonical
-`VMIN` and `VTIME` cases with a bare `Esc` and a 3-byte escape sequence. It does
-a check of `IXON`, `IXANY`, and `IXOFF` flow control on a PTY. It does a check
-of `OXTABS` (`TABDLY` `TAB3`) tab expansion with column tracking. It does a
-check of `ISIG`, `ICRNL`, `OPOST`, and `ONLCR` in raw and cbreak modes. The
-expectations run on `x86-64` and `arm64` ({need}`SWR_IPC_0022`).
+`ttytest` (`tests/ttytest/test_tty.c`) checks the four non-canonical `VMIN` and
+`VTIME` cases with bare `Esc`, escape sequences, `min(VMIN, want)`, and dynamic
+`tcsetattr` transitions. It checks `IXON`, `IXANY`, `IXOFF`, `TCOFLUSH` write
+discard, and console and PTY `poll(POLLOUT)` suspension. It checks `TAB3`
+(`OXTABS`) tab expansion with column tracking and control-byte handling. It also
+checks raw PTY master hangup, `EINTR` keystroke safety, `O_NONBLOCK` partial
+reads, master write backpressure, `ISIG` (`SIGINT` and `SIGTSTP`), and
+`cfmakeraw`. The expectations run on `x86-64` and `arm64`
+({need}`SWR_IPC_0022`).
 ```

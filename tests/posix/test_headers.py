@@ -1509,6 +1509,45 @@ class PosixHeaderMatrixTests(unittest.TestCase):
             f"wchar.h leaked XSI wcwidth/wcswidth into Base POSIX:\n{err}",
         )
 
+    def test_termios_and_vdisable_feature_gating(self) -> None:
+        base_src = "\n".join(
+            (
+                "#include <termios.h>",
+                "#include <unistd.h>",
+                '_Static_assert(_POSIX_VDISABLE == 0, "_POSIX_VDISABLE");',
+                '_Static_assert(TABDLY == (TAB1 | TAB2), "TABDLY");',
+                "#ifdef OXTABS",
+                '#error "termios.h leaked BSD OXTABS"',
+                "#endif",
+                "int cfmakeraw = 1;",
+                "",
+            )
+        )
+        for label, macro in FEATURE_PROFILES:
+            with self.subTest(profile=label):
+                rc, err = _compile_snippet(base_src, [macro])
+                self.assertEqual(
+                    rc, 0, f"termios/vdisable hygiene failed:\n{err}"
+                )
+
+        bsd_src = "\n".join(
+            (
+                "#include <termios.h>",
+                '_Static_assert(OXTABS == TAB3, "OXTABS");',
+                "static void __check_raw(struct termios *t) {",
+                "    cfmakeraw(t);",
+                "}",
+                "void (*__raw_ref)(struct termios *) = __check_raw;",
+                "",
+            )
+        )
+        rc, err = _compile_snippet(bsd_src, ["-D_DEFAULT_SOURCE"])
+        self.assertEqual(
+            rc,
+            0,
+            f"termios BSD extensions failed under _DEFAULT_SOURCE:\n{err}",
+        )
+
     def test_regex_glob_wordexp_tar_cpio_headers_and_hygiene(self) -> None:
         src = "\n".join(
             (

@@ -56,8 +56,13 @@ typedef unsigned int tcflag_t;
 #define ONLRET 0x0020u
 #define TABDLY 0x1800u
 #define TAB0 0x0000u
+#define TAB1 0x0800u
+#define TAB2 0x1000u
 #define TAB3 0x1800u
+#if (!defined(_POSIX_C_SOURCE) && !defined(_XOPEN_SOURCE)) ||                  \
+    defined(_DEFAULT_SOURCE) || defined(_BSD_SOURCE) || defined(_GNU_SOURCE)
 #define OXTABS TAB3
+#endif
 
 /* Control modes (c_cflag). */
 #define CSIZE 0x0030u
@@ -150,5 +155,10 @@ int tcsendbreak(int fildes, int duration);
 int tcsetattr(int fildes, int optional_actions,
               const struct termios *termios_p);
 int tcsetwinsize(int fildes, const struct winsize *winsize_p);
+
+#if (!defined(_POSIX_C_SOURCE) && !defined(_XOPEN_SOURCE)) ||                  \
+    defined(_DEFAULT_SOURCE) || defined(_BSD_SOURCE) || defined(_GNU_SOURCE)
+void cfmakeraw(struct termios *termios_p);
+#endif
 
 #endif /* _TERMIOS_H */

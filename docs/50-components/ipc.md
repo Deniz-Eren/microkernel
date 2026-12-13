@@ -125,15 +125,16 @@ and `PULSE_CODE_FD_CLOSE` slot removal. It gives `/etc/ld.so.conf` and the
 :status: active
 :posix: XBD/termios.h (BASE), XSH/tcgetattr (BASE)
 :refines: ARC_IPC_0001, ICD_IPC_0001, ICD_IPC_0002, ICD_IPC_0010
-:satisfies: SWR_IPC_0008
+:satisfies: SWR_IPC_0008, SWR_IPC_0022
 
 `servers/ttyserv/main.c` with the `servers/ttyserv/arch/x86-64/uart_16550.c`
 COM1 IRQ 4 backend and the `servers/ttyserv/arch/arm64/uart_pl011.c` BCM2711
 UART0 INTID 153 backend operate with `CAP_SYS_INTR` IRQ pulses and record
 `/dev/tty`. They give canonical and raw `<termios.h>` line control with the four
-non-canonical `VMIN` and `VTIME` timing cases. They give `IXON`, `IXANY`, and
-`IXOFF` flow control and `OXTABS` (`TABDLY` `TAB3`) output processing. They give
-replies to deferred synchronous `read` and `ppoll` messages
+non-canonical `VMIN` and `VTIME` timing cases and up to 32 PTYs. They give
+`ISIG` (`VINTR`, `VQUIT`, `VSUSP`), `IXON`, `IXANY`, and `IXOFF` flow control,
+and `TAB3` (`OXTABS`) output processing. They also give FIFO parked writers,
+atomic peek-before-pop reads, and deferred `read` and `ppoll` replies
 ({need}`ICD_IPC_0010`, {need}`SWR_IPC_0008`, {need}`SWR_IPC_0022`).
 ```
 

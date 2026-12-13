@@ -55,8 +55,8 @@ appears, and fails on QEMU errors, timeouts, or missing lines.
 """
 
 # need:: VER_BOOT_0005 VER_BOOT_0006 VER_BOOT_0008 VER_BOOT_0009 VER_BOOT_0010
-# need:: VER_BOOT_0011 VER_BOOT_0012 VER_IPC_0017 VER_IPC_0018 VER_MEM_0005
-# need:: VER_PROC_0012
+# need:: VER_BOOT_0011 VER_BOOT_0012 VER_IPC_0017 VER_IPC_0018 VER_IPC_0019
+# need:: VER_MEM_0005 VER_PROC_0012
 
 from __future__ import annotations
 
@@ -220,6 +220,8 @@ EXPECTATIONS = (
     r"\[OK\] cbreak ISIG SIGINT, ICRNL, and OPOST/ONLCR output verified",
     r"\[OK\] IXON, IXANY, and IXOFF flow control verified",
     r"\[OK\] OXTABS/TAB3 expansion and OPOST column tracking verified",
+    r"\[OK\] raw hangup, EINTR safety, O_NONBLOCK, TCOFLUSH, VSUSP, and "
+    r"cfmakeraw verified",
     r"\[OK\] buffered stdio fopen, fread/fwrite, fgets, ungetc, fseek, and "
     r"fdopen verified",
     r"\[OK\] setenv/unsetenv and execvp PATH lookup with environ "

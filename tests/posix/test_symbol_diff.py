@@ -68,10 +68,12 @@ NON_POSIX_EXTENSION_UTILITIES: tuple[str, ...] = (
     "sshd-setup",
 )
 
-# Intentional non-POSIX UNIX/OpenSSH compatibility exports in libc.a (see
-# ADR_0053; guarded out of strict _POSIX_C_SOURCE=202405L header ASTs).
+# Intentional non-POSIX UNIX/OpenSSH/terminal compatibility exports in libc.a
+# (see ADR_0053, ADR_0060; guarded out of strict _POSIX_C_SOURCE=202405L header
+# ASTs).
 NON_POSIX_COMPAT_SYMBOLS: frozenset[str] = frozenset(
     {
+        "cfmakeraw",
         "chroot",
         "daemon",
         "futimes",

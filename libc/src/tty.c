@@ -329,20 +329,33 @@ ssize_t __libc_tty_write(uint32_t handle, const void *buf, size_t n,
             tty_rep_t rep = {0};
             req.op = TTY_OP_WRITE;
             req.handle = 0u;
+            req.flags = status_flags;
             req.len = (uint32_t)chunk;
             memcpy(req.u.data, src + sent, chunk);
             long r = SendMsg(conn, &req, sizeof(req), &rep, sizeof(rep));
-            if (r < 0 || rep.err < 0) {
-                break;
+            if (r == -EINTR) {
+                __libc_cancel_point();
+            }
+            if (r < 0) {
+                if (sent > 0u) {
+                    return (ssize_t)sent;
+                }
+                errno = (int)(-r);
+                return -1;
+            }
+            if (rep.err < 0) {
+                if (sent > 0u) {
+                    return (ssize_t)sent;
+                }
+                errno = (int)(-rep.err);
+                return -1;
             }
             sent += (size_t)rep.len;
-            if (rep.len == 0u) {
+            if (rep.len < chunk) {
                 break;
             }
         }
-        if (sent > 0u) {
-            return (ssize_t)sent;
-        }
+        return (ssize_t)sent;
     }
     long r = __sys2(SYS_DEBUG_LOG, (long)(uintptr_t)buf, (long)n);
     if (r < 0) {
@@ -518,6 +531,20 @@ int tcsendbreak(int fildes, int duration) {
 
 speed_t cfgetispeed(const struct termios *termios_p) {
     return termios_p ? termios_p->__c_ispeed : B0;
+}
+
+void cfmakeraw(struct termios *termios_p) {
+    if (!termios_p) {
+        return;
+    }
+    termios_p->c_iflag &= ~(tcflag_t)(IGNBRK | BRKINT | PARMRK | ISTRIP |
+                                      INLCR | IGNCR | ICRNL | IXON);
+    termios_p->c_oflag &= ~(tcflag_t)OPOST;
+    termios_p->c_lflag &= ~(tcflag_t)(ECHO | ECHONL | ICANON | ISIG | IEXTEN);
+    termios_p->c_cflag &= ~(tcflag_t)(CSIZE | PARENB);
+    termios_p->c_cflag |= CS8;
+    termios_p->c_cc[VMIN] = 1u;
+    termios_p->c_cc[VTIME] = 0u;
 }
 
 speed_t cfgetospeed(const struct termios *termios_p) {

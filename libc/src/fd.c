@@ -601,15 +601,9 @@ int ppoll(struct pollfd fds[], nfds_t nfds,
             continue;
         }
         if (e.kind == FD_KIND_CONSOLE || e.kind == FD_KIND_TTY) {
-            short out = (short)(fds[i].events & (POLLOUT | POLLWRNORM));
-            short in = (short)(fds[i].events & (POLLIN | POLLRDNORM));
-            if (out) {
-                fds[i].revents = out;
-                local_ready++;
-            }
-            if (in) {
+            if (tty_count < TTY_POLL_MAX) {
                 tty_items[tty_count].handle = 0u;
-                tty_items[tty_count].events = in;
+                tty_items[tty_count].events = fds[i].events;
                 tty_items[tty_count].revents = 0;
                 tty_map[tty_count] = i;
                 tty_count++;
@@ -627,11 +621,13 @@ int ppoll(struct pollfd fds[], nfds_t nfds,
         }
         if (e.kind == FD_KIND_SERVER) {
             if (__libc_tty_is_srv(e.srv_pid, e.srv_chanid)) {
-                tty_items[tty_count].handle = e.srv_handle;
-                tty_items[tty_count].events = fds[i].events;
-                tty_items[tty_count].revents = 0;
-                tty_map[tty_count] = i;
-                tty_count++;
+                if (tty_count < TTY_POLL_MAX) {
+                    tty_items[tty_count].handle = e.srv_handle;
+                    tty_items[tty_count].events = fds[i].events;
+                    tty_items[tty_count].revents = 0;
+                    tty_map[tty_count] = i;
+                    tty_count++;
+                }
             } else {
                 preq.items[srv_count].handle = e.srv_handle;
                 preq.items[srv_count].events = fds[i].events;

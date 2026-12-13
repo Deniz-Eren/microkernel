@@ -417,6 +417,19 @@ a Changelog](https://keepachangelog.com).
 
 ### Fixed
 
+- Hardened `ttyserv`, `libc` terminal I/O, and `<termios.h>` for `TSK_0236`.
+  Woke non-canonical readers on PTY master hangup and freed stranded waiters
+  before PTY slot recycling. Added peek-before-pop reads and dry-run FIFO
+  writers so `-EINTR` / `-ESRCH` never drops keystrokes or emits ghost writes.
+  Fixed `TCOFLUSH`/`TCIOFLUSH` to discard parked writes while preserving
+  `TCOOFF`/`IXON` suspension, fixed `O_NONBLOCK` non-canonical reads and
+  `min(VMIN, nbyte)` caps, forwarded console `POLLOUT` to `ttyserv` with
+  suspension and `OPOST` expansion room checks, batched `wake_waiters()` for
+  atomic multi-byte escape sequences, added `ISIG` `VSUSP` (`SIGTSTP`) and
+  output flush, hardened `IXOFF` sweep and disable `VSTART`, added PTY master
+  write backpressure, raised `PTY_MAX` to 32 with ticker pulse coalescing,
+  guarded BSD `OXTABS` and `cfmakeraw()`, added `TAB1`/`TAB2` and
+  `_POSIX_VDISABLE`, and expanded falsifiable `ttytest` and header checks.
 - Hardened `wcwidth`, `wcswidth`, `iswprint`, and UTF-8 locale parsing for
   `TSK_0238`. Rejected Unicode noncharacters and line/paragraph separators
   consistently in both `wcwidth()` and `iswprint()`. Aligned `zero_width_ranges`

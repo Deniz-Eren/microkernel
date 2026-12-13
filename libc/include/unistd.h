@@ -40,6 +40,7 @@
 
 #define GETENTROPY_MAX 256
 #define POSIX_CLOSE_RESTART 0
+#define _POSIX_VDISABLE 0
 
 /* POSIX.1-2024 sysconf() names (strict Base/CX set per BDR_0004). */
 #define _SC_ARG_MAX 1
