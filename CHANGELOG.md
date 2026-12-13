@@ -417,6 +417,16 @@ a Changelog](https://keepachangelog.com).
 
 ### Fixed
 
+- Hardened `wcwidth`, `wcswidth`, `iswprint`, and UTF-8 locale parsing for
+  `TSK_0238`. Rejected Unicode noncharacters and line/paragraph separators
+  consistently in both `wcwidth()` and `iswprint()`. Aligned `zero_width_ranges`
+  and `wide_ranges` to Unicode 16.0 (keeping soft hyphen `U+00AD` and the 13
+  prepended concatenation marks at width `1`, adding Hangul Jamo Extended-B, and
+  excluding East Asian Ambiguous `U+3248..U+324F`). Hoisted locale lookup out of
+  the `wcswidth()` loop, added case-insensitive `.utf-8`/`.utf8` and `@modifier`
+  parsing in `libc/src/locale.c`, gated `wcwidth`/`wcswidth` in `<wchar.h>`
+  under `_XOPEN_SOURCE` or default visibility, and added XSI header hygiene and
+  expanded `libctest` checks.
 - Hardened `fsync`, `aio_fsync`, `vfsserv`, and `blkdrv` durability for
   `TSK_0237`. Added `BLK_OP_FLUSH` (`VIRTIO_BLK_F_FLUSH` / `VIRTIO_BLK_T_FLUSH`
   on `x86-64` and `CMD13` `SEND_STATUS` `tran` completion on `arm64`) with a

@@ -77,6 +77,42 @@ static const char *loc_cat_name(const struct __microkernel_locale *loc,
     return loc_id_name(loc->cat[idx]);
 }
 
+static char ascii_lower(char c) {
+    if (c >= 'A' && c <= 'Z') {
+        return (char)(c + ('a' - 'A'));
+    }
+    return c;
+}
+
+static int is_utf8_codeset(const char *s, size_t len) {
+    if (len == 4u) {
+        return ascii_lower(s[0]) == 'u' && ascii_lower(s[1]) == 't' &&
+               ascii_lower(s[2]) == 'f' && s[3] == '8';
+    }
+    if (len == 5u) {
+        return ascii_lower(s[0]) == 'u' && ascii_lower(s[1]) == 't' &&
+               ascii_lower(s[2]) == 'f' && s[3] == '-' && s[4] == '8';
+    }
+    return 0;
+}
+
+static int is_locale_token_char(char c) {
+    return (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') ||
+           (c >= '0' && c <= '9') || c == '_' || c == '-';
+}
+
+static int is_valid_locale_span(const char *s, size_t len) {
+    if (len == 0u) {
+        return 0;
+    }
+    for (size_t i = 0u; i < len; i++) {
+        if (!is_locale_token_char(s[i])) {
+            return 0;
+        }
+    }
+    return 1;
+}
+
 static int parse_locale_name(const char *name, uint8_t *out_id,
                              char out_name[LOC_NAME_MAX]) {
     if (!name) {
@@ -87,17 +123,37 @@ static int parse_locale_name(const char *name, uint8_t *out_id,
         (void)strlcpy(out_name, "C", LOC_NAME_MAX);
         return 0;
     }
-    if (strcmp(name, "C.UTF-8") == 0 || strcmp(name, "C.utf8") == 0 ||
-        strcmp(name, "UTF-8") == 0 || strcmp(name, "utf8") == 0) {
+    size_t nlen = strlen(name);
+    if (is_utf8_codeset(name, nlen)) {
         *out_id = LOC_ID_UTF8;
         (void)strlcpy(out_name, "C.UTF-8", LOC_NAME_MAX);
         return 0;
     }
     const char *dot = strchr(name, '.');
-    if (dot && (strcmp(dot, ".UTF-8") == 0 || strcmp(dot, ".utf8") == 0)) {
-        *out_id = LOC_ID_UTF8;
-        (void)strlcpy(out_name, name, LOC_NAME_MAX);
-        return 0;
+    if (dot && dot > name) {
+        size_t prefix_len = (size_t)(dot - name);
+        if (!is_valid_locale_span(name, prefix_len)) {
+            return -1;
+        }
+        const char *cs = dot + 1;
+        const char *at = strchr(cs, '@');
+        if (at && !is_valid_locale_span(at + 1, strlen(at + 1))) {
+            return -1;
+        }
+        size_t cs_len = at ? (size_t)(at - cs) : strlen(cs);
+        if (is_utf8_codeset(cs, cs_len)) {
+            if (prefix_len == 1u && name[0] == 'C' && at == NULL) {
+                *out_id = LOC_ID_UTF8;
+                (void)strlcpy(out_name, "C.UTF-8", LOC_NAME_MAX);
+                return 0;
+            }
+            if (nlen >= LOC_NAME_MAX) {
+                return -1;
+            }
+            *out_id = LOC_ID_UTF8;
+            (void)strlcpy(out_name, name, LOC_NAME_MAX);
+            return 0;
+        }
     }
     return -1;
 }
@@ -187,6 +243,7 @@ char *setlocale(int category, const char *locale) {
     if (category == LC_ALL) {
         uint8_t next[LOC_CAT_COUNT];
         char next_names[LOC_CAT_COUNT][LOC_NAME_MAX];
+        memset(next_names, 0, sizeof(next_names));
         for (int i = 0; i < (int)LOC_CAT_COUNT; i++) {
             if (resolve_category_id(locale, i, &next[i], next_names[i]) != 0) {
                 (void)pthread_mutex_unlock(&g_locale_lock);
@@ -204,7 +261,7 @@ char *setlocale(int category, const char *locale) {
     }
     int idx = cat_to_index(category);
     uint8_t id = LOC_ID_C;
-    char nm[LOC_NAME_MAX];
+    char nm[LOC_NAME_MAX] = {0};
     if (resolve_category_id(locale, idx, &id, nm) != 0) {
         (void)pthread_mutex_unlock(&g_locale_lock);
         return NULL;

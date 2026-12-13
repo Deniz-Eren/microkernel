@@ -157,9 +157,9 @@ type-generic `lgamma` macro. `<time.h>` gives `tzset` and `extern char
 ```{icd} Locale, multibyte, <wctype.h>, and primary <wchar.h> interfaces
 :id: ICD_LIBC_0012
 :status: active
-:posix: XBD/locale.h (CX), XBD/wchar.h (CX), XBD/wctype.h (CX)
+:posix: XBD/locale.h (CX), XBD/wchar.h (CX), XBD/wctype.h (CX), XSH/wcwidth
 :refines: ARC_LIBC_0001
-:satisfies: SWR_LIBC_0002, SWR_LIBC_0013
+:satisfies: SWR_LIBC_0002, SWR_LIBC_0013, SWR_LIBC_0078
 
 `<locale.h>` gives `LC_*`, `LC_GLOBAL_LOCALE`, `locale_t`, `struct lconv`,
 `setlocale`, `localeconv`, `newlocale`, `duplocale`, `freelocale`, `uselocale`,
@@ -167,8 +167,9 @@ and `getlocalename_l`. `<ctype.h>`, `<strings.h>`, `<string.h>`, and `<time.h>`
 give `*_l` helpers, `strcoll*`, and `strxfrm*`. `<stdlib.h>`, `<wctype.h>`,
 `<wchar.h>`, and `<inttypes.h>` give `MB_CUR_MAX`, multibyte functions,
 `isw*`/`tow*`/`wctype*`/`wctrans*`, `wmem*`, `wcs*`, `wcsto*`, `wcsftime`, and
-`wcstoimax`/`wcstoumax` ({need}`ARC_LIBC_0001`, {need}`SWR_LIBC_0002`,
-{need}`SWR_LIBC_0013`).
+`wcstoimax`/`wcstoumax`. Under `_XOPEN_SOURCE` or default visibility,
+`<wchar.h>` also declares `wcwidth` and `wcswidth` ({need}`ARC_LIBC_0001`,
+{need}`SWR_LIBC_0002`, {need}`SWR_LIBC_0013`, {need}`SWR_LIBC_0078`).
 ```
 
 ```{icd} Wide-oriented FILE streams, *wprintf, *wscanf, and open_wmemstream

@@ -16,6 +16,7 @@
 # need:: VER_DOCS_0004 VER_BOOT_0003 VER_PROC_0008 VER_PROC_0009 VER_IPC_0010
 # need:: VER_LIBC_0011 VER_LIBC_0012 VER_LIBC_0013 VER_LIBC_0014 VER_LIBC_0015
 # need:: VER_LIBC_0016 VER_LIBC_0017 VER_LIBC_0020 VER_LIBC_0029 VER_IPC_0013
+# need:: VER_LIBC_0076
 
 from __future__ import annotations
 
@@ -1478,6 +1479,35 @@ class PosixHeaderMatrixTests(unittest.TestCase):
             with self.subTest(profile=label):
                 rc, err = _compile_snippet(src, [macro])
                 self.assertEqual(rc, 0, f"wide stdio check failed:\n{err}")
+
+    def test_wcwidth_xsi_feature_gating(self) -> None:
+        xsi_src = "\n".join(
+            (
+                "#include <wchar.h>",
+                "static int __check_wcwidth(void) {",
+                "    return wcwidth(L'A') + wcswidth(L\"A\", 1u);",
+                "}",
+                "int (*__wcw_ref)(void) = __check_wcwidth;",
+                "",
+            )
+        )
+        rc, err = _compile_snippet(xsi_src, ["-D_XOPEN_SOURCE=800"])
+        self.assertEqual(rc, 0, f"wcwidth failed under XSI:\n{err}")
+
+        base_src = "\n".join(
+            (
+                "#include <wchar.h>",
+                "int wcwidth = 1;",
+                "int wcswidth = 2;",
+                "",
+            )
+        )
+        rc, err = _compile_snippet(base_src, ["-D_POSIX_C_SOURCE=202405L"])
+        self.assertEqual(
+            rc,
+            0,
+            f"wchar.h leaked XSI wcwidth/wcswidth into Base POSIX:\n{err}",
+        )
 
     def test_regex_glob_wordexp_tar_cpio_headers_and_hygiene(self) -> None:
         src = "\n".join(

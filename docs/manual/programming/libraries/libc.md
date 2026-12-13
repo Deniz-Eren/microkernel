@@ -50,23 +50,29 @@ descriptors such as pipes, sockets, FIFOs, and terminals with `EINVAL`.
 
 ## Wide Character Column Widths
 
-`<wchar.h>` declares `wcwidth` and `wcswidth`. They target the `wcwidth` and
-`wcswidth` interfaces from IEEE Std 1003.1-2024. They follow the active
-`LC_CTYPE` locale (`C` or `C.UTF-8`).
+`<wchar.h>` declares `wcwidth` and `wcswidth` under `_XOPEN_SOURCE` or default
+visibility. Strict `_POSIX_C_SOURCE=202405L` builds without `_XOPEN_SOURCE` hide
+both XSI declarations. They target the `wcwidth` and `wcswidth` interfaces from
+IEEE Std 1003.1-2024 and follow the active `LC_CTYPE` locale. Locale names
+accept case-insensitive `.UTF-8` or `.utf8` codesets with an optional
+`@modifier` suffix.
 
 In the `C` locale, `wcwidth(wc)` returns `0` for `L'\0'` and `1` for ASCII
 printable codes (`0x20` to `0x7E`). It returns `-1` for all other codes in the
 `C` locale.
 
-In `C.UTF-8`, `wcwidth(wc)` returns `0` for `L'\0'`, combining marks, and format
-characters. It returns `1` for narrow printable characters such as ASCII and box
-drawing. It returns `2` for East Asian wide and fullwidth characters. It returns
-`-1` for non-printable codes.
+In `C.UTF-8`, `wcwidth(wc)` returns `0` for `L'\0'`, combining marks, Hangul
+Jamo medial and trailing ranges, and format characters. Soft hyphen (`U+00AD`)
+and prepended concatenation marks keep width `1`. It returns `1` for narrow
+printable characters such as ASCII, box drawing, Braille, and Private Use Area
+glyphs. It returns `2` for East Asian wide, fullwidth, and wide emoji
+characters. It returns `-1` for control codes, surrogates, Unicode
+noncharacters, line and paragraph separators, and out-of-range codes.
 
-`wcswidth(pwcs, n)` inspects at most `n` wide characters. It stops at the null
-wide character code. It returns `-1` when an inspected character is not
-printable in the active `LC_CTYPE` locale. Otherwise it returns the total column
-count. Neither function changes `errno`.
+`wcswidth(pwcs, n)` inspects at most `n` wide characters and stops at `L'\0'`.
+It returns `0` when `n` is `0`. It returns `-1` when an inspected character is
+not printable or when the column sum overflows `INT_MAX`. Neither function
+changes `errno`.
 
 ```{note}
 POSIX® is a registered trademark of the Institute of Electrical and Electronic

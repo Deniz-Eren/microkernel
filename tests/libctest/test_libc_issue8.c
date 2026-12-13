@@ -445,6 +445,80 @@ static int test_wcwidth_wcswidth(void) {
         return 1;
     }
 
+    /* Global C locale with per-thread uselocale("C.UTF-8") enables UTF-8. */
+    locale_t uloc = newlocale(LC_CTYPE_MASK, "C.UTF-8", (locale_t)0);
+    if (uloc == (locale_t)0) {
+        printf("[FAIL] wcwidth newlocale(C.UTF-8) failed\n");
+        return 1;
+    }
+    locale_t prev_c = uselocale(uloc);
+    int thread_u_ok =
+        (wcwidth((wchar_t)0x4E00u) == 2 && wcwidth((wchar_t)0x2500u) == 1 &&
+         wcswidth(L"\u65E5", 1u) == 2);
+    (void)uselocale(prev_c);
+    freelocale(uloc);
+    if (!thread_u_ok || wcwidth((wchar_t)0x4E00u) != -1) {
+        printf("[FAIL] wcwidth per-thread C.UTF-8 locale failed\n");
+        return 1;
+    }
+
+    /* Case-insensitive UTF-8 locale names with optional @modifier, plus
+     * rejection of malformed, composite, and overlong names. */
+    if (setlocale(LC_CTYPE, ".UTF-8") != NULL ||
+        setlocale(LC_CTYPE, "en_US.UTF-8@") != NULL ||
+        setlocale(LC_CTYPE, "foo@bar.UTF-8") != NULL ||
+        setlocale(LC_CTYPE, "a/b.UTF-8") != NULL ||
+        setlocale(LC_CTYPE, "C;C.UTF-8") != NULL ||
+        setlocale(LC_CTYPE, "en_US.UTF-8@a@b") != NULL ||
+        setlocale(LC_CTYPE, "abcdefghijklmnopqrstuvwxyz12345.UTF-8") != NULL) {
+        printf("[FAIL] wcwidth malformed locale acceptance failed\n");
+        (void)setlocale(LC_ALL, "C");
+        return 1;
+    }
+    static const struct {
+        const char *input;
+        const char *expect;
+    } loc_cases[] = {
+        {"en_US.utf-8@euro", "en_US.utf-8@euro"},
+        {"en_US.utf8", "en_US.utf8"},
+        {"C.utf-8", "C.UTF-8"},
+        {"C.UTF8", "C.UTF-8"},
+    };
+    for (size_t li = 0u; li < sizeof(loc_cases) / sizeof(loc_cases[0]); li++) {
+        if (setlocale(LC_CTYPE, "C") == NULL ||
+            wcwidth((wchar_t)0x4E00u) != -1) {
+            printf("[FAIL] wcwidth reset to C before %s failed\n",
+                   loc_cases[li].input);
+            (void)setlocale(LC_ALL, "C");
+            return 1;
+        }
+        const char *got = setlocale(LC_CTYPE, loc_cases[li].input);
+        if (got == NULL || strcmp(got, loc_cases[li].expect) != 0 ||
+            wcwidth((wchar_t)0x4E00u) != 2) {
+            printf("[FAIL] wcwidth locale variant %s failed\n",
+                   loc_cases[li].input);
+            (void)setlocale(LC_ALL, "C");
+            return 1;
+        }
+    }
+    (void)setlocale(LC_CTYPE, "C");
+    locale_t mod_loc = newlocale(LC_CTYPE_MASK, "de_DE.utf8@euro", (locale_t)0);
+    if (mod_loc == (locale_t)0) {
+        printf("[FAIL] newlocale(de_DE.utf8@euro) failed\n");
+        return 1;
+    }
+    const char *mod_name = getlocalename_l(LC_CTYPE, mod_loc);
+    locale_t prev_m = uselocale(mod_loc);
+    int mod_ok =
+        (mod_name != NULL && strcmp(mod_name, "de_DE.utf8@euro") == 0 &&
+         wcwidth((wchar_t)0x4E00u) == 2);
+    (void)uselocale(prev_m);
+    freelocale(mod_loc);
+    if (!mod_ok) {
+        printf("[FAIL] wcwidth newlocale(.utf8@modifier) failed\n");
+        return 1;
+    }
+
     (void)setlocale(LC_ALL, "C.UTF-8");
 
     /* Per-thread uselocale("C") overrides the global C.UTF-8 locale. */
@@ -481,59 +555,78 @@ static int test_wcwidth_wcswidth(void) {
     }
     if (wcwidth((wchar_t)0xD800u) != -1 || wcwidth((wchar_t)0xDFFFu) != -1 ||
         wcwidth((wchar_t)0x110000u) != -1 ||
-        wcwidth((wchar_t)0x110000u + 0xFFFFu) != -1) {
-        printf("[FAIL] wcwidth surrogate and range failed\n");
+        wcwidth((wchar_t)0x110000u + 0xFFFFu) != -1 ||
+        wcwidth((wchar_t)0xFDD0u) != -1 || wcwidth((wchar_t)0xFDEFu) != -1 ||
+        wcwidth((wchar_t)0xFFFEu) != -1 || wcwidth((wchar_t)0xFFFFu) != -1 ||
+        wcwidth((wchar_t)0x2FFFEu) != -1 || wcwidth((wchar_t)0x10FFFFu) != -1 ||
+        wcwidth((wchar_t)0x2028u) != -1 || wcwidth((wchar_t)0x2029u) != -1) {
+        printf("[FAIL] wcwidth surrogate/nonchar/separator/range failed\n");
         (void)setlocale(LC_ALL, "C");
         return 1;
     }
 
-    /* Combining marks and format characters occupy zero columns. */
+    /* Combining marks, format characters, and Hangul Jamo occupy 0 columns. */
     if (wcwidth((wchar_t)0x0300u) != 0 || wcwidth((wchar_t)0x0301u) != 0 ||
         wcwidth((wchar_t)0x05BFu) != 0 || wcwidth((wchar_t)0x200Bu) != 0 ||
+        wcwidth((wchar_t)0x200Cu) != 0 || wcwidth((wchar_t)0x200Du) != 0 ||
         wcwidth((wchar_t)0x200Eu) != 0 || wcwidth((wchar_t)0xFE00u) != 0 ||
         wcwidth((wchar_t)0xFE0Fu) != 0 || wcwidth((wchar_t)0x1160u) != 0 ||
         wcwidth((wchar_t)0x11FFu) != 0 || wcwidth((wchar_t)0x3099u) != 0 ||
+        wcwidth((wchar_t)0xD7B0u) != 0 || wcwidth((wchar_t)0xD7C6u) != 0 ||
+        wcwidth((wchar_t)0xD7CBu) != 0 || wcwidth((wchar_t)0xD7FBu) != 0 ||
         wcwidth((wchar_t)0xFEFFu) != 0 || wcwidth((wchar_t)0xE0100u) != 0) {
         printf("[FAIL] wcwidth combining marks failed\n");
         (void)setlocale(LC_ALL, "C");
         return 1;
     }
 
-    /* Box drawing and other narrow printable glyphs occupy one column. */
-    if (wcwidth((wchar_t)0x2500u) != 1 || wcwidth((wchar_t)0x250Cu) != 1 ||
-        wcwidth((wchar_t)0x2514u) != 1 || wcwidth((wchar_t)0x251Cu) != 1 ||
-        wcwidth((wchar_t)0x257Fu) != 1 || wcwidth((wchar_t)0x00E9u) != 1 ||
-        wcwidth((wchar_t)0x03A0u) != 1 || wcwidth((wchar_t)0x0434u) != 1 ||
-        wcwidth((wchar_t)0x303Fu) != 1 || wcwidth((wchar_t)0xFF00u) != 1 ||
-        wcwidth((wchar_t)0xFF61u) != 1 || wcwidth((wchar_t)0x2FFFEu) != 1) {
+    /* Box drawing, soft hyphen, prepended marks, Braille, and PUA occupy 1. */
+    if (wcwidth((wchar_t)0x00ADu) != 1 || wcwidth((wchar_t)0x0600u) != 1 ||
+        wcwidth((wchar_t)0x06DDu) != 1 || wcwidth((wchar_t)0x070Fu) != 1 ||
+        wcwidth((wchar_t)0x08E2u) != 1 || wcwidth((wchar_t)0x110BDu) != 1 ||
+        wcwidth((wchar_t)0x110CDu) != 1 || wcwidth((wchar_t)0x2500u) != 1 ||
+        wcwidth((wchar_t)0x250Cu) != 1 || wcwidth((wchar_t)0x2514u) != 1 ||
+        wcwidth((wchar_t)0x251Cu) != 1 || wcwidth((wchar_t)0x257Fu) != 1 ||
+        wcwidth((wchar_t)0x2588u) != 1 || wcwidth((wchar_t)0x2800u) != 1 ||
+        wcwidth((wchar_t)0x00E9u) != 1 || wcwidth((wchar_t)0x03A0u) != 1 ||
+        wcwidth((wchar_t)0x0434u) != 1 || wcwidth((wchar_t)0x303Fu) != 1 ||
+        wcwidth((wchar_t)0x3248u) != 1 || wcwidth((wchar_t)0xE0A0u) != 1 ||
+        wcwidth((wchar_t)0xE0B0u) != 1 || wcwidth((wchar_t)0xFF00u) != 1 ||
+        wcwidth((wchar_t)0xFF61u) != 1) {
         printf("[FAIL] wcwidth narrow glyphs failed\n");
         (void)setlocale(LC_ALL, "C");
         return 1;
     }
 
-    /* East Asian wide and fullwidth glyphs occupy two columns. */
+    /* East Asian wide, fullwidth, and emoji glyphs occupy two columns. */
     if (wcwidth((wchar_t)0x1100u) != 2 || wcwidth((wchar_t)0x115Fu) != 2 ||
+        wcwidth((wchar_t)0x2615u) != 2 || wcwidth((wchar_t)0x2705u) != 2 ||
         wcwidth((wchar_t)0x2E80u) != 2 || wcwidth((wchar_t)0x3000u) != 2 ||
-        wcwidth((wchar_t)0x3042u) != 2 || wcwidth((wchar_t)0x4E00u) != 2 ||
+        wcwidth((wchar_t)0x3042u) != 2 || wcwidth((wchar_t)0x3247u) != 2 ||
+        wcwidth((wchar_t)0x3250u) != 2 || wcwidth((wchar_t)0x4E00u) != 2 ||
         wcwidth((wchar_t)0x4E2Du) != 2 || wcwidth((wchar_t)0x9FFFu) != 2 ||
-        wcwidth((wchar_t)0xA4CFu) != 2 || wcwidth((wchar_t)0xAC00u) != 2 ||
+        wcwidth((wchar_t)0xA4C6u) != 2 || wcwidth((wchar_t)0xAC00u) != 2 ||
         wcwidth((wchar_t)0xD7A3u) != 2 || wcwidth((wchar_t)0xF900u) != 2 ||
         wcwidth((wchar_t)0xFE10u) != 2 || wcwidth((wchar_t)0xFE30u) != 2 ||
         wcwidth((wchar_t)0xFF01u) != 2 || wcwidth((wchar_t)0xFF21u) != 2 ||
         wcwidth((wchar_t)0xFF60u) != 2 || wcwidth((wchar_t)0xFFE0u) != 2 ||
-        wcwidth((wchar_t)0xFFE6u) != 2 || wcwidth((wchar_t)0x20000u) != 2 ||
-        wcwidth((wchar_t)0x2FFFDu) != 2 || wcwidth((wchar_t)0x30000u) != 2 ||
-        wcwidth((wchar_t)0x3FFFDu) != 2) {
+        wcwidth((wchar_t)0xFFE6u) != 2 || wcwidth((wchar_t)0x1F300u) != 2 ||
+        wcwidth((wchar_t)0x1F600u) != 2 || wcwidth((wchar_t)0x1FA70u) != 2 ||
+        wcwidth((wchar_t)0x20000u) != 2 || wcwidth((wchar_t)0x2FFFDu) != 2 ||
+        wcwidth((wchar_t)0x30000u) != 2 || wcwidth((wchar_t)0x3FFFDu) != 2) {
         printf("[FAIL] wcwidth wide glyphs failed\n");
         (void)setlocale(LC_ALL, "C");
         return 1;
     }
 
-    /* Width classification agrees with iswprint()/iswcntrl(). */
+    /* Width classification agrees with iswprint()/iswcntrl()/iswspace(). */
     if (!iswprint((wint_t)0x2500u) || !iswprint((wint_t)0x4E00u) ||
         !iswprint((wint_t)0x0301u) || !iswprint((wint_t)0x1F600u) ||
         iswcntrl((wint_t)0x01u) == 0 || iswcntrl((wint_t)0x7Fu) == 0 ||
-        iswprint((wint_t)0xD800u) != 0) {
+        iswprint((wint_t)0xD800u) != 0 || iswprint((wint_t)0xFDD0u) != 0 ||
+        iswprint((wint_t)0xFFFEu) != 0 || iswprint((wint_t)0x2FFFEu) != 0 ||
+        iswprint((wint_t)0x2028u) != 0 || iswprint((wint_t)0x2029u) != 0 ||
+        !iswspace((wint_t)0x2028u) || !iswspace((wint_t)0x2029u)) {
         printf("[FAIL] wcwidth/iswprint consistency failed\n");
         (void)setlocale(LC_ALL, "C");
         return 1;
@@ -548,7 +641,8 @@ static int test_wcwidth_wcswidth(void) {
         return 1;
     }
     const wchar_t nul_stop[4] = {L'a', L'\0', (wchar_t)0x01u, L'b'};
-    if (wcswidth(L"abc", 0u) != 0 || wcswidth(L"", 8u) != 0 ||
+    if (wcswidth(L"abc", 0u) != 0 || wcswidth(NULL, 0u) != 0 ||
+        wcswidth(NULL, 1u) != -1 || wcswidth(L"", 8u) != 0 ||
         wcswidth(nul_stop, 4u) != 1) {
         printf("[FAIL] wcswidth empty and NUL-stop forms failed\n");
         (void)setlocale(LC_ALL, "C");

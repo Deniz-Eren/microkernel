@@ -1150,18 +1150,22 @@ permissions with zero data loss on both architectures ({need}`SWR_LIBC_0077`).
 :verifies: SWR_LIBC_0078
 
 The QEMU test harness starts `libctest` (`tests/libctest/test_libc_issue8.c`).
-This test checks `wcwidth` and `wcswidth` in both the `C` locale (including
-per-thread `uselocale`) and `C.UTF-8`. It checks `L'\0'`, ASCII printable codes,
-control and C1 codes, UTF-16 surrogates, and out-of-range codes. It also checks
-combining marks, format characters, Hangul Jamo, box drawing glyphs, and East
-Asian wide glyphs through the CJK Extension planes.
+This test checks `wcwidth` and `wcswidth` in the `C` locale, `C.UTF-8`,
+case-insensitive UTF-8 locale names with `@modifier`, and both directions of
+per-thread `uselocale`. It checks `L'\0'`, ASCII printable codes, control and C1
+codes, surrogates, noncharacters, line and paragraph separators, and
+out-of-range codes. It checks combining marks, format characters, Hangul Jamo
+Extended-B, soft hyphen, and prepended marks. It also checks box drawing,
+Braille, PUA, emoji, and East Asian wide glyphs through the CJK Extension
+planes.
 
-The test also covers `wcswidth` for a box drawing line, a CJK string, and mixed
-strings. It covers `n` equal to `0`, empty strings, and an explicit `L'\0'` stop
-before a control character. It also covers `n` truncation before wide and
+The test covers `wcswidth` for box drawing, CJK, and mixed strings. It covers
+`n` equal to `0` (including `NULL`), `NULL` with non-zero `n`, empty strings,
+and an explicit `L'\0'` stop. It also covers `n` truncation before wide and
 control characters, plus embedded control and surrogate rejection.
 
-The test also checks that neither function changes a non-zero `errno` sentinel
-and that width classes agree with `iswprint` and `iswcntrl`
-({need}`SWR_LIBC_0078`).
+The test checks that neither function changes a non-zero `errno` sentinel and
+that width classes agree with `iswprint`, `iswcntrl`, and `iswspace`. Gate 1
+(`tests/posix/test_headers.py`) checks `_XOPEN_SOURCE=800` visibility and strict
+`_POSIX_C_SOURCE=202405L` namespace hygiene ({need}`SWR_LIBC_0078`).
 ```

@@ -133,8 +133,13 @@ static int u_is_cntrl(uint32_t wc) {
     return wc <= 0x1Fu || (wc >= 0x7Fu && wc <= 0x9Fu);
 }
 
+static int is_unicode_nonchar(uint32_t wc) {
+    return (wc >= 0xFDD0u && wc <= 0xFDEFu) || (wc & 0xFFFEu) == 0xFFFEu;
+}
+
 static int u_is_print(uint32_t wc) {
-    if (!is_valid_unicode(wc)) {
+    if (!is_valid_unicode(wc) || is_unicode_nonchar(wc) || wc == 0x2028u ||
+        wc == 0x2029u) {
         return 0;
     }
     return !u_is_cntrl(wc);

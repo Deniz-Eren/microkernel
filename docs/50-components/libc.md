@@ -561,13 +561,16 @@ group descriptor, and bitmaps and issues `BLK_OP_FLUSH` through `/dev/blk`
 :id: COMP_LIBC_0041
 :status: active
 :posix: XSH/wcwidth, XSH/wcswidth
-:refines: ARC_LIBC_0001
+:refines: ARC_LIBC_0001, ICD_LIBC_0012
 :satisfies: SWR_LIBC_0078
 
 `libc/src/wcwidth.c` gives `wcwidth` and `wcswidth` with sorted Unicode range
 tables and binary search. The zero-width table covers combining marks, format
-characters, and Hangul Jamo medial and trailing consonants. The wide table
-covers the East Asian Wide and Fullwidth ranges through the CJK Extension
-planes. `libc/include/wchar.h` declares both functions, and `libc.so` and
-`libc.a` export both symbols ({need}`SWR_LIBC_0078`).
+characters, and Hangul Jamo medial and trailing ranges. It includes Hangul Jamo
+Extended-B, and keeps soft hyphen and prepended concatenation marks at width
+`1`. The wide table covers exact East Asian Wide and Fullwidth ranges through
+the CJK Extension planes. Both `wcwidth` and `iswprint` reject Unicode
+noncharacters and line or paragraph separators. `libc/include/wchar.h` gates
+both declarations under `_XOPEN_SOURCE` or default visibility
+({need}`ICD_LIBC_0012`, {need}`SWR_LIBC_0078`).
 ```
