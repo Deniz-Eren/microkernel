@@ -44,6 +44,10 @@ static uint32_t g_uart_irq = DEFAULT_UART_IRQ;
 #define RWAIT_MAX 24u
 #define WWAIT_MAX 16u
 #define PWAIT_MAX 16u
+#define VTIME_UNIT_NS 100000000ULL
+#define TAB_STOP_COLS 8u
+#define IXOFF_HIGH_WATER 1024u
+#define IXOFF_LOW_WATER 256u
 
 typedef struct {
     uint8_t used;
@@ -62,6 +66,9 @@ typedef struct {
     uint32_t ready_head;
     uint32_t ready_len;
     uint32_t eof_pending;
+    uint8_t out_stopped;
+    uint8_t ixoff_stopped;
+    uint32_t out_col;
     uint8_t mbuf[PTY_MBUF_CAP];
     uint32_t mbuf_head;
     uint32_t mbuf_len;
@@ -69,9 +76,12 @@ typedef struct {
 
 typedef struct {
     uint8_t used;
+    uint8_t timed;
+    uint8_t timer_on;
     uint32_t msgid;
     uint32_t handle;
     uint32_t want_len;
+    uint64_t deadline_ns;
 } tty_rwait_t;
 
 typedef struct {
@@ -101,6 +111,10 @@ static tty_pwait_t g_pwait[PWAIT_MAX];
 static volatile unsigned int g_timed_polls;
 static int g_self_conn = -1;
 
+static void tty_ixoff_check(tty_dev_t *d);
+static void tty_ixoff_resume_check(tty_dev_t *d);
+static void tty_ixoff_sweep(void);
+
 static uint64_t now_mono_ns(void) {
     struct timespec ts = {0};
     if (clock_gettime(CLOCK_MONOTONIC, &ts) != 0) {
@@ -122,6 +136,10 @@ static void ticker_thread(void *arg) {
             (void)SendPulse(g_self_conn, (int)PULSE_CODE_TTY_TICK, 0);
         }
     }
+}
+
+static uint64_t vtime_deadline_ns(uint8_t vtime, uint64_t now) {
+    return now + (uint64_t)vtime * VTIME_UNIT_NS;
 }
 
 static void inc_timed_polls(void) {
@@ -281,28 +299,117 @@ static int16_t eval_handle_events(uint32_t handle, int16_t events) {
     return rev;
 }
 
+/* Expand one output byte under OPOST (ONLCR, TAB3/OXTABS) and track the output
+ * column. The caller commits the new column after it emits the bytes. */
+static uint32_t tty_opost_expand(const tty_dev_t *d, uint8_t c, uint8_t out[8],
+                                 uint32_t *new_col) {
+    uint32_t col = d->out_col;
+    if ((d->tio.c_oflag & OPOST) == 0u) {
+        out[0] = c;
+        if (c == '\r' || c == '\n') {
+            col = 0u;
+        } else if (c == '\b') {
+            col = col > 0u ? col - 1u : 0u;
+        } else {
+            col = col + 1u;
+        }
+        *new_col = col;
+        return 1u;
+    }
+    if (c == '\n') {
+        if ((d->tio.c_oflag & ONLCR) != 0u) {
+            out[0] = '\r';
+            out[1] = '\n';
+            *new_col = 0u;
+            return 2u;
+        }
+        out[0] = '\n';
+        *new_col = 0u;
+        return 1u;
+    }
+    if (c == '\r') {
+        out[0] = '\r';
+        *new_col = 0u;
+        return 1u;
+    }
+    if (c == '\b') {
+        out[0] = '\b';
+        *new_col = col > 0u ? col - 1u : 0u;
+        return 1u;
+    }
+    if (c == '\t' && (d->tio.c_oflag & TABDLY) == TAB3) {
+        uint32_t n = TAB_STOP_COLS - (col % TAB_STOP_COLS);
+        for (uint32_t i = 0; i < n; i++) {
+            out[i] = ' ';
+        }
+        *new_col = col + n;
+        return n;
+    }
+    out[0] = c;
+    *new_col = col + 1u;
+    return 1u;
+}
+
 static uint32_t write_slave_to_pty(tty_dev_t *d, const uint8_t *src,
                                    uint32_t len) {
-    int do_onlcr =
-        ((d->tio.c_oflag & OPOST) != 0u && (d->tio.c_oflag & ONLCR) != 0u);
+    if (d->out_stopped != 0u) {
+        return 0u;
+    }
     uint32_t done = 0u;
     while (done < len) {
-        uint8_t c = src[done];
-        uint32_t need = (do_onlcr && c == '\n') ? 2u : 1u;
-        if (PTY_MBUF_CAP - d->mbuf_len < need) {
+        uint8_t exp[8];
+        uint32_t new_col = 0u;
+        uint32_t n = tty_opost_expand(d, src[done], exp, &new_col);
+        if (PTY_MBUF_CAP - d->mbuf_len < n) {
             break;
         }
-        if (do_onlcr && c == '\n') {
-            mbuf_push(d, '\r');
+        d->out_col = new_col;
+        for (uint32_t i = 0; i < n; i++) {
+            mbuf_push(d, exp[i]);
         }
-        mbuf_push(d, c);
         done++;
     }
     return done;
 }
 
+/* Console output under OPOST. The caller checks out_stopped first so that
+ * suspended writes park with their data instead of dropping bytes. */
+static void tty_console_write(tty_dev_t *d, const uint8_t *src, uint32_t len) {
+    uint8_t out[128u];
+    size_t out_len = 0u;
+    for (uint32_t i = 0; i < len; i++) {
+        uint8_t exp[8];
+        uint32_t new_col = 0u;
+        uint32_t n = tty_opost_expand(d, src[i], exp, &new_col);
+        if (out_len + n > sizeof(out)) {
+            tty_uart_write(out, out_len);
+            out_len = 0u;
+        }
+        memcpy(out + out_len, exp, n);
+        out_len += n;
+        d->out_col = new_col;
+    }
+    if (out_len > 0u) {
+        tty_uart_write(out, out_len);
+    }
+}
+
+static void rwait_release(uint32_t i, tty_rep_t *rep) {
+    uint32_t msgid = g_rwait[i].msgid;
+    if (g_rwait[i].timed != 0u) {
+        g_rwait[i].timed = 0u;
+        dec_timed_polls();
+    }
+    g_rwait[i].used = 0u;
+    (void)ReplyMsg((int)msgid, rep, sizeof(*rep));
+}
+
 static void wake_waiters(void) {
-    /* 1. Wake blocked readers when their handle has data or EOF. */
+    tty_ixoff_sweep();
+
+    /* 1. Wake blocked readers when their handle has data, EOF, or a VTIME
+     * timer expires (non-canonical VMIN/VTIME, XBD 11.1.7 cases A to D). */
+    uint64_t now = 0;
     for (uint32_t i = 0; i < RWAIT_MAX; i++) {
         if (!g_rwait[i].used) {
             continue;
@@ -312,9 +419,7 @@ static void wake_waiters(void) {
         tty_rep_t rep = {0};
         if (!d) {
             rep.err = -EBADF;
-            uint32_t msgid = g_rwait[i].msgid;
-            g_rwait[i].used = 0u;
-            (void)ReplyMsg((int)msgid, &rep, sizeof(rep));
+            rwait_release(i, &rep);
             continue;
         }
         uint32_t want = g_rwait[i].want_len > TTY_DATA_MAX
@@ -324,12 +429,11 @@ static void wake_waiters(void) {
             if (!master_is_readable(d)) {
                 continue;
             }
-            if (d->mbuf_len > 0u) {
-                rep.len = mbuf_pop(d, rep.u.data, want);
-            } else {
-                rep.len = 0u;
-            }
-        } else {
+            rep.len = d->mbuf_len > 0u ? mbuf_pop(d, rep.u.data, want) : 0u;
+            rwait_release(i, &rep);
+            continue;
+        }
+        if ((d->tio.c_lflag & ICANON) != 0u) {
             if (!slave_is_readable(d)) {
                 continue;
             }
@@ -341,14 +445,68 @@ static void wake_waiters(void) {
             } else {
                 rep.len = 0u;
             }
+            rwait_release(i, &rep);
+            continue;
         }
-        rep.err = 0;
-        uint32_t msgid = g_rwait[i].msgid;
-        g_rwait[i].used = 0u;
-        (void)ReplyMsg((int)msgid, &rep, sizeof(rep));
+        uint32_t vmin = d->tio.c_cc[VMIN];
+        uint32_t vtime = d->tio.c_cc[VTIME];
+        /* XBD 11.1.7: a pending read waits for VMIN bytes; it returns at most
+         * want of them. */
+        uint32_t need = (vmin == 0u) ? 1u : vmin;
+        int deliver = 0;
+        if (d->ready_len > 0u) {
+            if (g_rwait[i].timer_on == 0u && vtime > 0u) {
+                /* Case A: the first byte starts the inter-byte timer. */
+                g_rwait[i].timer_on = 1u;
+                if (now == 0) {
+                    now = now_mono_ns();
+                }
+                g_rwait[i].deadline_ns = vtime_deadline_ns((uint8_t)vtime, now);
+            }
+            if (d->ready_len >= need) {
+                deliver = 1;
+            } else if (g_rwait[i].timer_on != 0u) {
+                if (now == 0) {
+                    now = now_mono_ns();
+                }
+                if (now >= g_rwait[i].deadline_ns) {
+                    deliver = 1;
+                }
+            }
+        } else if (d->eof_pending > 0u) {
+            d->eof_pending--;
+            deliver = 1;
+        } else if (vmin == 0u && vtime > 0u) {
+            /* Case C: the read timer runs from the parked read. */
+            if (g_rwait[i].timer_on == 0u) {
+                g_rwait[i].timer_on = 1u;
+                if (now == 0) {
+                    now = now_mono_ns();
+                }
+                g_rwait[i].deadline_ns = vtime_deadline_ns((uint8_t)vtime, now);
+            } else {
+                if (now == 0) {
+                    now = now_mono_ns();
+                }
+                if (now >= g_rwait[i].deadline_ns) {
+                    deliver = 1;
+                }
+            }
+        } else if (g_rwait[i].timer_on != 0u) {
+            /* The pending bytes went away: disarm the inter-byte timer. */
+            g_rwait[i].timer_on = 0u;
+            g_rwait[i].deadline_ns = 0u;
+        }
+        if (!deliver) {
+            continue;
+        }
+        if (d->ready_len > 0u) {
+            rep.len = ready_pop(d, rep.u.data, want);
+        }
+        rwait_release(i, &rep);
     }
 
-    /* 2. Wake blocked PTY slave writers when master buffer drains. */
+    /* 2. Wake blocked writers when output can proceed. */
     for (uint32_t i = 0; i < WWAIT_MAX; i++) {
         if (!g_wwait[i].used) {
             continue;
@@ -356,7 +514,28 @@ static void wake_waiters(void) {
         int is_master = 0;
         tty_dev_t *d = resolve_handle(g_wwait[i].handle, &is_master);
         tty_rep_t rep = {0};
-        if (!d || is_master || d->master_refs == 0u) {
+        if (!d || is_master) {
+            rep.err = -EIO;
+            uint32_t msgid = g_wwait[i].msgid;
+            g_wwait[i].used = 0u;
+            (void)ReplyMsg((int)msgid, &rep, sizeof(rep));
+            continue;
+        }
+        if (!d->is_pty) {
+            /* Console writes park with their data while output is suspended and
+             * flush to the UART when it resumes. */
+            if (d->out_stopped != 0u) {
+                continue;
+            }
+            tty_console_write(d, g_wwait[i].data, g_wwait[i].len);
+            rep.err = 0;
+            rep.len = g_wwait[i].len;
+            uint32_t msgid = g_wwait[i].msgid;
+            g_wwait[i].used = 0u;
+            (void)ReplyMsg((int)msgid, &rep, sizeof(rep));
+            continue;
+        }
+        if (d->master_refs == 0u) {
             rep.err = -EIO;
             uint32_t msgid = g_wwait[i].msgid;
             g_wwait[i].used = 0u;
@@ -374,7 +553,7 @@ static void wake_waiters(void) {
     }
 
     /* 3. Wake blocked pollers when ready or timed out. */
-    uint64_t now = 0;
+    uint64_t poll_now = 0;
     for (uint32_t i = 0; i < PWAIT_MAX; i++) {
         if (!g_pwait[i].used) {
             continue;
@@ -390,10 +569,10 @@ static void wake_waiters(void) {
         }
         int expired = 0;
         if (ready == 0u && g_pwait[i].has_deadline) {
-            if (now == 0) {
-                now = now_mono_ns();
+            if (poll_now == 0) {
+                poll_now = now_mono_ns();
             }
-            if (now >= g_pwait[i].deadline_ns) {
+            if (poll_now >= g_pwait[i].deadline_ns) {
                 expired = 1;
             }
         }
@@ -426,6 +605,7 @@ static void commit_edit_buffer(tty_dev_t *d) {
         ready_push(d, d->edit[i]);
     }
     d->edit_len = 0u;
+    tty_ixoff_check(d);
 }
 
 static void dev_putc_raw(tty_dev_t *d, uint8_t c) {
@@ -437,11 +617,93 @@ static void dev_putc_raw(tty_dev_t *d, uint8_t c) {
 }
 
 static void tty_tx_byte(tty_dev_t *d, uint8_t c) {
-    if ((d->tio.c_oflag & OPOST) != 0u && (d->tio.c_oflag & ONLCR) != 0u &&
-        c == '\n') {
-        dev_putc_raw(d, '\r');
+    if (d->out_stopped != 0u) {
+        return;
     }
-    dev_putc_raw(d, c);
+    uint8_t exp[8];
+    uint32_t new_col = 0u;
+    uint32_t n = tty_opost_expand(d, c, exp, &new_col);
+    d->out_col = new_col;
+    for (uint32_t i = 0; i < n; i++) {
+        dev_putc_raw(d, exp[i]);
+    }
+}
+
+/* IXOFF input flow control: ask the remote end to pause above the high water
+ * mark and to resume once the input queue drains to the low water mark. */
+static void tty_ixoff_check(tty_dev_t *d) {
+    if ((d->tio.c_iflag & IXOFF) == 0u || d->ixoff_stopped != 0u) {
+        return;
+    }
+    if (d->edit_len + d->ready_len >= IXOFF_HIGH_WATER) {
+        d->ixoff_stopped = 1u;
+        if (d->tio.c_cc[VSTOP] != 0u) {
+            dev_putc_raw(d, d->tio.c_cc[VSTOP]);
+        }
+    }
+}
+
+static void tty_ixoff_resume_check(tty_dev_t *d) {
+    if ((d->tio.c_iflag & IXOFF) == 0u || d->ixoff_stopped == 0u) {
+        return;
+    }
+    if (d->edit_len + d->ready_len <= IXOFF_LOW_WATER) {
+        d->ixoff_stopped = 0u;
+        if (d->tio.c_cc[VSTART] != 0u) {
+            dev_putc_raw(d, d->tio.c_cc[VSTART]);
+        }
+    }
+}
+
+static void tty_ixoff_sweep(void) {
+    tty_ixoff_resume_check(&g_con);
+    for (uint32_t i = 0; i < PTY_MAX; i++) {
+        if (g_ptys[i].used) {
+            tty_ixoff_resume_check(&g_ptys[i]);
+        }
+    }
+}
+
+/* XBD 11.1.7 Case A: the inter-byte timer is reset after each byte. Only case A
+ * readers rearm here; a case C read timer runs from the parked read. */
+static void tty_rearm_interbyte(tty_dev_t *d) {
+    uint32_t vtime = d->tio.c_cc[VTIME];
+    if ((d->tio.c_lflag & ICANON) != 0u || vtime == 0u ||
+        d->tio.c_cc[VMIN] == 0u) {
+        return;
+    }
+    for (uint32_t i = 0; i < RWAIT_MAX; i++) {
+        if (g_rwait[i].used == 0u || g_rwait[i].timer_on == 0u) {
+            continue;
+        }
+        int is_master = 0;
+        tty_dev_t *rd = resolve_handle(g_rwait[i].handle, &is_master);
+        if (rd != d || is_master != 0) {
+            continue;
+        }
+        g_rwait[i].deadline_ns =
+            vtime_deadline_ns((uint8_t)vtime, now_mono_ns());
+    }
+}
+
+/* Register parked readers of d with the ticker after a tcsetattr enabled VTIME,
+ * so their deadlines are evaluated while they stay parked. */
+static void tty_rwait_retimed(tty_dev_t *d) {
+    if ((d->tio.c_lflag & ICANON) != 0u || d->tio.c_cc[VTIME] == 0u) {
+        return;
+    }
+    for (uint32_t i = 0; i < RWAIT_MAX; i++) {
+        if (g_rwait[i].used == 0u || g_rwait[i].timed != 0u) {
+            continue;
+        }
+        int is_master = 0;
+        tty_dev_t *rd = resolve_handle(g_rwait[i].handle, &is_master);
+        if (rd != d || is_master != 0) {
+            continue;
+        }
+        g_rwait[i].timed = 1u;
+        inc_timed_polls();
+    }
 }
 
 static void tty_feed_byte(tty_dev_t *d, uint8_t c, int allow_echo) {
@@ -457,6 +719,25 @@ static void tty_feed_byte(tty_dev_t *d, uint8_t c, int allow_echo) {
         }
     } else if (c == '\n' && (d->tio.c_iflag & INLCR)) {
         c = '\r';
+    }
+
+    /* IXON output flow control (XBD 11.1.9 START and STOP). The STOP and START
+     * characters are consumed and never reach the reader. With IXANY, any other
+     * character also restarts output and continues as input. */
+    if ((d->tio.c_iflag & IXON) != 0u) {
+        if (d->tio.c_cc[VSTOP] != 0u && c == d->tio.c_cc[VSTOP]) {
+            d->out_stopped = 1u;
+            return;
+        }
+        if (d->tio.c_cc[VSTART] != 0u && c == d->tio.c_cc[VSTART]) {
+            d->out_stopped = 0u;
+            wake_waiters();
+            return;
+        }
+        if (d->out_stopped != 0u && (d->tio.c_iflag & IXANY) != 0u) {
+            d->out_stopped = 0u;
+            wake_waiters();
+        }
     }
 
     int do_echo = allow_echo && ((d->tio.c_lflag & ECHO) != 0u);
@@ -532,6 +813,7 @@ static void tty_feed_byte(tty_dev_t *d, uint8_t c, int allow_echo) {
             if (do_echo) {
                 tty_tx_byte(d, c);
             }
+            tty_ixoff_check(d);
         }
         int is_eol = (c == '\n') ||
                      (d->tio.c_cc[VEOL] != 0u && c == d->tio.c_cc[VEOL]) ||
@@ -547,6 +829,8 @@ static void tty_feed_byte(tty_dev_t *d, uint8_t c, int allow_echo) {
         if (do_echo) {
             tty_tx_byte(d, c);
         }
+        tty_rearm_interbyte(d);
+        tty_ixoff_check(d);
         wake_waiters();
     }
 }
@@ -649,11 +933,29 @@ static void handle_read(uint32_t msgid, const tty_req_t *req) {
             wake_waiters();
             return;
         }
-        if ((req->flags & (uint32_t)O_NONBLOCK) != 0u ||
-            (!(d->tio.c_lflag & ICANON) && d->tio.c_cc[VMIN] == 0u)) {
-            rep.err = (req->flags & (uint32_t)O_NONBLOCK) ? -EAGAIN : 0;
+        if ((req->flags & (uint32_t)O_NONBLOCK) != 0u) {
+            rep.err = -EAGAIN;
             (void)ReplyMsg((int)msgid, &rep, sizeof(rep));
             return;
+        }
+        if (!(d->tio.c_lflag & ICANON) && d->tio.c_cc[VMIN] == 0u &&
+            d->tio.c_cc[VTIME] == 0u) {
+            /* Case D: return the available bytes without waiting. */
+            rep.len = 0u;
+            (void)ReplyMsg((int)msgid, &rep, sizeof(rep));
+            return;
+        }
+    }
+    /* Arm the VTIME timer at park time when bytes wait (case A with buffered
+     * data) or when a case C read timer applies. Readers with VTIME > 0 stay
+     * registered with the ticker so a later first byte starts the timer. */
+    uint8_t timed_reg = 0u;
+    uint8_t arm_timer = 0u;
+    if (is_master == 0 && (d->tio.c_lflag & ICANON) == 0u &&
+        d->tio.c_cc[VTIME] > 0u) {
+        timed_reg = 1u;
+        if (d->ready_len > 0u || d->tio.c_cc[VMIN] == 0u) {
+            arm_timer = 1u;
         }
     }
     for (uint32_t i = 0; i < RWAIT_MAX; i++) {
@@ -662,6 +964,18 @@ static void handle_read(uint32_t msgid, const tty_req_t *req) {
             g_rwait[i].msgid = msgid;
             g_rwait[i].handle = req->handle;
             g_rwait[i].want_len = want;
+            g_rwait[i].timed = 0u;
+            g_rwait[i].timer_on = 0u;
+            g_rwait[i].deadline_ns = 0u;
+            if (timed_reg != 0u) {
+                g_rwait[i].timed = 1u;
+                inc_timed_polls();
+            }
+            if (arm_timer != 0u) {
+                g_rwait[i].timer_on = 1u;
+                g_rwait[i].deadline_ns =
+                    vtime_deadline_ns(d->tio.c_cc[VTIME], now_mono_ns());
+            }
             return;
         }
     }
@@ -684,18 +998,28 @@ static void handle_write(uint32_t msgid, const tty_req_t *req) {
         return;
     }
     if (!d->is_pty) {
-        uint8_t out[TTY_DATA_MAX * 2u];
-        size_t out_len = 0u;
-        int do_onlcr =
-            ((d->tio.c_oflag & OPOST) != 0u && (d->tio.c_oflag & ONLCR) != 0u);
-        for (uint32_t i = 0; i < len; i++) {
-            uint8_t c = req->u.data[i];
-            if (do_onlcr && c == '\n') {
-                out[out_len++] = '\r';
+        if (d->out_stopped != 0u) {
+            /* Hold the bytes: park the writer until output resumes. */
+            if ((req->flags & (uint32_t)O_NONBLOCK) != 0u) {
+                rep.err = -EAGAIN;
+                (void)ReplyMsg((int)msgid, &rep, sizeof(rep));
+                return;
             }
-            out[out_len++] = c;
+            for (uint32_t i = 0; i < WWAIT_MAX; i++) {
+                if (!g_wwait[i].used) {
+                    g_wwait[i].used = 1u;
+                    g_wwait[i].msgid = msgid;
+                    g_wwait[i].handle = req->handle;
+                    g_wwait[i].len = len;
+                    memcpy(g_wwait[i].data, req->u.data, len);
+                    return;
+                }
+            }
+            rep.err = -EAGAIN;
+            (void)ReplyMsg((int)msgid, &rep, sizeof(rep));
+            return;
         }
-        tty_uart_write(out, out_len);
+        tty_console_write(d, req->u.data, len);
         rep.err = 0;
         rep.len = len;
         (void)ReplyMsg((int)msgid, &rep, sizeof(rep));
@@ -1010,6 +1334,13 @@ int main(int argc, char **argv) {
                     d->eof_pending = 0u;
                 }
                 d->tio = req->u.tio;
+                if ((d->tio.c_iflag & IXON) == 0u) {
+                    d->out_stopped = 0u;
+                }
+                if ((d->tio.c_iflag & IXOFF) == 0u) {
+                    d->ixoff_stopped = 0u;
+                }
+                tty_rwait_retimed(d);
                 rep.err = 0;
                 wake_waiters();
             }
@@ -1036,6 +1367,10 @@ int main(int argc, char **argv) {
                                   req->arg == (uint32_t)TCIOFLUSH)) {
                     d->mbuf_head = 0u;
                     d->mbuf_len = 0u;
+                }
+                if (req->arg == (uint32_t)TCOFLUSH ||
+                    req->arg == (uint32_t)TCIOFLUSH) {
+                    d->out_stopped = 0u;
                 }
                 rep.err = 0;
                 wake_waiters();
@@ -1079,7 +1414,21 @@ int main(int argc, char **argv) {
                        req->arg != (uint32_t)TCION) {
                 rep.err = -EINVAL;
             } else {
+                if (req->arg == (uint32_t)TCOOFF) {
+                    d->out_stopped = 1u;
+                } else if (req->arg == (uint32_t)TCOON) {
+                    d->out_stopped = 0u;
+                } else if (req->arg == (uint32_t)TCIOFF) {
+                    if (d->tio.c_cc[VSTOP] != 0u) {
+                        dev_putc_raw(d, d->tio.c_cc[VSTOP]);
+                    }
+                } else if (req->arg == (uint32_t)TCION) {
+                    if (d->tio.c_cc[VSTART] != 0u) {
+                        dev_putc_raw(d, d->tio.c_cc[VSTART]);
+                    }
+                }
                 rep.err = 0;
+                wake_waiters();
             }
             (void)ReplyMsg((int)msgid, &rep, sizeof(rep));
             break;

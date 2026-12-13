@@ -279,6 +279,22 @@ fallback that carries the SD card in the QEMU `raspi4b` model. The kernel must
 carry no SDHCI code and must record no allowlist entries ({need}`SYS_IPC_0001`).
 ```
 
+```{swr} Harden the ttyserv line discipline timing and flow control
+:id: SWR_IPC_0022
+:status: active
+:posix: XBD/V1_chap11 (BASE), XBD/termios.h (BASE)
+:derives: SYS_IPC_0001
+:traces: ADR_0060, BDR_0003
+
+The `ttyserv` line discipline must enforce the four non-canonical `VMIN` and
+`VTIME` cases from XBD Chapter 11 with `VTIME` in tenths of a second. Timed
+reads use bounded timer wakeups in the `ttyserv` event loop. Pending readers
+must not stall other TTY and PTY devices. The byte path must implement `IXON`
+with `IXANY` and `IXOFF` start and stop input control. Output processing must
+expand tabs with `OXTABS` (`TABDLY` `TAB3`) and track the column under `OPOST`
+({need}`SYS_IPC_0001`).
+```
+
 [fn-pipe2]:
   https://pubs.opengroup.org/onlinepubs/9799919799/functions/pipe2.html
 [fn-ppoll]:

@@ -29,6 +29,16 @@ List all symbols exported by `libc.so` inside the container:
 ./scripts/env.sh libc-exports '^pthread_'
 ```
 
+## Terminal Line Discipline Constants
+
+`<termios.h>` defines the output flags `OPOST`, `ONLCR`, `OCRNL`, `ONOCR`,
+`ONLRET`, `TABDLY`, `TAB0`, and `TAB3`, and the `OXTABS` alias for `TAB3`. They
+target the output mode constants from IEEE Std 1003.1-2024. With `OPOST` set and
+`TABDLY` set to `TAB3`, the terminal server expands `\t` to spaces at 8-column
+tab stops. In non-canonical mode, the terminal server applies the four `VMIN`
+and `VTIME` timing cases from XBD Chapter 11. It also applies the `IXON`,
+`IXANY`, and `IXOFF` flow control modes.
+
 ## File Durability
 
 `fsync` targets the `fsync` interface from IEEE Std 1003.1-2024 and is a

@@ -54,6 +54,10 @@ typedef unsigned int tcflag_t;
 #define OCRNL 0x0008u
 #define ONOCR 0x0010u
 #define ONLRET 0x0020u
+#define TABDLY 0x1800u
+#define TAB0 0x0000u
+#define TAB3 0x1800u
+#define OXTABS TAB3
 
 /* Control modes (c_cflag). */
 #define CSIZE 0x0030u

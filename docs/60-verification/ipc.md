@@ -266,3 +266,17 @@ priority inheritance boost and restore, and wake a receive with a pulse. A
 verdicts also cover `-EFAULT` on invalid and read-only user pointers
 ({need}`SWR_IPC_0020`).
 ```
+
+```{ver} Test of ttyserv raw-mode timing, flow control, and output processing
+:id: VER_IPC_0019
+:status: active
+:tags: integration
+:verifies: SWR_IPC_0022
+
+`ttytest` (`tests/ttytest/test_tty.c`) does a check of the four non-canonical
+`VMIN` and `VTIME` cases with a bare `Esc` and a 3-byte escape sequence. It does
+a check of `IXON`, `IXANY`, and `IXOFF` flow control on a PTY. It does a check
+of `OXTABS` (`TABDLY` `TAB3`) tab expansion with column tracking. It does a
+check of `ISIG`, `ICRNL`, `OPOST`, and `ONLCR` in raw and cbreak modes. The
+expectations run on `x86-64` and `arm64` ({need}`SWR_IPC_0022`).
+```

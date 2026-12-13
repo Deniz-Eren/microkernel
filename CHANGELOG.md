@@ -20,6 +20,15 @@ a Changelog](https://keepachangelog.com).
 
 ## [Unreleased]
 
+### Changed
+
+- Hardened the `ttyserv` line discipline for raw-mode timing: non-canonical
+  reads enforce all four `VMIN` and `VTIME` cases (a bare `Esc` returns within
+  the inter-byte timeout and a fast escape sequence returns together), the byte
+  path implements `IXON` with `IXANY` and `IXOFF` flow control, and output
+  processing expands tabs with the new `TABDLY`, `TAB0`, `TAB3`, and `OXTABS`
+  constants in `<termios.h>` while tracking the output column under `OPOST`.
+
 ### Added
 
 - Added the POSIX.1-2024 `wcwidth` and `wcswidth` interfaces in `<wchar.h>` with

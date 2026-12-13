@@ -86,6 +86,11 @@ isatty, /dev/tty, tcgetattr/tcsetattr, and speeds verified
 canonical line discipline \(VERASE, VKILL, ICRNL, VEOF\)
 raw mode and multi-server ppoll \(TTY \+ pipe\) verified
 Ring 3 PTY \(/dev/ptmx, /dev/pts/N\), ioctl, SIGWINCH, ISIG, and POLLHUP verified
+raw VMIN/VTIME timing \(4 cases, bare Esc, escape sequence\) verified
+IXON console write hold and release verified
+cbreak ISIG SIGINT, ICRNL, and OPOST/ONLCR output verified
+IXON, IXANY, and IXOFF flow control verified
+OXTABS/TAB3 expansion and OPOST column tracking verified
 buffered stdio fopen, fread/fwrite, fgets, ungetc, fseek, and
 setenv/unsetenv and execvp PATH lookup with environ
 ctype, strings, inttypes, limits, assert, strdup, strstr, and

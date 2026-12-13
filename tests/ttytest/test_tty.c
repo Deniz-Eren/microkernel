@@ -26,7 +26,9 @@
 #include <time.h>
 #include <unistd.h>
 
-/* need:: VER_IPC_0006 VER_IPC_0013 */
+/* need:: VER_IPC_0006 VER_IPC_0013 VER_IPC_0019 */
+
+static double elapsed_ms_since(const struct timespec *t0);
 
 static int g_tty_conn = -1;
 
@@ -66,15 +68,41 @@ static int inject_tty_bytes(const char *s, size_t n) {
 typedef struct {
     char buf[64];
     ssize_t nread;
+    double ms;
 } reader_arg_t;
 
 static void *stdin_reader_thread(void *arg) {
     reader_arg_t *ra = (reader_arg_t *)arg;
+    struct timespec t0 = {0};
+    (void)clock_gettime(CLOCK_MONOTONIC, &t0);
     ra->nread = read(STDIN_FILENO, ra->buf, sizeof(ra->buf) - 1u);
     if (ra->nread > 0) {
         ra->buf[ra->nread] = '\0';
     }
+    ra->ms = elapsed_ms_since(&t0);
     return NULL;
+}
+
+typedef struct {
+    const char *buf;
+    size_t len;
+    ssize_t nwrite;
+    double ms;
+} writer_arg_t;
+
+static void *stdout_writer_thread(void *arg) {
+    writer_arg_t *wa = (writer_arg_t *)arg;
+    struct timespec t0 = {0};
+    (void)clock_gettime(CLOCK_MONOTONIC, &t0);
+    wa->nwrite = write(STDOUT_FILENO, wa->buf, wa->len);
+    wa->ms = elapsed_ms_since(&t0);
+    return NULL;
+}
+
+static int sleep_ms(long ms) {
+    struct timespec d = {.tv_sec = ms / 1000L,
+                         .tv_nsec = (ms % 1000L) * 1000000L};
+    return clock_nanosleep(CLOCK_MONOTONIC, 0, &d, NULL);
 }
 
 static int test_isatty_and_termios_basics(int pipe_rfd, struct termios *orig) {
@@ -427,6 +455,633 @@ static int test_pty_and_ioctl(void) {
     return 0;
 }
 
+static double elapsed_ms_since(const struct timespec *t0) {
+    struct timespec t1 = {0};
+    (void)clock_gettime(CLOCK_MONOTONIC, &t1);
+    return ((double)(t1.tv_sec - t0->tv_sec) * 1000.0) +
+           ((double)(t1.tv_nsec - t0->tv_nsec) / 1000000.0);
+}
+
+static int open_pty_pair(int *master_out, int *slave_out) {
+    int master = posix_openpt(O_RDWR | O_NOCTTY | O_CLOEXEC);
+    if (master < 0) {
+        return -1;
+    }
+    if (grantpt(master) != 0 || unlockpt(master) != 0) {
+        (void)close(master);
+        return -1;
+    }
+    char pts_path[32] = {0};
+    if (ptsname_r(master, pts_path, sizeof(pts_path)) != 0) {
+        (void)close(master);
+        return -1;
+    }
+    int slave = open(pts_path, O_RDWR | O_CLOEXEC);
+    if (slave < 0) {
+        (void)close(master);
+        return -1;
+    }
+    *master_out = master;
+    *slave_out = slave;
+    return 0;
+}
+
+static int read_master_expect(int master, const char *want, size_t n) {
+    char buf[64] = {0};
+    size_t got = 0u;
+    while (got < n) {
+        ssize_t r = read(master, buf + got, n - got);
+        if (r <= 0) {
+            return -1;
+        }
+        got += (size_t)r;
+    }
+    return (memcmp(buf, want, n) == 0) ? 0 : -1;
+}
+
+static int test_raw_vmin_vtime_timing(const struct termios *orig) {
+    struct termios t = *orig;
+    t.c_iflag &= ~(unsigned)(INLCR | IGNCR | ICRNL | IXON | IXANY | IXOFF);
+    t.c_oflag &= ~(unsigned)(OPOST | ONLCR);
+    t.c_lflag &= ~(unsigned)(ICANON | ECHO | ISIG | IEXTEN);
+    t.c_cc[VMIN] = 0u;
+    t.c_cc[VTIME] = 2u; /* 2 tenths of a second = 200 ms. */
+    if (tcsetattr(STDIN_FILENO, TCSAFLUSH, &t) != 0) {
+        printf("[FAIL] tcsetattr(raw timing) failed errno=%d\n", errno);
+        return 1;
+    }
+
+    /* Case C (VMIN=0, VTIME>0): the read timer returns 0 after ~200 ms. */
+    (void)tcflush(STDIN_FILENO, TCIFLUSH);
+    char buf[16] = {0};
+    struct timespec t0 = {0};
+    (void)clock_gettime(CLOCK_MONOTONIC, &t0);
+    ssize_t n = read(STDIN_FILENO, buf, sizeof(buf));
+    double ms = elapsed_ms_since(&t0);
+    if (n != 0 || ms < 150.0 || ms > 2000.0) {
+        printf("[FAIL] raw VMIN=0/VTIME=2 timeout n=%ld ms=%.0f\n", (long)n,
+               ms);
+        (void)tcsetattr(STDIN_FILENO, TCSAFLUSH, orig);
+        return 1;
+    }
+
+    /* Case A (VMIN=3, VTIME>0): a bare Esc returns 1 byte after ~200 ms. */
+    t.c_cc[VMIN] = 3u;
+    if (tcsetattr(STDIN_FILENO, TCSAFLUSH, &t) != 0) {
+        printf("[FAIL] tcsetattr(VMIN=3) failed errno=%d\n", errno);
+        (void)tcsetattr(STDIN_FILENO, TCSAFLUSH, orig);
+        return 1;
+    }
+    (void)tcflush(STDIN_FILENO, TCIFLUSH);
+    const char esc = '\x1b';
+    if (inject_tty_bytes(&esc, 1u) != 0) {
+        printf("[FAIL] Esc inject failed\n");
+        (void)tcsetattr(STDIN_FILENO, TCSAFLUSH, orig);
+        return 1;
+    }
+    (void)clock_gettime(CLOCK_MONOTONIC, &t0);
+    n = read(STDIN_FILENO, buf, sizeof(buf));
+    ms = elapsed_ms_since(&t0);
+    if (n != 1 || buf[0] != '\x1b' || ms < 150.0 || ms > 2000.0) {
+        printf("[FAIL] bare Esc n=%ld b=0x%02x ms=%.0f\n", (long)n,
+               (unsigned char)buf[0], ms);
+        (void)tcsetattr(STDIN_FILENO, TCSAFLUSH, orig);
+        return 1;
+    }
+
+    /* Case A: an escape sequence arriving together returns all 3 bytes promptly
+     * without waiting for the inter-byte timer. */
+    (void)tcflush(STDIN_FILENO, TCIFLUSH);
+    const char seq[3] = {'\x1b', '[', 'A'};
+    if (inject_tty_bytes(seq, sizeof(seq)) != 0) {
+        printf("[FAIL] escape sequence inject failed\n");
+        (void)tcsetattr(STDIN_FILENO, TCSAFLUSH, orig);
+        return 1;
+    }
+    (void)clock_gettime(CLOCK_MONOTONIC, &t0);
+    n = read(STDIN_FILENO, buf, sizeof(buf));
+    ms = elapsed_ms_since(&t0);
+    if (n != 3 || memcmp(buf, seq, sizeof(seq)) != 0 || ms >= 150.0) {
+        printf("[FAIL] escape sequence n=%ld ms=%.0f\n", (long)n, ms);
+        (void)tcsetattr(STDIN_FILENO, TCSAFLUSH, orig);
+        return 1;
+    }
+
+    /* Case B (VMIN>0, VTIME=0): raw CR and Ctrl-C pass through literally with
+     * ICRNL and ISIG clear. */
+    t.c_cc[VMIN] = 2u;
+    t.c_cc[VTIME] = 0u;
+    if (tcsetattr(STDIN_FILENO, TCSAFLUSH, &t) != 0) {
+        printf("[FAIL] tcsetattr(VMIN=2) failed errno=%d\n", errno);
+        (void)tcsetattr(STDIN_FILENO, TCSAFLUSH, orig);
+        return 1;
+    }
+    (void)tcflush(STDIN_FILENO, TCIFLUSH);
+    const char raw_in[2] = {'\r', '\x03'};
+    if (inject_tty_bytes(raw_in, sizeof(raw_in)) != 0) {
+        printf("[FAIL] raw passthrough inject failed\n");
+        (void)tcsetattr(STDIN_FILENO, TCSAFLUSH, orig);
+        return 1;
+    }
+    n = read(STDIN_FILENO, buf, sizeof(buf));
+    if (n != 2 || memcmp(buf, raw_in, sizeof(raw_in)) != 0) {
+        printf("[FAIL] raw CR/Ctrl-C passthrough n=%ld\n", (long)n);
+        (void)tcsetattr(STDIN_FILENO, TCSAFLUSH, orig);
+        return 1;
+    }
+
+    /* Case D (VMIN=0, VTIME=0): return 0 immediately with no input. */
+    t.c_cc[VMIN] = 0u;
+    t.c_cc[VTIME] = 0u;
+    if (tcsetattr(STDIN_FILENO, TCSAFLUSH, &t) != 0) {
+        printf("[FAIL] tcsetattr(case D) failed errno=%d\n", errno);
+        (void)tcsetattr(STDIN_FILENO, TCSAFLUSH, orig);
+        return 1;
+    }
+    (void)tcflush(STDIN_FILENO, TCIFLUSH);
+    (void)clock_gettime(CLOCK_MONOTONIC, &t0);
+    n = read(STDIN_FILENO, buf, sizeof(buf));
+    ms = elapsed_ms_since(&t0);
+    if (n != 0 || ms >= 150.0) {
+        printf("[FAIL] case D immediate read n=%ld ms=%.0f\n", (long)n, ms);
+        (void)tcsetattr(STDIN_FILENO, TCSAFLUSH, orig);
+        return 1;
+    }
+
+    /* Case A timer reset (XBD 11.1.7): bytes arriving in gaps shorter than
+     * VTIME keep the inter-byte timer alive, so all VMIN bytes return together
+     * instead of a partial read at the first expiry. */
+    t.c_cc[VMIN] = 3u;
+    t.c_cc[VTIME] = 4u; /* 400 ms inter-byte timer. */
+    if (tcsetattr(STDIN_FILENO, TCSAFLUSH, &t) != 0) {
+        printf("[FAIL] tcsetattr(timer reset) failed errno=%d\n", errno);
+        (void)tcsetattr(STDIN_FILENO, TCSAFLUSH, orig);
+        return 1;
+    }
+    (void)tcflush(STDIN_FILENO, TCIFLUSH);
+    reader_arg_t ra = {0};
+    pthread_t th;
+    if (pthread_create(&th, NULL, stdin_reader_thread, &ra) != 0) {
+        printf("[FAIL] pthread_create timer-reset reader failed\n");
+        (void)tcsetattr(STDIN_FILENO, TCSAFLUSH, orig);
+        return 1;
+    }
+    (void)sleep_ms(50);
+    (void)inject_tty_bytes(&esc, 1u);
+    (void)sleep_ms(250);
+    (void)inject_tty_bytes(&seq[1], 1u); /* '[' */
+    (void)sleep_ms(250);
+    (void)inject_tty_bytes(&seq[2], 1u); /* 'A' */
+    if (pthread_join(th, NULL) != 0 || ra.nread != 3 ||
+        memcmp(ra.buf, seq, 3u) != 0 || ra.ms < 300.0 || ra.ms > 2500.0) {
+        printf("[FAIL] gapped escape n=%ld ms=%.0f buf='%.*s'\n",
+               (long)ra.nread, ra.ms, (int)ra.nread, ra.buf);
+        (void)tcsetattr(STDIN_FILENO, TCSAFLUSH, orig);
+        return 1;
+    }
+
+    /* A reader parked before VTIME was enabled must evaluate its deadline after
+     * a tcsetattr turns on the read timer (case C timeout). */
+    t.c_cc[VMIN] = 1u;
+    t.c_cc[VTIME] = 0u;
+    if (tcsetattr(STDIN_FILENO, TCSAFLUSH, &t) != 0) {
+        printf("[FAIL] tcsetattr(case B park) failed errno=%d\n", errno);
+        (void)tcsetattr(STDIN_FILENO, TCSAFLUSH, orig);
+        return 1;
+    }
+    (void)tcflush(STDIN_FILENO, TCIFLUSH);
+    reader_arg_t rb = {0};
+    if (pthread_create(&th, NULL, stdin_reader_thread, &rb) != 0) {
+        printf("[FAIL] pthread_create setattr reader failed\n");
+        (void)tcsetattr(STDIN_FILENO, TCSAFLUSH, orig);
+        return 1;
+    }
+    (void)sleep_ms(50);
+    t.c_cc[VMIN] = 0u;
+    t.c_cc[VTIME] = 2u;
+    if (tcsetattr(STDIN_FILENO, TCSANOW, &t) != 0) {
+        printf("[FAIL] tcsetattr(enable VTIME) failed errno=%d\n", errno);
+        (void)tcsetattr(STDIN_FILENO, TCSAFLUSH, orig);
+        return 1;
+    }
+    if (pthread_join(th, NULL) != 0 || rb.nread != 0 || rb.ms < 150.0 ||
+        rb.ms > 2500.0) {
+        printf("[FAIL] parked reader VTIME enable n=%ld ms=%.0f\n",
+               (long)rb.nread, rb.ms);
+        (void)tcsetattr(STDIN_FILENO, TCSAFLUSH, orig);
+        return 1;
+    }
+
+    (void)tcsetattr(STDIN_FILENO, TCSAFLUSH, orig);
+    printf("[OK] raw VMIN/VTIME timing (4 cases, bare Esc, escape sequence) "
+           "verified\n");
+    return 0;
+}
+
+static int test_ixon_console_write_hold(const struct termios *orig) {
+    /* A console write parks while IXON output is suspended and flushes with its
+     * data intact when Ctrl-Q resumes output. */
+    struct termios t = *orig;
+    t.c_lflag &= ~(unsigned)(ICANON | ECHO);
+    t.c_iflag |= IXON;
+    t.c_cc[VMIN] = 1u;
+    t.c_cc[VTIME] = 0u;
+    if (tcsetattr(STDIN_FILENO, TCSAFLUSH, &t) != 0) {
+        printf("[FAIL] tcsetattr(console hold) failed errno=%d\n", errno);
+        return 1;
+    }
+    (void)tcflush(STDIN_FILENO, TCIFLUSH);
+    const char ctrl_s = '\x13';
+    const char ctrl_q = '\x11';
+    if (inject_tty_bytes(&ctrl_s, 1u) != 0) {
+        printf("[FAIL] console Ctrl-S inject failed\n");
+        (void)tcsetattr(STDIN_FILENO, TCSAFLUSH, orig);
+        return 1;
+    }
+    writer_arg_t wa = {.buf = "XY", .len = 2u, .nwrite = 0, .ms = 0.0};
+    pthread_t th;
+    if (pthread_create(&th, NULL, stdout_writer_thread, &wa) != 0) {
+        printf("[FAIL] pthread_create console writer failed\n");
+        (void)tcsetattr(STDIN_FILENO, TCSAFLUSH, orig);
+        return 1;
+    }
+    (void)sleep_ms(150);
+    if (inject_tty_bytes(&ctrl_q, 1u) != 0) {
+        printf("[FAIL] console Ctrl-Q inject failed\n");
+        (void)pthread_join(th, NULL);
+        (void)tcsetattr(STDIN_FILENO, TCSAFLUSH, orig);
+        return 1;
+    }
+    int failed = 0;
+    if (pthread_join(th, NULL) != 0 || wa.nwrite != 2 || wa.ms < 100.0 ||
+        wa.ms > 2500.0) {
+        printf("[FAIL] console write hold n=%ld ms=%.0f\n", (long)wa.nwrite,
+               wa.ms);
+        failed = 1;
+    }
+    (void)tcsetattr(STDIN_FILENO, TCSAFLUSH, orig);
+    if (failed) {
+        return 1;
+    }
+    printf("[OK] IXON console write hold and release verified\n");
+    return 0;
+}
+
+static volatile sig_atomic_t g_cbreak_sigint;
+
+static void on_cbreak_sigint(int sig) {
+    (void)sig;
+    g_cbreak_sigint = 1;
+}
+
+static int test_cbreak_isig_icrnl_onlcr(const struct termios *orig) {
+    /* Console cbreak: ICANON off with ISIG and ICRNL on maps CR to NL. */
+    struct termios t = *orig;
+    t.c_lflag &= ~(unsigned)(ICANON | ECHO);
+    t.c_iflag |= ICRNL;
+    t.c_cc[VMIN] = 1u;
+    t.c_cc[VTIME] = 0u;
+    if (tcsetattr(STDIN_FILENO, TCSAFLUSH, &t) != 0) {
+        printf("[FAIL] tcsetattr(cbreak) failed errno=%d\n", errno);
+        return 1;
+    }
+    (void)tcflush(STDIN_FILENO, TCIFLUSH);
+    const char cr = '\r';
+    if (inject_tty_bytes(&cr, 1u) != 0) {
+        printf("[FAIL] cbreak CR inject failed\n");
+        (void)tcsetattr(STDIN_FILENO, TCSAFLUSH, orig);
+        return 1;
+    }
+    char b = 0;
+    if (read(STDIN_FILENO, &b, 1u) != 1 || b != '\n') {
+        printf("[FAIL] cbreak ICRNL expected NL got 0x%02x\n",
+               (unsigned char)b);
+        (void)tcsetattr(STDIN_FILENO, TCSAFLUSH, orig);
+        return 1;
+    }
+    (void)tcsetattr(STDIN_FILENO, TCSAFLUSH, orig);
+
+    /* PTY slave output with OPOST and ONLCR maps NL to CR-NL. */
+    int master = -1;
+    int slave = -1;
+    if (open_pty_pair(&master, &slave) != 0) {
+        printf("[FAIL] PTY open for OPOST/ONLCR failed\n");
+        return 1;
+    }
+    struct termios pt = {0};
+    if (tcgetattr(slave, &pt) != 0) {
+        printf("[FAIL] PTY tcgetattr for OPOST/ONLCR failed\n");
+        (void)close(slave);
+        (void)close(master);
+        return 1;
+    }
+    pt.c_lflag &= ~(unsigned)(ICANON | ECHO);
+    pt.c_iflag &= ~(unsigned)(ICRNL | IXON | IXOFF);
+    pt.c_oflag |= (unsigned)(OPOST | ONLCR);
+    pt.c_cc[VMIN] = 1u;
+    pt.c_cc[VTIME] = 0u;
+    if (tcsetattr(slave, TCSANOW, &pt) != 0 || write(slave, "a\nb", 3u) != 3 ||
+        read_master_expect(master, "a\r\nb", 4u) != 0) {
+        printf("[FAIL] OPOST/ONLCR slave output mismatch\n");
+        (void)close(slave);
+        (void)close(master);
+        return 1;
+    }
+    (void)close(slave);
+    (void)close(master);
+
+    /* PTY cbreak child: ISIG set turns Ctrl-C into SIGINT. */
+    if (open_pty_pair(&master, &slave) != 0) {
+        printf("[FAIL] PTY open for cbreak ISIG failed\n");
+        return 1;
+    }
+    pid_t pid = fork();
+    if (pid < 0) {
+        printf("[FAIL] cbreak fork failed\n");
+        (void)close(slave);
+        (void)close(master);
+        return 1;
+    }
+    if (pid == 0) {
+        (void)close(master);
+        (void)setsid();
+        (void)ioctl(slave, TIOCSCTTY, 0);
+        struct termios ct = {0};
+        if (tcgetattr(slave, &ct) != 0) {
+            _exit(3);
+        }
+        ct.c_lflag &= ~(unsigned)(ICANON | ECHO);
+        ct.c_lflag |= ISIG;
+        ct.c_iflag |= ICRNL;
+        ct.c_oflag |= (unsigned)(OPOST | ONLCR);
+        ct.c_cc[VMIN] = 1u;
+        ct.c_cc[VTIME] = 0u;
+        if (tcsetattr(slave, TCSANOW, &ct) != 0) {
+            _exit(3);
+        }
+        struct sigaction sa = {0};
+        sa.sa_handler = on_cbreak_sigint;
+        (void)sigaction(SIGINT, &sa, NULL);
+        g_cbreak_sigint = 0;
+        (void)write(slave, "R", 1u);
+        for (int i = 0; i < 200 && g_cbreak_sigint == 0; i++) {
+            struct timespec d = {.tv_sec = 0, .tv_nsec = 10000000L};
+            (void)clock_nanosleep(CLOCK_MONOTONIC, 0, &d, NULL);
+        }
+        if (g_cbreak_sigint == 0) {
+            _exit(2);
+        }
+        (void)write(slave, "G", 1u);
+        _exit(0);
+    }
+    (void)close(slave);
+    int wst = 0;
+    int failed = 0;
+    char rdy = 0;
+    if (read(master, &rdy, 1u) != 1 || rdy != 'R') {
+        printf("[FAIL] cbreak child ready byte failed\n");
+        failed = 1;
+    }
+    if (!failed) {
+        const char ctrl_c = '\x03';
+        if (write(master, &ctrl_c, 1u) != 1) {
+            printf("[FAIL] cbreak Ctrl-C write failed\n");
+            failed = 1;
+        }
+    }
+    if (!failed && (waitpid(pid, &wst, 0) != pid || !WIFEXITED(wst) ||
+                    WEXITSTATUS(wst) != 0)) {
+        printf("[FAIL] cbreak ISIG child status=0x%x\n", wst);
+        failed = 1;
+    }
+    if (!failed && read_master_expect(master, "G", 1u) != 0) {
+        printf("[FAIL] cbreak child post-signal write mismatch\n");
+        failed = 1;
+    }
+    (void)close(master);
+    if (failed) {
+        (void)kill(pid, SIGKILL);
+        (void)waitpid(pid, NULL, 0);
+        return 1;
+    }
+    printf("[OK] cbreak ISIG SIGINT, ICRNL, and OPOST/ONLCR output verified\n");
+    return 0;
+}
+
+static int test_ixon_ixany_ixoff_pty(void) {
+    int master = -1;
+    int slave = -1;
+    if (open_pty_pair(&master, &slave) != 0) {
+        printf("[FAIL] PTY open for flow control failed\n");
+        return 1;
+    }
+    struct termios t = {0};
+    int nb = 1;
+    if (tcgetattr(slave, &t) != 0) {
+        printf("[FAIL] PTY tcgetattr for flow control failed\n");
+        (void)close(slave);
+        (void)close(master);
+        return 1;
+    }
+    t.c_iflag = IXON;
+    t.c_oflag = 0u;
+    t.c_lflag &= ~(unsigned)(ICANON | ECHO);
+    t.c_cc[VMIN] = 1u;
+    t.c_cc[VTIME] = 0u;
+    if (tcsetattr(slave, TCSANOW, &t) != 0 || ioctl(slave, FIONBIO, &nb) != 0) {
+        printf("[FAIL] PTY flow control setup failed errno=%d\n", errno);
+        (void)close(slave);
+        (void)close(master);
+        return 1;
+    }
+
+    /* Ctrl-S suspends slave output; Ctrl-Q releases it. Neither control byte
+     * reaches the slave reader. */
+    const char ctrl_s = '\x13';
+    const char ctrl_q = '\x11';
+    int failed = 0;
+    if (write(master, &ctrl_s, 1u) != 1) {
+        printf("[FAIL] Ctrl-S write failed\n");
+        failed = 1;
+    }
+    errno = 0;
+    if (!failed && (write(slave, "ABC", 3u) != -1 || errno != EAGAIN)) {
+        printf("[FAIL] Ctrl-S did not suspend slave output (errno=%d)\n",
+               errno);
+        failed = 1;
+    }
+    if (!failed && write(master, &ctrl_q, 1u) != 1) {
+        printf("[FAIL] Ctrl-Q write failed\n");
+        failed = 1;
+    }
+    if (!failed && (write(slave, "ABC", 3u) != 3 ||
+                    read_master_expect(master, "ABC", 3u) != 0)) {
+        printf("[FAIL] Ctrl-Q did not release slave output\n");
+        failed = 1;
+    }
+    errno = 0;
+    char pb = 0;
+    if (!failed && (read(slave, &pb, 1u) != -1 || errno != EAGAIN)) {
+        printf("[FAIL] flow control byte leaked to slave reader\n");
+        failed = 1;
+    }
+
+    /* IXANY: any input character restarts output and is consumed. */
+    if (!failed && tcgetattr(slave, &t) != 0) {
+        printf("[FAIL] IXANY tcgetattr failed\n");
+        failed = 1;
+    }
+    if (!failed) {
+        t.c_iflag |= IXANY;
+        if (tcsetattr(slave, TCSANOW, &t) != 0 ||
+            write(master, &ctrl_s, 1u) != 1) {
+            printf("[FAIL] IXANY setup failed\n");
+            failed = 1;
+        }
+    }
+    errno = 0;
+    if (!failed && (write(slave, "D", 1u) != -1 || errno != EAGAIN)) {
+        printf("[FAIL] IXANY Ctrl-S did not suspend output\n");
+        failed = 1;
+    }
+    if (!failed) {
+        const char x = 'x';
+        if (write(master, &x, 1u) != 1 || write(slave, "D", 1u) != 1 ||
+            read_master_expect(master, "D", 1u) != 0) {
+            printf("[FAIL] IXANY restart failed\n");
+            failed = 1;
+        }
+    }
+    errno = 0;
+    if (!failed && (read(slave, &pb, 1u) != 1 || pb != 'x')) {
+        printf("[FAIL] IXANY restart char not delivered to slave reader\n");
+        failed = 1;
+    }
+
+    /* IXOFF: the server sends VSTOP above the input high water mark and VSTART
+     * once the queue drains to the low water mark. */
+    if (!failed && tcgetattr(slave, &t) != 0) {
+        printf("[FAIL] IXOFF tcgetattr failed\n");
+        failed = 1;
+    }
+    if (!failed) {
+        t.c_iflag = IXOFF;
+        if (tcsetattr(slave, TCSANOW, &t) != 0) {
+            printf("[FAIL] IXOFF setup failed\n");
+            failed = 1;
+        }
+    }
+    if (!failed) {
+        char blob[1200];
+        memset(blob, 'A', sizeof(blob));
+        if (write(master, blob, sizeof(blob)) != (ssize_t)sizeof(blob)) {
+            printf("[FAIL] IXOFF fill write failed\n");
+            failed = 1;
+        }
+    }
+    char fc = 0;
+    if (!failed && (read(master, &fc, 1u) != 1 || fc != '\x13')) {
+        printf("[FAIL] IXOFF VSTOP missing (got 0x%02x)\n", (unsigned char)fc);
+        failed = 1;
+    }
+    if (!failed) {
+        char db[512];
+        for (;;) {
+            ssize_t r = read(slave, db, sizeof(db));
+            if (r < 0 && errno == EAGAIN) {
+                break;
+            }
+            if (r <= 0) {
+                printf("[FAIL] IXOFF drain read r=%ld errno=%d\n", (long)r,
+                       errno);
+                failed = 1;
+                break;
+            }
+        }
+    }
+    if (!failed && (read(master, &fc, 1u) != 1 || fc != '\x11')) {
+        printf("[FAIL] IXOFF VSTART missing (got 0x%02x)\n", (unsigned char)fc);
+        failed = 1;
+    }
+
+    (void)close(slave);
+    (void)close(master);
+    if (failed) {
+        return 1;
+    }
+    printf("[OK] IXON, IXANY, and IXOFF flow control verified\n");
+    return 0;
+}
+
+static int test_oxtabs_tabs_pty(void) {
+    int master = -1;
+    int slave = -1;
+    if (open_pty_pair(&master, &slave) != 0) {
+        printf("[FAIL] PTY open for OXTABS failed\n");
+        return 1;
+    }
+    struct termios t = {0};
+    if (tcgetattr(slave, &t) != 0) {
+        printf("[FAIL] PTY tcgetattr for OXTABS failed\n");
+        (void)close(slave);
+        (void)close(master);
+        return 1;
+    }
+    t.c_iflag &= ~(unsigned)(ICRNL | INLCR | IGNCR | IXON | IXOFF);
+    t.c_lflag &= ~(unsigned)(ICANON | ECHO);
+    t.c_oflag = (t.c_oflag & ~(unsigned)TABDLY) | (unsigned)(OPOST | TAB3);
+    t.c_oflag &= ~(unsigned)ONLCR;
+    t.c_cc[VMIN] = 1u;
+    t.c_cc[VTIME] = 0u;
+    if (tcsetattr(slave, TCSANOW, &t) != 0) {
+        printf("[FAIL] OXTABS setup failed errno=%d\n", errno);
+        (void)close(slave);
+        (void)close(master);
+        return 1;
+    }
+
+    int failed = 0;
+    if (write(slave, "\tab", 3u) != 3 ||
+        read_master_expect(master, "        ab", 10u) != 0) {
+        printf("[FAIL] OXTABS tab at column 0 mismatch\n");
+        failed = 1;
+    }
+    /* The column persists across writes: step 1 ended at column 10, so this tab
+     * expands to 5 spaces and the NL resets the column to 0. */
+    if (!failed && (write(slave, "x\ty\n", 4u) != 4 ||
+                    read_master_expect(master, "x     y\n", 8u) != 0)) {
+        printf("[FAIL] OXTABS tab mid-line or NL column reset mismatch\n");
+        failed = 1;
+    }
+    if (!failed && (write(slave, "abc\rX\t", 6u) != 6 ||
+                    read_master_expect(master, "abc\rX       ", 12u) != 0)) {
+        printf("[FAIL] OXTABS CR column reset mismatch\n");
+        failed = 1;
+    }
+    if (!failed && (write(slave, "ab\b\t", 4u) != 4 ||
+                    read_master_expect(master, "ab\b       ", 10u) != 0)) {
+        printf("[FAIL] OXTABS backspace column decrement mismatch\n");
+        failed = 1;
+    }
+    if (!failed) {
+        t.c_oflag = 0u;
+        if (tcsetattr(slave, TCSANOW, &t) != 0 ||
+            write(slave, "\tZ", 2u) != 2 ||
+            read_master_expect(master, "\tZ", 2u) != 0) {
+            printf("[FAIL] raw tab changed with OPOST clear\n");
+            failed = 1;
+        }
+    }
+
+    (void)close(slave);
+    (void)close(master);
+    if (failed) {
+        return 1;
+    }
+    printf("[OK] OXTABS/TAB3 expansion and OPOST column tracking verified\n");
+    return 0;
+}
+
 int main(void) {
     int pfd[2] = {-1, -1};
     if (pipe2(pfd, O_CLOEXEC) != 0) {
@@ -443,6 +1098,21 @@ int main(void) {
     }
     if (rc == 0) {
         rc = test_pty_and_ioctl();
+    }
+    if (rc == 0) {
+        rc = test_raw_vmin_vtime_timing(&orig);
+    }
+    if (rc == 0) {
+        rc = test_ixon_console_write_hold(&orig);
+    }
+    if (rc == 0) {
+        rc = test_cbreak_isig_icrnl_onlcr(&orig);
+    }
+    if (rc == 0) {
+        rc = test_ixon_ixany_ixoff_pty();
+    }
+    if (rc == 0) {
+        rc = test_oxtabs_tabs_pty();
     }
     close(pfd[0]);
     close(pfd[1]);

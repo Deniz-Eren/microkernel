@@ -2150,20 +2150,6 @@ Update `docs/manual/utilities/zcat.md` and `docs/manual/utilities/index.md`
 using the standard manual template.
 ```
 
-### TSK_0236 — Harden the ttyserv line discipline for raw-mode timing
-
-```{task} Harden the ttyserv line discipline for raw-mode timing
-:id: TSK_0236
-:status: open
-:traces: ADR_0060, BDR_0003, SYS_IPC_0001
-
-Enforce `VTIME` in raw-mode reads in ttyserv so a standalone `Esc` returns
-within the configured timeout. Implement `IXON`, `IXOFF`, and `OXTABS` in the
-byte path. Verify `ISIG`, `OPOST`, `ICRNL`, and `ONLCR` in raw and cbreak modes.
-Add a CTest case that reads a bare `Esc` in raw mode. Then read an escape
-sequence and check the returned byte counts.
-```
-
 ### TSK_0239 — Ship a terminfo database and propagate $TERM over SSH
 
 ```{task} Ship a terminfo database and propagate $TERM over SSH

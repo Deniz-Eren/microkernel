@@ -214,6 +214,12 @@ EXPECTATIONS = (
     r"\[OK\] raw mode and multi-server ppoll \(TTY \+ pipe\) verified",
     r"\[OK\] Ring 3 PTY \(/dev/ptmx, /dev/pts/N\), ioctl, SIGWINCH, ISIG, "
     r"and POLLHUP verified",
+    r"\[OK\] raw VMIN/VTIME timing \(4 cases, bare Esc, escape sequence\) "
+    r"verified",
+    r"\[OK\] IXON console write hold and release verified",
+    r"\[OK\] cbreak ISIG SIGINT, ICRNL, and OPOST/ONLCR output verified",
+    r"\[OK\] IXON, IXANY, and IXOFF flow control verified",
+    r"\[OK\] OXTABS/TAB3 expansion and OPOST column tracking verified",
     r"\[OK\] buffered stdio fopen, fread/fwrite, fgets, ungetc, fseek, and "
     r"fdopen verified",
     r"\[OK\] setenv/unsetenv and execvp PATH lookup with environ "

@@ -21,6 +21,20 @@ initial IDs or links.
 :columns: id; title; status; traces as "Traces to"; traces_back as "Traced by"
 ```
 
+### TSK_0236 — Harden the ttyserv line discipline for raw-mode timing
+
+```{task} Harden the ttyserv line discipline for raw-mode timing
+:id: TSK_0236
+:status: done
+:traces: ADR_0060, BDR_0003, SYS_IPC_0001
+
+Enforce `VTIME` in raw-mode reads in ttyserv so a standalone `Esc` returns
+within the configured timeout. Implement `IXON`, `IXOFF`, and `OXTABS` in the
+byte path. Verify `ISIG`, `OPOST`, `ICRNL`, and `ONLCR` in raw and cbreak modes.
+Add a CTest case that reads a bare `Esc` in raw mode. Then read an escape
+sequence and check the returned byte counts.
+```
+
 ### TSK_0238 — Add wcwidth and wcswidth to libc for UTF-8 width
 
 ```{task} Add wcwidth and wcswidth to libc for UTF-8 width
