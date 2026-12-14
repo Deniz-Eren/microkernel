@@ -2216,3 +2216,241 @@ SIGHUP fires when the PTY master closes. Verify that a tmux pane stays alive
 after detach. Add a CTest case that starts a tmux session and reads the pane
 output.
 ```
+
+### TSK_0278 — Harden formal soundness, coverage, halt, and hygiene
+
+```{task} Harden formal soundness, coverage gates, halt semantics, and hygiene
+:id: TSK_0278
+:status: open
+:traces: RDM_0014, WDR_0017, ADR_0063, ADR_0065, COMP_DOCS_0005,
+  COMP_DOCS_0006, COMP_BOOT_0011, VER_DOCS_0010, VER_BOOT_0013, VER_BOOT_0015
+
+Close the soundness, coverage-dashboard, halt-semantics, and exporter loopholes
+in the Lean 4 formal pipeline ({need}`WDR_0017`, {need}`ADR_0063`,
+{need}`ADR_0065`). Replace manual assurance checks with fail-closed automated
+gates. Reviewers then do not audit proofs for hidden axioms, unproved functions,
+or silent fallback vectors.
+
+1. **Automated axiom allowlist:** Extend `formal/ExportCoverage.lean` to call
+   `Lean.collectAxioms` on every exported theorem in `Design.*Proof` and
+   `Design.*IRProof`. Emit a `theorem_axioms` map in
+   `build/formal/coverage-lean.json`. Update `tools/formal/check_formal.py`
+   (`formal.coverage`) to reject any axiom outside `propext`,
+   `Classical.choice`, and `Quot.sound`. Reject `sorryAx`, `Lean.ofReduceBool`,
+   `Lean.trustCompiler`, and custom axioms across all transitive imports,
+   including generated `build/formal/lake-ws/Extracted/` modules.
+2. **Fail-closed IR coverage and theorem shape:** Update `formal.coverage` in
+   `tools/formal/check_formal.py` to fail when any `extracted_functions` entry
+   is absent from `ir_proved_extracted_functions`. Tighten
+   `formal/ExportCoverage.lean` to require a real equivalence or refinement
+   conclusion. Each counted theorem must link an `Extracted.*` symbol with a
+   `Design.*Model` or `Design.*Spec` symbol, never a self-equality.
+3. **Explicit `wfi` halt event:** Add a terminal `.haltWfi` constructor to
+   `Common.MemEvent` in `formal/Common/MemEvent.lean`. Emit `.haltWfi` in
+   `tools/llvm-lean/llvm_lean.cpp` when `isCanonicalWfiHaltBlock` matches the
+   second basic block. Require `.haltWfi` in `WatchdogModel.rebootNow`,
+   `WatchdogSpec.specValidRebootTrace`, `WatchdogProof.lean`, and
+   `WatchdogIRProof.lean`. Confirm that removing `for (;;) { wfi; }` from
+   `kernel/arch/arm64/watchdog.c` breaks `WatchdogIRProof`.
+4. **Non-vacuity witness theorems:** Add a witness theorem in
+   `formal/Design/Kernel/Arch/Arm64/WatchdogProof.lean` proving `∃ initRstc,
+   validRstcReadback initRstc ∧ initRstc = 0x20#32`. Link this witness to
+   `ARM64_WATCHDOG_LEAN_INIT_RSTC` (`0x20`) observed in
+   `tests/kernel/arch/arm64/test_watchdog_lean.c`. Update
+   `formal/ExportCoverage.lean` so witness theorems do not remove
+   `validRstcReadback` from `assumed_canonical_predicates` (keep
+   `tests/formal/test_check_formal.py` green or add a dedicated witness field).
+   Document witness theorems as a standard per-module requirement for every
+   assumed precondition.
+5. **Exporter, lifter, and spec hygiene:** Change `WatchdogModel.kickObservable`
+   to return `Option` or `Except`, and exit non-zero in
+   `WatchdogExportVectors.lean` on unexpected trace shapes instead of emitting
+   `0#32`. Read `config/PROJECT_VERSION` for `current_version` and the matching
+   `versions` key in `Common.renderNeedsJson` (`formal/Common/Trace.lean`,
+   `formal/ExportNeeds.lean`), keeping `created` constant for reproducible
+   `copy_if_different` builds. Emit a generated `Extracted/*.lean` header
+   comment explaining the trailing `r0, r1, ...` volatile-read parameters.
+   Document the `+0x1000` counter-decrement window in the generated
+   `watchdog_vectors.h` header comment. Refactor
+   `WatchdogSpec.specValidKickTrace` to assert register properties instead of
+   copying the exact `expectedRstc` formula from `WatchdogModel.kick`.
+
+Add falsifiable unit tests in `tests/formal/test_check_formal.py` for axiom
+rejection, unproved extracted functions, and tautology rejection. Update
+`docs/00-overview/formal-verification.md` and
+`docs/60-verification/formal-verification.md`.
+```
+
+### TSK_0279 — Enforce compilation parity between formal IR and kernel objects
+
+```{task} Enforce compilation parity between formal IR lifts and kernel objects
+:id: TSK_0279
+:status: open
+:traces: RDM_0014, WDR_0017, ADR_0063, ADR_0066, COMP_DOCS_0005,
+  COMP_DOCS_0006, COMP_BOOT_0011
+
+Eliminate the compilation-flag divergence between
+`formal/cmake/FormalHelpers.cmake` and the shipped Ring 0 kernel build in
+`cmake/KernelTargets.cmake` and `cmake/arch/arm64.cmake` ({need}`ADR_0063`,
+{need}`ADR_0066`). Today `FormalHelpers.cmake` hand-duplicates `-O3 -DNDEBUG`
+flags and omits `-DMICROKERNEL_ARCH`, `-DMICROKERNEL_CONSOLE_BACKEND`,
+`-DARCH_ELF_MACHINE`, sysroot includes, and active `CMAKE_BUILD_TYPE` flags. The
+aim is to prove the exact compiled IR that ships inside `kernel.elf` and
+`kernel-test.elf`.
+
+Account for the existing build-order dependency in `scripts/build-agent.sh`,
+where `build/formal` runs before `build/arm64` because
+`tests/kernel/arch/arm64/test_watchdog.c` and `test_watchdog_lean.c` include
+headers from `build/formal/vectors/`. Do not break that dependency or downgrade
+IR lifting to `-O1` while shipping `-O3`.
+
+1. **Single source of truth for flags:** Extract shared Ring 0 architecture
+   compile flags and include paths into one CMake helper consumed by
+   `cmake/KernelTargets.cmake`, `cmake/arch/arm64.cmake`, and
+   `formal/cmake/FormalHelpers.cmake`. Remove duplicated flag lists from
+   `FormalHelpers.cmake`.
+2. **Unify the proven and shipped artifact:** Implement one cycle-free build
+   pipeline. Option A compiles each verified C file to LLVM bitcode (`.bc`) once
+   with the shared flags. It then lifts that `.bc` in `formal/` and lowers the
+   same `.bc` to `.o` inside `kernel_objs` (`kernel/CMakeLists.txt`). Option B
+   splits `build/formal` into a pre-arch `formal-vectors` target and a post-arch
+   `formal-ir` target lifting `build/<arch>` bitcode. Record an `ADR_` if
+   `scripts/build-agent.sh` or `scripts/env.sh` build stages change.
+3. **Automated parity CTest (`formal.flags_parity`):** Add a check in
+   `tools/formal/check_formal.py` wired into CTest that inspects
+   `build/<arch>/compile_commands.json` (or the shared bitcode rule) for every
+   registered lift in `formal-meta.json`. Fail when any macro, include path,
+   target triple, or optimization flag diverges between lifted IR and the
+   production object.
+
+Add unit tests in `tests/formal/test_check_formal.py` confirming flag drift
+fails `formal.flags_parity`. Update `docs/00-overview/codebase-map.md`,
+`docs/00-overview/formal-verification.md`, and
+`docs/60-verification/formal-verification.md`.
+```
+
+### TSK_0280 — Add positive semantics and determinism tests for llvm-lean
+
+```{task} Add positive semantics and determinism tests for tools/llvm-lean
+:id: TSK_0280
+:status: open
+:traces: RDM_0014, WDR_0017, ADR_0063, COMP_DOCS_0006, VER_DOCS_0010,
+  VER_DOCS_0011
+
+Close the largest unverified TCB gap in `tools/llvm-lean/llvm_lean.cpp`
+({need}`ADR_0063`). Today `formal.llvm_lean_fail_closed` checks only that
+unsupported LLVM IR fails closed, while positive opcode semantics rely on manual
+audit. The aim is to test every supported translation against an independent
+execution oracle and pin subtle Lean bitvector mappings with proofs.
+
+1. **Positive differential semantics CTest (`formal.llvm_lean_semantics`):** Add
+   a test suite in `tools/formal/check_formal.py` and `formal/CMakeLists.txt`
+   across widths `i8`, `i16`, `i32`, and `i64`. Cover `add`, `sub`, `mul`,
+   `and`, `or`, `xor`, `shl`, `lshr`, and `ashr` with wrap-around and signed
+   edge cases. Cover `zext`, `trunc`, `sext`, `select`, and all ten `icmp`
+   predicates (`eq`, `ne`, `ult`, `ule`, `ugt`, `uge`, `slt`, `sle`, `sgt`,
+   `sge`). Cover volatile `i32` `load` and `store` through 64-bit `inttoptr`,
+   all three barriers (`dsb sy`, `dsb ishst`, `isb`), and `wfi` halt blocks.
+2. **Independent execution oracle:** Compile each pure bitvector, cast, `icmp`,
+   and `select` `.ll` snippet into a thin host test harness. Avoid cross-target
+   `lli` errors on `aarch64` inline assembly. Compare host outputs against Lean
+   `#eval` of the lifted `Extracted` function on nominal, boundary, and wrap
+   inputs. For volatile MMIO and barrier cases, assert the exact lifted
+   `Common.MemEvent` trace.
+3. **Lifter determinism check:** Add a check in `tools/formal/check_formal.py`
+   that re-runs `llvm-lean` on each registered `.ll` file into a temp path.
+   Assert byte-for-byte equality with
+   `build/formal/lake-ws/Extracted/**/*.lean`.
+4. **Lean semantic pinning theorems:** Add `formal/Common/LLVMSemantics.lean`
+   with kernel-checked unit theorems against `toNat` and `toInt` LLVM LangRef
+   rules. Pin `BitVec.sshiftRight'`, `<<<`, `>>>`, `decide (a < b)`, `decide (a
+   ≤ b)`, `BitVec.slt`, `BitVec.sle`, and `!=`. Also pin `BitVec.signExtend`,
+   `BitVec.zeroExtend`, and `BitVec.truncate`.
+5. **Audit-surface cleanup:** Where it improves clarity without weakening error
+   messages, replace repetitive opcode switch branches in
+   `tools/llvm-lean/llvm_lean.cpp` with declarative lookup tables.
+
+Add unit tests in `tests/formal/test_check_formal.py` and update
+`docs/00-overview/formal-verification.md` and
+`docs/60-verification/formal-verification.md`.
+```
+
+### TSK_0281 — Add automated IR-proof and QEMU vector mutation testing
+
+```{task} Add automated IR-proof and QEMU vector mutation testing
+:id: TSK_0281
+:status: open
+:traces: RDM_0014, WDR_0017, ADR_0063, COMP_DOCS_0005, VER_BOOT_0014,
+  VER_BOOT_0015
+
+Automate falsifiability checks for formally verified C sources and Lean
+differential test vectors ({need}`WDR_0017`, {need}`ADR_0063`). Today reviewers
+must verify manually that C defects break either `IRProof` or QEMU assertions.
+The aim is to fail the build if any cataloged defect survives undetected.
+
+1. **Fast IR-proof mutation CTest (`formal.mutation`):** Add a mutation runner
+   in `tools/formal/` registered in `formal/CMakeLists.txt`. Apply single-defect
+   mutations to temporary copies of verified C files under `build/formal/`
+   without editing tracked sources. On `kernel/arch/arm64/watchdog.c`, mutate
+   `PM_PASSWORD`, swap `|` and `&`, change `0xFFFFFFCF` to `0xFFFFFFDF`, and
+   remove `dsb sy`. Also swap `PM_WDOG` and `PM_RSTC` write order, break the
+   timeout clamp by one, and remove the `wfi` halt loop. Run `clang -emit-llvm`,
+   `llvm-lean`, and `lake build` on each mutant and assert failure.
+2. **Targeted QEMU vector mutation check:** Add a fast targeted workflow such as
+   `./scripts/env.sh --arch arm64 formal-mutate-qemu` or an opt-in CTest label
+   `mutation-qemu`. Build and boot only `kernel-test.elf` with `test_watchdog.c`
+   to avoid the full userland boot suite. Record which mutants QEMU register
+   readback kills (`PM_PASSWORD`, `WRCFG` mask, tick clamp). Record which
+   mutants only `IRProof` kills under QEMU TCG (`dsb sy`, reordered MMIO
+   writes).
+3. **Self-test and docs:** Add a unit test in
+   `tests/formal/test_check_formal.py` confirming that a no-op surviving mutant
+   makes the mutation runner exit non-zero. Update
+   `docs/00-overview/formal-verification.md` and
+   `docs/60-verification/formal-verification.md` to record automated mutation
+   coverage and its limits under QEMU TCG.
+```
+
+### TSK_0282 — Scale formal proofs with -O3 tactics, scaffolding, and ADR
+
+```{task} Scale formal proofs with -O3 tactics, scaffolding, and scoping ADR
+:id: TSK_0282
+:status: open
+:traces: RDM_0014, WDR_0017, ADR_0063, ADR_0064, ADR_0065, COMP_DOCS_0005,
+  COMP_DOCS_0006
+
+Reduce per-module formal verification cost and define a realistic scaling
+architecture beyond single-block MMIO drivers ({need}`RDM_0014`,
+{need}`ADR_0063`, {need}`ADR_0065`). Keep human review surface small as formal
+verification grows. Preserve `-O3` compilation parity and avoid turning
+`tools/llvm-lean/` into a large unverified compiler.
+
+1. **Reusable `-O3` bitfield library (`formal/Common/BitField.lean`):** Extract
+   generic mask-preservation, OR-of-disjoint-fields, password-framing, and
+   shift-wrap lemmas from `WatchdogProof.lean` and `WatchdogIRProof.lean` into
+   `formal/Common/BitField.lean`. Use Lean `v4.36.0` kernel-checked automation
+   (`grind`, `omega`, and reusable `BitVec` `simp` lemmas) to shorten `-O3`
+   re-association proofs in `WatchdogIRProof.lean` while keeping `-O3` parity.
+   Do not downgrade lifting to `-O1` while shipping `-O3`. Keep `bv_decide`
+   (`Lean.ofReduceBool`) out of the default axiom allowlist without an `ADR_`.
+   Document that authors must repair compiler-upgrade IR breakages in
+   `*IRProof.lean`, never by bending `*Spec.lean` or `*Model.lean`.
+2. **Module scaffolding tool:** Add `tools/formal/new_module.py` with unit tests
+   in `tests/formal/`. Generate uniform `<Module>Spec.lean`,
+   `<Module>Model.lean`, `<Module>Proof.lean`, `<Module>IRProof.lean`, and
+   `<Module>ExportVectors.lean` stubs. Also generate the leaf `CMakeLists.txt`
+   and `need::` markers so every module follows one reviewable layout.
+3. **Verified-scope drift policy:** Extend `formal.coverage` in
+   `tools/formal/check_formal.py` with a manifest of formally adopted modules
+   and explicit waivers. Fail the build when an adopted C file loses its lift,
+   proof, or vector consumer.
+4. **Strategic scaling and `x86-64` ADR:** Record an accepted `ADR_` defining
+   the verification boundary across the codebase. First, state which
+   straight-line hardware drivers stay on `tools/llvm-lean/`. Decide whether to
+   add `x86-64` port I/O and barrier (`mfence`, `cli`, `hlt`) lifting or narrow
+   `ADR_0063` until `x86-64` lifting exists. Second, state which stateful Ring 0
+   core, Ring 3 server, and `libc` modules use Layers 1 through 3 without IR
+   lifting. Third, compare generating freestanding C17 from verified Lean or
+   isolating pure cores (page-table, capability, ELF, DTB, USB parsers). Avoid
+   expanding `llvm-lean` to loops, pointers, and memory aliasing.
+```

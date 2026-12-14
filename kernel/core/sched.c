@@ -990,20 +990,30 @@ long sys_futex(uint64_t uaddr, uint64_t op, uint64_t val, uint64_t timeout_va,
             has_timeout = 1u;
         }
 
-        /* Hold g_futex_lock while verifying *uaddr == val and transitioning
-         * into THREAD_FUTEX_BLOCKED under g_sched_lock to prevent lost wakeups
-         * against concurrent FUTEX_WAKE on another core. */
-        uint64_t ff = spin_lock_irqsave(&g_futex_lock);
+        /* Follow ADR_0027 lock order (g_proc_lock -> g_futex_lock ->
+         * g_sched_lock) so checking *uaddr == val, checking deliverable
+         * signals, and transitioning into THREAD_FUTEX_BLOCKED are atomic
+         * against concurrent FUTEX_WAKE and sys_kill() on another core. */
+        uint64_t pf = spin_lock_irqsave(&g_proc_lock);
+        spin_lock(&g_futex_lock);
         uint32_t cur_val = 0;
         if (copy_from_user(&cur_val, uaddr, sizeof(cur_val)) < 0) {
-            spin_unlock_irqrestore(&g_futex_lock, ff);
+            spin_unlock(&g_futex_lock);
+            spin_unlock_irqrestore(&g_proc_lock, pf);
             return -EFAULT;
         }
         if (cur_val != (uint32_t)val) {
-            spin_unlock_irqrestore(&g_futex_lock, ff);
+            spin_unlock(&g_futex_lock);
+            spin_unlock_irqrestore(&g_proc_lock, pf);
             return -EAGAIN;
         }
         spin_lock(&g_sched_lock);
+        if (signal_has_deliverable_locked(p, cur)) {
+            spin_unlock(&g_sched_lock);
+            spin_unlock(&g_futex_lock);
+            spin_unlock_irqrestore(&g_proc_lock, pf);
+            return -EINTR;
+        }
         cur->futex_has_timeout = has_timeout;
         cur->sleep_clock_id = (uint8_t)clock_id;
         cur->sleep_deadline_ns = deadline;
@@ -1012,7 +1022,8 @@ long sys_futex(uint64_t uaddr, uint64_t op, uint64_t val, uint64_t timeout_va,
         cur->futex_woken = 0;
         cur->state = THREAD_FUTEX_BLOCKED;
         spin_unlock(&g_futex_lock);
-        schedule_with_lock(ff);
+        spin_unlock(&g_proc_lock);
+        schedule_with_lock(pf);
 
         cur->futex_addr = 0;
         cur->futex_is_shared = 0u;
@@ -1020,8 +1031,10 @@ long sys_futex(uint64_t uaddr, uint64_t op, uint64_t val, uint64_t timeout_va,
         if (cur->futex_woken) {
             return 0;
         }
-        if (__atomic_load_n(&cur->pending_signals, __ATOMIC_ACQUIRE) &
-            ~cur->blocked_signals) {
+        pf = spin_lock_irqsave(&g_proc_lock);
+        int sig_del = signal_has_deliverable_locked(p, cur);
+        spin_unlock_irqrestore(&g_proc_lock, pf);
+        if (sig_del) {
             return -EINTR;
         }
         return -ETIMEDOUT;

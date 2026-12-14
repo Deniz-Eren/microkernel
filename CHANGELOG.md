@@ -559,6 +559,20 @@ a Changelog](https://keepachangelog.com).
 
 ### Fixed
 
+- Fixed three SMP signal, IPC, and serial console bugs. On `x86-64`, updated
+  `syscall_entry` (`kernel/arch/x86-64/switch.S`) to return from `SYS_SIGRETURN`
+  through `iretq` instead of `sysretq` (which overwrote user `RCX` and `R11`
+  with `RIP` and `RFLAGS`), fixed the pushed `CS` selector from `0x27` to `0x23`
+  (`GDT_UCODE | 3`), added the 128-byte System V ABI Red Zone offset on signal
+  delivery, and saved/restored sanitized FPU/AVX/NEON register images across
+  signal handlers on both `x86-64` and `arm64`. Closed the SMP lost-signal
+  blocking race in `ipc_msg_send` (`kernel/core/ipc.c`) and `FUTEX_WAIT`
+  (`kernel/core/sched.c`) by checking deliverable pending signals under
+  `g_sched_lock` before sleeping, and expanded `tty_console_write()`
+  (`servers/ttyserv/main.c`) from 128 to 1024 bytes so lines longer than 128
+  bytes flush atomically under `FD_OP_CONSOLE_TX`. Added regression tests in
+  `tests/sigtest/` (`main.c`, `sig_arch.h`, and
+  `arch/{x86-64,arm64}/sig_arch.c`).
 - Hardened `ttyserv`, `libc` terminal I/O, and `<termios.h>` for `TSK_0236`.
   Woke non-canonical readers on PTY master hangup and freed stranded waiters
   before PTY slot recycling. Added peek-before-pop reads and dry-run FIFO

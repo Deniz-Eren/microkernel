@@ -606,10 +606,12 @@ static uint32_t feed_master_bytes(tty_dev_t *d, const uint8_t *src,
     return done;
 }
 
-/* Console output under OPOST. The caller checks out_stopped first so that
- * suspended writes park with their data instead of dropping bytes. */
+/* Console output under OPOST. Use a 1024-byte buffer matching FD_OP_CONSOLE_TX
+ * so a full TTY_OP_WRITE line flushes atomically under the kernel console lock
+ * without Ring 0 printk() splitting lines mid-word. The caller checks
+ * out_stopped first so suspended writes park instead of dropping bytes. */
 static void tty_console_write(tty_dev_t *d, const uint8_t *src, uint32_t len) {
-    uint8_t out[128u];
+    uint8_t out[1024u];
     size_t out_len = 0u;
     for (uint32_t i = 0; i < len; i++) {
         uint8_t exp[8];

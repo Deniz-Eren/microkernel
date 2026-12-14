@@ -7,4 +7,8 @@
 # SPDX-License-Identifier: MIT
 #
 
-microkernel_add_user_executable(sigtest main.c)
+microkernel_add_user_executable(sigtest
+    main.c
+    arch/${MICROKERNEL_ARCH}/sig_arch.c
+)
+target_include_directories(sigtest PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")

@@ -556,6 +556,28 @@ void arch_fpu_restore_current(const uint8_t *fpu_area) {
                      : "memory");
 }
 
+/* Sanitize a Ring 3 XSAVE image before XRSTOR so a tampered signal frame cannot
+ * trigger a Ring 0 #GP via unsupported xstate_bv bits, compacted mode xcomp_bv,
+ * non-zero reserved header bytes, or reserved MXCSR bits. */
+void arch_fpu_sanitize_user(uint8_t *fpu_area) {
+    if (!fpu_area || g_xsave_size < 576u) {
+        return;
+    }
+    uint32_t mxcsr = 0u;
+    memcpy(&mxcsr, fpu_area + 24u, sizeof(mxcsr));
+    mxcsr &= 0x0000FFFFu;
+    memcpy(fpu_area + 24u, &mxcsr, sizeof(mxcsr));
+
+    uint64_t allowed =
+        ((uint64_t)g_xsave_mask_hi << 32) | (uint64_t)g_xsave_mask_lo;
+    uint64_t xstate_bv = 0ULL;
+    memcpy(&xstate_bv, fpu_area + 512u, sizeof(xstate_bv));
+    xstate_bv &= allowed;
+    memcpy(fpu_area + 512u, &xstate_bv, sizeof(xstate_bv));
+
+    memset(fpu_area + 520u, 0, 56u); /* clear xcomp_bv and reserved bytes */
+}
+
 void arch_irq_eoi(void) {
     apic_eoi();
 }

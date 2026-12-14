@@ -11,6 +11,7 @@
 #include <kernel/ipc.h>
 #include <kernel/kheap.h>
 #include <kernel/printk.h>
+#include <kernel/signal.h>
 #include <kernel/spinlock.h>
 #include <kernel/string.h>
 #include <kernel/uaccess.h>
@@ -164,12 +165,21 @@ long ipc_msg_send(int connid, uint64_t smsg, uint64_t sbytes, uint64_t rmsg,
         return -ESRCH;
     }
 
+    /* Hand-over-hand onto g_sched_lock before releasing g_ipc_lock so no remote
+     * server CPU can reply and wake `t` before `t` switches off-CPU, and check
+     * deliverable signals before blocking so a concurrent sys_kill() cannot
+     * miss the state transition on SMP. */
+    spin_lock(&g_sched_lock);
+    if (signal_has_deliverable_locked(p, t)) {
+        spin_unlock(&g_sched_lock);
+        spin_unlock(&g_ipc_lock);
+        spin_unlock_irqrestore(&g_proc_lock, pf);
+        kfree(m);
+        return -EINTR;
+    }
+
     channel_msg_enqueue(ch, m);
     tcb_t *w = channel_recv_dequeue(ch);
-
-    /* Hand-over-hand onto g_sched_lock before releasing g_ipc_lock so no remote
-     * server CPU can reply and wake `t` before `t` switches off-CPU. */
-    spin_lock(&g_sched_lock);
     t->state = THREAD_SEND_BLOCKED;
     t->blocked_on_chan = ch;
     if (w) {

@@ -361,6 +361,10 @@ void arch_fpu_restore_current(const uint8_t *fpu_area) {
     arm64_fpu_restore(fpu_area);
 }
 
+void arch_fpu_sanitize_user(uint8_t *fpu_area) {
+    (void)fpu_area;
+}
+
 void arch_cpu_idle_wait(void) {
     /* Unmask IRQs around the wait so a pending reschedule IPI or timer tick can
      * deliver while the idle thread parks; the AP idle loop enters with DAIF

@@ -11,6 +11,7 @@
 #include <kernel/signal.h>
 #include <kernel/arch.h>
 #include <kernel/ipc.h>
+#include <kernel/kheap.h>
 #include <kernel/printk.h>
 #include <kernel/sched.h>
 #include <kernel/smp.h>
@@ -141,6 +142,22 @@ static tcb_t *pick_target_thread_locked(pcb_t *p, uint64_t tid) {
     return target;
 }
 
+int signal_has_deliverable_locked(pcb_t *p, const tcb_t *t) {
+    if (!p || !t) {
+        return 0;
+    }
+    uint32_t pend = __atomic_load_n(&t->pending_signals, __ATOMIC_ACQUIRE);
+    uint32_t del = pend & ~t->blocked_signals;
+    while (del) {
+        unsigned s = (unsigned)__builtin_ctz(del);
+        if (!signal_is_ignored_locked(p, s)) {
+            return 1;
+        }
+        del &= ~(1u << s);
+    }
+    return 0;
+}
+
 static void wake_signaled_thread(tcb_t *target) {
     if (!target) {
         return;
@@ -152,16 +169,7 @@ static void wake_signaled_thread(tcb_t *target) {
         return;
     }
     uint32_t pend = __atomic_load_n(&target->pending_signals, __ATOMIC_ACQUIRE);
-    uint32_t del = pend & ~target->blocked_signals;
-    int deliverable = 0;
-    while (del) {
-        unsigned s = (unsigned)__builtin_ctz(del);
-        if (!signal_is_ignored_locked(p, s)) {
-            deliverable = 1;
-            break;
-        }
-        del &= ~(1u << s);
-    }
+    int deliverable = signal_has_deliverable_locked(p, target);
     spin_lock(&g_sched_lock);
     int in_waitset =
         target->sig_wait_set != 0u && (pend & target->sig_wait_set) != 0u;
@@ -492,6 +500,24 @@ void sys_sigreturn(trapframe_t *tf) {
     tcb_t *t = sched_current();
     if (t) {
         t->blocked_signals = (uint32_t)f.saved_mask & ~SIG_UNBLOCKABLE_MASK;
+        size_t fpu_size = arch_fpu_state_size();
+        if (f.fpu_size == (uint64_t)fpu_size && fpu_size > 0u && t->fpu_area) {
+            uint8_t *fpu_tmp = kmalloc(fpu_size);
+            if (!fpu_tmp) {
+                proc_exit_signal(SIGSEGV); /* noreturn */
+            }
+            if (copy_from_user(fpu_tmp, frame_addr + sizeof(sig_frame_t),
+                               fpu_size) < 0) {
+                kfree(fpu_tmp);
+                proc_exit_signal(SIGSEGV); /* noreturn */
+            }
+            arch_fpu_sanitize_user(fpu_tmp);
+            uint64_t irq_f = arch_irq_save_disable();
+            memcpy(t->fpu_area, fpu_tmp, fpu_size);
+            arch_fpu_restore_current(t->fpu_area);
+            arch_irq_restore(irq_f);
+            kfree(fpu_tmp);
+        }
     }
     memcpy(tf, &f, sizeof(trapframe_t));
     /* Sanitize the user-restored CPU state: Ring 3 cannot forge privileged
@@ -755,7 +781,7 @@ void signal_deliver_check(trapframe_t *tf) {
             proc_exit_signal((int)sig); /* noreturn */
         }
 
-        sig_frame_t f;
+        sig_frame_t f = {0};
         memcpy(&f, tf, sizeof(trapframe_t));
         f.sig = sig;
         if (t->has_saved_sigmask) {
@@ -765,15 +791,39 @@ void signal_deliver_check(trapframe_t *tf) {
             f.saved_mask = t->blocked_signals;
         }
 
-        uint64_t frame_va =
-            (arch_tf_user_sp(tf) - sizeof(sig_frame_t)) & ~15ULL;
+        size_t fpu_size = t->fpu_area ? arch_fpu_state_size() : 0u;
+        uint8_t *fpu_tmp = NULL;
+        if (fpu_size > 0u) {
+            fpu_tmp = kmalloc(fpu_size);
+            if (fpu_tmp) {
+                uint64_t irq_f = arch_irq_save_disable();
+                arch_fpu_save_current(t->fpu_area);
+                memcpy(fpu_tmp, t->fpu_area, fpu_size);
+                arch_irq_restore(irq_f);
+                f.fpu_size = (uint64_t)fpu_size;
+            } else {
+                fpu_size = 0u;
+            }
+        }
+
+        uint64_t frame_va = (arch_tf_user_sp(tf) - ARCH_SIG_REDZONE_SIZE -
+                             sizeof(sig_frame_t) - (uint64_t)fpu_size) &
+                            ~15ULL;
         /* x86-64 pushes the trampoline address in the return-address slot below
          * the frame; arm64 passes it in the x30 link register instead and
          * treats the slot as spare stack padding. */
         uint64_t ret_va = frame_va - 8;
 
-        if (copy_to_user(frame_va, &f, sizeof(f)) < 0 ||
-            copy_to_user(ret_va, &restorer, 8) < 0) {
+        int push_err = (copy_to_user(frame_va, &f, sizeof(f)) < 0 ||
+                        copy_to_user(ret_va, &restorer, 8) < 0);
+        if (!push_err && fpu_tmp) {
+            push_err = (copy_to_user(frame_va + sizeof(sig_frame_t), fpu_tmp,
+                                     fpu_size) < 0);
+        }
+        if (fpu_tmp) {
+            kfree(fpu_tmp);
+        }
+        if (push_err) {
             printk("[sig] pid %u: cannot push signal frame; terminating\n",
                    p->pid);
             proc_exit_signal((int)sig); /* noreturn */

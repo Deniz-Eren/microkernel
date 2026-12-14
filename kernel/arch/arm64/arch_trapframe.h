@@ -131,6 +131,9 @@ static inline void arch_tf_setup_signal_handler(trapframe_t *tf,
     tf->spsr = ARM64_SPSR_M_EL0T;
 }
 
+/* AAPCS64 has no red zone below SP_EL0. */
+#define ARCH_SIG_REDZONE_SIZE 0ULL
+
 /* Sanitize a sig_frame_t restored from Ring 3: Ring 3 keeps only the NZCV
  * condition flags, and the return always resumes at EL0t with DAIF clear so the
  * Generic Timer can preempt the thread (ARM_ARM D1.8.2). */
@@ -139,14 +142,15 @@ static inline void arch_tf_sanitize_sigreturn(trapframe_t *tf, uint8_t iopl) {
     tf->spsr = (tf->spsr & 0xF0000000ULL) | ARM64_SPSR_M_EL0T;
 }
 
-/* Kernel/user shared signal frame: the saved trapframe, the signal number, and
- * the saved blocked-signal mask. The trapframe prefix lets sys_sigreturn copy
- * the interrupted context back into the live frame. The size stays a multiple
- * of 16 so the user-stack frame keeps 16-byte SP alignment (AAPCS64). */
+/* Kernel/user shared signal frame: the saved trapframe, the signal number, the
+ * saved blocked-signal mask, and the saved NEON/FP image byte count (stored
+ * immediately after this header). The size stays a multiple of 16 (AAPCS64). */
 typedef struct sig_frame {
     trapframe_t tf;
     uint64_t sig;
     uint64_t saved_mask;
+    uint64_t fpu_size;
+    uint64_t fpu_reserved;
 } sig_frame_t;
 
 /* switch_to saves x19-x30 (12 registers, 96 bytes) below the new trapframe. The

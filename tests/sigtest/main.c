@@ -17,18 +17,375 @@
  */
 #include <errno.h>
 #include <signal.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <string.h>
+#include <sys/mman.h>
+#include <sys/wait.h>
 #include <time.h>
 #include <unistd.h>
 #include <sys/microkernel.h>
 #include <sys/ipc.h>
 #include <sys/arch/cpu.h>
 #include <sys/thread.h>
+#include "sig_arch.h"
 
 static volatile int g_worker_errno_ok;
 static sig_atomic_t g_caught_sig;
 static sig_atomic_t g_handler_saw_blocked;
+
+static void clobber_handler(int sig) {
+    g_caught_sig = sig;
+    sig_arch_clobber_regs();
+}
+
+static volatile sig_atomic_t g_preblock_sig_ran;
+
+static void preblock_noop_handler(int sig) {
+    (void)sig;
+    g_preblock_sig_ran = 1;
+}
+
+typedef struct {
+    int mode; /* 0 = SendMsg, 1 = FUTEX_WAIT */
+    int conn;
+    uint32_t futex_word;
+    struct timespec deadline;
+    volatile uint32_t armed;
+    volatile uint32_t go;
+    volatile uint32_t done;
+    volatile long rc;
+} preblock_ctx_t;
+
+static void preblock_worker(void *arg) {
+    preblock_ctx_t *ctx = (preblock_ctx_t *)arg;
+    __atomic_store_n(&ctx->armed, 1u, __ATOMIC_RELEASE);
+    while (__atomic_load_n(&ctx->go, __ATOMIC_ACQUIRE) == 0u) {
+        arch_cpu_relax();
+    }
+    /* Zero syscalls between observing go == 1 and the raw blocking syscall so
+     * the injected SIGUSR1 is still pending when entering ipc_msg_send or
+     * FUTEX_WAIT. */
+    if (ctx->mode == 0) {
+        uint32_t req = 0x12345678u;
+        uint32_t rep = 0u;
+        ctx->rc = SendMsg(ctx->conn, &req, sizeof(req), &rep, sizeof(rep));
+    } else {
+        ctx->rc =
+            __sys5(SYS_FUTEX, (long)(uintptr_t)&ctx->futex_word, FUTEX_WAIT, 0,
+                   (long)(uintptr_t)&ctx->deadline, CLOCK_MONOTONIC);
+    }
+    __atomic_store_n(&ctx->done, 1u, __ATOMIC_RELEASE);
+    (void)__sys1(SYS_THREAD_EXIT, 0);
+}
+
+static int test_preblock_pending_signal(void) {
+    struct sigaction sa = {0};
+    struct sigaction old_sa = {0};
+    sa.sa_handler = preblock_noop_handler;
+    sigemptyset(&sa.sa_mask);
+    if (sigaction(SIGUSR1, &sa, &old_sa) != 0) {
+        printf("[FAIL] sigaction(SIGUSR1) for pre-block signal test\n");
+        return -1;
+    }
+
+    int ch = (int)CreateChannel();
+    int conn =
+        (ch > 0) ? (int)OpenConnection((uint32_t)getpid(), (uint32_t)ch) : -1;
+    if (ch <= 0 || conn < 0) {
+        (void)sigaction(SIGUSR1, &old_sa, NULL);
+        printf("[FAIL] pre-block ipc setup ch=%d conn=%d\n", ch, conn);
+        return -1;
+    }
+
+    /* 1. Deterministic ipc_msg_send pre-block signal check. */
+    int ipc_hits = 0;
+    for (int i = 0; i < 8 && ipc_hits < 4; i++) {
+        preblock_ctx_t ctx = {0};
+        ctx.mode = 0;
+        ctx.conn = conn;
+        g_preblock_sig_ran = 0;
+        long wtid = ThreadSpawn(preblock_worker, &ctx, 100u);
+        if (wtid < 0) {
+            printf("[FAIL] pre-block ipc ThreadSpawn -> %ld\n", wtid);
+            (void)CloseConnection(conn);
+            (void)DestroyChannel(ch);
+            (void)sigaction(SIGUSR1, &old_sa, NULL);
+            return -1;
+        }
+        while (__atomic_load_n(&ctx.armed, __ATOMIC_ACQUIRE) == 0u) {
+            arch_cpu_relax();
+        }
+        (void)__sys3(SYS_THREAD_INJECT_SIG, 0, wtid, SIGUSR1);
+        __atomic_store_n(&ctx.go, 1u, __ATOMIC_RELEASE);
+
+        struct timespec poll_nap = {.tv_sec = 0, .tv_nsec = 2000000L};
+        for (int tries = 0; tries < 25; tries++) {
+            if (__atomic_load_n(&ctx.done, __ATOMIC_ACQUIRE) != 0u) {
+                break;
+            }
+            (void)nanosleep(&poll_nap, NULL);
+        }
+        if (__atomic_load_n(&ctx.done, __ATOMIC_ACQUIRE) == 0u) {
+            int sig_ran = (int)g_preblock_sig_ran;
+            uint32_t mbuf = 0u;
+            ipc_recv_info_t rinfo = {0};
+            long mid = ReceiveMsg(ch, &mbuf, sizeof(mbuf), &rinfo);
+            if (mid > 0) {
+                (void)ReplyMsg((int)mid, &mbuf, sizeof(mbuf));
+            }
+            while (__atomic_load_n(&ctx.done, __ATOMIC_ACQUIRE) == 0u) {
+                arch_cpu_relax();
+            }
+            if (!sig_ran) {
+                printf("[FAIL] ipc_msg_send blocked despite pending SIGUSR1\n");
+                (void)CloseConnection(conn);
+                (void)DestroyChannel(ch);
+                (void)sigaction(SIGUSR1, &old_sa, NULL);
+                return -1;
+            }
+            continue;
+        }
+        if (ctx.rc == -EINTR) {
+            ipc_hits++;
+        } else {
+            printf("[FAIL] pre-block ipc_msg_send got=%ld want=%d\n", ctx.rc,
+                   -EINTR);
+            (void)CloseConnection(conn);
+            (void)DestroyChannel(ch);
+            (void)sigaction(SIGUSR1, &old_sa, NULL);
+            return -1;
+        }
+    }
+    (void)CloseConnection(conn);
+    (void)DestroyChannel(ch);
+    if (ipc_hits < 4) {
+        printf("[FAIL] pre-block ipc_msg_send hits=%d (<4)\n", ipc_hits);
+        (void)sigaction(SIGUSR1, &old_sa, NULL);
+        return -1;
+    }
+
+    /* 2. Deterministic FUTEX_WAIT pre-block signal check. */
+    int futex_hits = 0;
+    for (int i = 0; i < 8 && futex_hits < 4; i++) {
+        preblock_ctx_t ctx = {0};
+        ctx.mode = 1;
+        struct timespec t0 = {0};
+        struct timespec t1 = {0};
+        (void)clock_gettime(CLOCK_MONOTONIC, &t0);
+        ctx.deadline = t0;
+        ctx.deadline.tv_nsec += 100000000L;
+        if (ctx.deadline.tv_nsec >= 1000000000L) {
+            ctx.deadline.tv_sec += 1;
+            ctx.deadline.tv_nsec -= 1000000000L;
+        }
+        g_preblock_sig_ran = 0;
+        long wtid = ThreadSpawn(preblock_worker, &ctx, 100u);
+        if (wtid < 0) {
+            printf("[FAIL] pre-block futex ThreadSpawn -> %ld\n", wtid);
+            (void)sigaction(SIGUSR1, &old_sa, NULL);
+            return -1;
+        }
+        while (__atomic_load_n(&ctx.armed, __ATOMIC_ACQUIRE) == 0u) {
+            arch_cpu_relax();
+        }
+        (void)__sys3(SYS_THREAD_INJECT_SIG, 0, wtid, SIGUSR1);
+        __atomic_store_n(&ctx.go, 1u, __ATOMIC_RELEASE);
+
+        while (__atomic_load_n(&ctx.done, __ATOMIC_ACQUIRE) == 0u) {
+            arch_cpu_relax();
+        }
+        (void)clock_gettime(CLOCK_MONOTONIC, &t1);
+        long elapsed_ms = (t1.tv_sec - t0.tv_sec) * 1000L +
+                          (t1.tv_nsec - t0.tv_nsec) / 1000000L;
+        if (ctx.rc == -EINTR && elapsed_ms < 40L) {
+            futex_hits++;
+        } else if (ctx.rc == -ETIMEDOUT && g_preblock_sig_ran != 0) {
+            continue;
+        } else {
+            printf("[FAIL] pre-block FUTEX_WAIT rc=%ld elapsed=%ldms "
+                   "sig_ran=%d\n",
+                   ctx.rc, elapsed_ms, (int)g_preblock_sig_ran);
+            (void)sigaction(SIGUSR1, &old_sa, NULL);
+            return -1;
+        }
+    }
+    (void)sigaction(SIGUSR1, &old_sa, NULL);
+    if (futex_hits < 4) {
+        printf("[FAIL] pre-block FUTEX_WAIT hits=%d (<4)\n", futex_hits);
+        return -1;
+    }
+    return 0;
+}
+
+static int test_async_sigreturn_and_ipc_signal(void) {
+    struct sigaction sa = {0};
+    sa.sa_handler = clobber_handler;
+    sigemptyset(&sa.sa_mask);
+    if (sigaction(SIGUSR1, &sa, NULL) != 0) {
+        printf("[FAIL] sigaction(SIGUSR1) for async sigreturn test\n");
+        return -1;
+    }
+
+    void *shm = mmap(NULL, 4096u, PROT_READ | PROT_WRITE,
+                     MAP_SHARED | MAP_ANONYMOUS, -1, 0);
+    if (shm == MAP_FAILED) {
+        printf("[FAIL] mmap MAP_SHARED for async sigreturn test\n");
+        return -1;
+    }
+    volatile uint32_t *armed = (volatile uint32_t *)shm;
+    *armed = 0u;
+    g_caught_sig = 0;
+
+    pid_t sender = fork();
+    if (sender < 0) {
+        (void)munmap(shm, 4096u);
+        printf("[FAIL] fork for async sigreturn test\n");
+        return -1;
+    }
+    if (sender == 0) {
+        /* Wait until the parent has loaded live GPR, SIMD, and Red-Zone
+         * sentinels before delivering SIGUSR1. */
+        while (__atomic_load_n(armed, __ATOMIC_ACQUIRE) == 0u) {
+            arch_cpu_relax();
+        }
+        (void)kill(getppid(), SIGUSR1);
+        _exit(0);
+    }
+
+    sig_arch_probe_t probe = {0};
+    sig_arch_spin_probe(&g_caught_sig, armed, &probe);
+
+    int sst = 0;
+    (void)waitpid(sender, &sst, 0);
+    (void)munmap(shm, 4096u);
+    if (g_caught_sig != SIGUSR1 || probe.gpr1 != SIG_ARCH_WANT_GPR1 ||
+        probe.gpr2 != SIG_ARCH_WANT_GPR2 || probe.simd != SIG_ARCH_WANT_SIMD ||
+        probe.rz_hi != SIG_ARCH_WANT_RZ_HI ||
+        probe.rz_lo != SIG_ARCH_WANT_RZ_LO) {
+        printf("[FAIL] async sigreturn regs sig=%d g1=%llx g2=%llx simd=%llx "
+               "rz=(%llx,%llx)\n",
+               (int)g_caught_sig, (unsigned long long)probe.gpr1,
+               (unsigned long long)probe.gpr2, (unsigned long long)probe.simd,
+               (unsigned long long)probe.rz_hi,
+               (unsigned long long)probe.rz_lo);
+        return -1;
+    }
+
+    if (sig_arch_test_xsave_sanitize() != 0) {
+        return -1;
+    }
+
+    if (test_preblock_pending_signal() != 0) {
+        return -1;
+    }
+
+    /* Repeatedly race kill(child, SIGINT) against child entering a blocking
+     * pipe read (SendMsg) to verify no lost-signal IPC deadlock on SMP. */
+    for (int i = 0; i < 8; i++) {
+        int pfd[2] = {-1, -1};
+        if (pipe(pfd) != 0) {
+            printf("[FAIL] sigtest pipe race setup failed\n");
+            return -1;
+        }
+        pid_t cp = fork();
+        if (cp < 0) {
+            (void)close(pfd[0]);
+            (void)close(pfd[1]);
+            printf("[FAIL] sigtest pipe race fork failed\n");
+            return -1;
+        }
+        if (cp == 0) {
+            (void)close(pfd[1]);
+            char ch = 0;
+            (void)read(pfd[0], &ch, 1u);
+            _exit(0);
+        }
+        (void)close(pfd[0]);
+        (void)kill(cp, SIGINT);
+        int cst = 0;
+        pid_t wp = waitpid(cp, &cst, 0);
+        (void)close(pfd[1]);
+        if (wp != cp || !WIFSIGNALED(cst) || WTERMSIG(cst) != SIGINT) {
+            printf("[FAIL] sigtest pipe SIGINT race iter=%d wp=%d st=0x%x\n", i,
+                   (int)wp, cst);
+            return -1;
+        }
+    }
+
+    /* Repeatedly race kill(child, SIGINT) against child entering FUTEX_WAIT to
+     * verify no lost-signal futex deadlock on SMP. */
+    for (int i = 0; i < 8; i++) {
+        pid_t cp = fork();
+        if (cp < 0) {
+            printf("[FAIL] sigtest futex race fork failed\n");
+            return -1;
+        }
+        if (cp == 0) {
+            uint32_t word = 0u;
+            (void)__sys5(SYS_FUTEX, (long)(uintptr_t)&word, FUTEX_WAIT, 0, 0,
+                         0);
+            _exit(0);
+        }
+        (void)kill(cp, SIGINT);
+        int cst = 0;
+        pid_t wp = waitpid(cp, &cst, 0);
+        if (wp != cp || !WIFSIGNALED(cst) || WTERMSIG(cst) != SIGINT) {
+            printf("[FAIL] sigtest futex SIGINT race iter=%d wp=%d st=0x%x\n",
+                   i, (int)wp, cst);
+            return -1;
+        }
+    }
+
+    /* Verify an ignored signal (SIG_IGN) sent concurrently while parked in
+     * FUTEX_WAIT does not wake early or return spurious -EINTR. */
+    struct sigaction ign = {0};
+    struct sigaction old_usr1 = {0};
+    ign.sa_handler = SIG_IGN;
+    sigemptyset(&ign.sa_mask);
+    if (sigaction(SIGUSR1, &ign, &old_usr1) != 0) {
+        printf("[FAIL] sigaction(SIG_IGN) for futex test\n");
+        return -1;
+    }
+    pid_t ign_sender = fork();
+    if (ign_sender < 0) {
+        (void)sigaction(SIGUSR1, &old_usr1, NULL);
+        printf("[FAIL] fork for ignored-signal futex test\n");
+        return -1;
+    }
+    if (ign_sender == 0) {
+        struct timespec nap = {.tv_sec = 0, .tv_nsec = 15000000L};
+        (void)nanosleep(&nap, NULL);
+        (void)kill(getppid(), SIGUSR1);
+        _exit(0);
+    }
+    uint32_t fword = 0u;
+    struct timespec t0 = {0};
+    struct timespec t1 = {0};
+    (void)clock_gettime(CLOCK_MONOTONIC, &t0);
+    struct timespec deadline = t0;
+    deadline.tv_nsec += 60000000L;
+    if (deadline.tv_nsec >= 1000000000L) {
+        deadline.tv_sec += 1;
+        deadline.tv_nsec -= 1000000000L;
+    }
+    long fr = __sys5(SYS_FUTEX, (long)(uintptr_t)&fword, FUTEX_WAIT, 0,
+                     (long)(uintptr_t)&deadline, CLOCK_MONOTONIC);
+    (void)clock_gettime(CLOCK_MONOTONIC, &t1);
+    int ist = 0;
+    (void)waitpid(ign_sender, &ist, 0);
+    (void)sigaction(SIGUSR1, &old_usr1, NULL);
+    long elapsed_ms =
+        (t1.tv_sec - t0.tv_sec) * 1000L + (t1.tv_nsec - t0.tv_nsec) / 1000000L;
+    if (fr != -ETIMEDOUT || elapsed_ms < 30L) {
+        printf("[FAIL] futex wait with ignored SIGUSR1 got=%ld elapsed=%ldms\n",
+               fr, elapsed_ms);
+        return -1;
+    }
+
+    printf("[OK] async sigreturn preserved GPR/SIMD and IPC SIGINT race\n");
+    return 0;
+}
 
 static void worker(void *arg) {
     (void)arg;
@@ -318,6 +675,10 @@ int main(void) {
     pi.si_code = SI_USER;
     psiginfo(&pi, "sigtest psiginfo");
     printf("[OK] psiginfo description verified\n");
+
+    if (test_async_sigreturn_and_ipc_signal() != 0) {
+        return 1;
+    }
 
     printf("[OK] sigtest raising SIGUSR2 (unhandled)\n");
     raise(SIGUSR2);

@@ -155,6 +155,7 @@ EXPECTATIONS = (
     r"\[OK\] signal mask saved and restored across sigreturn",
     r"\[OK\] sigqueue and sigwaitinfo queued value verified",
     r"\[OK\] pause slept until SIGALRM and returned EINTR",
+    r"\[OK\] async sigreturn preserved GPR/SIMD and IPC SIGINT race",
     r"\[OK\] sigtest raising SIGUSR2 \(unhandled\)",
     r"\[sig\] pid [0-9]+ tid [0-9]+ terminated by signal 12",
     r"\[OK\] VMMap/mmap W\^X, mprotect, msync, and munmap verified",

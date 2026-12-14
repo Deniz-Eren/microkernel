@@ -105,26 +105,37 @@ static inline void arch_tf_setup_signal_handler(trapframe_t *tf,
     tf->rflags = 0x202ULL | (((uint64_t)iopl & 3ULL) << 12);
 }
 
+/* x86-64 System V ABI reserves a 128-byte Red Zone below user RSP that signal
+ * delivery must skip before placing sig_frame_t on the user stack. */
+#define ARCH_SIG_REDZONE_SIZE 128ULL
+
 /* Sanitize a sig_frame_t restored from Ring 3: force the user code and data
- * segments and rebuild the flags word from the arithmetic bits plus the
- * thread's stored IOPL, so a tampered frame cannot re-enter ring 0, mask
- * interrupts, or set a debug trap. */
+ * segments, clear vec so syscall_entry returns through iretq (preserving RCX
+ * and R11), clamp non-canonical RIP values, and rebuild RFLAGS from arithmetic
+ * bits plus the thread's stored IOPL. */
 static inline void arch_tf_sanitize_sigreturn(trapframe_t *tf, uint8_t iopl) {
+    tf->vec = 0ULL;
     tf->cs = GDT_UCODE | 3ULL;
     tf->ss = GDT_UDATA | 3ULL;
+    if (tf->rip >= 0x0000800000000000ULL) {
+        tf->rip = 0ULL;
+    }
     tf->rflags =
         (tf->rflags & 0x40CD5ULL) | 0x202ULL | (((uint64_t)iopl & 3ULL) << 12);
 }
 
-/* Kernel/user shared signal frame: the interrupted trapframe register image
- * plus the signal number and the saved blocked-signal mask. sys_sigreturn
- * copies the trapframe prefix back into the live frame. */
+/* Kernel/user shared signal frame: the interrupted trapframe register image,
+ * signal number, saved blocked-signal mask, and saved FPU/AVX state byte count
+ * (stored immediately after this header). Keeps 16-byte stack alignment. */
 typedef struct sig_frame {
-    uint64_t gpr[15]; /* rax rbx rcx rdx rsi rdi rbp r8..r15 (tf order) */
+    uint64_t
+        gpr[15]; /* r15..r8, rbp, rdi, rsi, rdx, rcx, rbx, rax (tf order) */
     uint64_t vec, err;
     uint64_t rip, cs, rflags, rsp, ss;
     uint64_t sig;
-    uint64_t saved_mask; /* saved blocked_signals (keeps 16-byte alignment) */
+    uint64_t saved_mask;
+    uint64_t fpu_size;
+    uint64_t fpu_reserved;
 } sig_frame_t;
 
 /* switch_to pushes 6 callee-saved registers and the return address (7 slots, 56

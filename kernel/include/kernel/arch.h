@@ -88,6 +88,7 @@ size_t arch_fpu_state_align(void);
 void arch_fpu_init_template(uint8_t *fpu_area);
 void arch_fpu_save_current(uint8_t *fpu_area);
 void arch_fpu_restore_current(const uint8_t *fpu_area);
+void arch_fpu_sanitize_user(uint8_t *fpu_area);
 void arch_irq_eoi(void);
 uint32_t arch_irq_max(void);
 int arch_irq_vector_to_line(uint64_t vec, uint32_t *irq_out);

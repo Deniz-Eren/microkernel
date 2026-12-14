@@ -50,5 +50,7 @@ long sys_sigtimedwait(uint64_t set_va, uint64_t info_va, uint64_t timeout_va,
 long sys_sigsuspend(uint64_t mask_va);
 void signal_post_to_proc(uint32_t pid, int sig);
 struct pcb;
+struct tcb;
+int signal_has_deliverable_locked(struct pcb *p, const struct tcb *t);
 void signal_notify_child_locked(struct pcb *parent, uint32_t child_pid,
                                 uint32_t child_uid);

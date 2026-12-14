@@ -92,7 +92,7 @@ syscall_entry:
     pushq $0x1B                 /* user SS (UDATA|3) */
     pushq %gs:CPU_SYSCALL_RSP_TMP
     pushq %r11                  /* user RFLAGS */
-    pushq $0x27                 /* user CS (UCODE|3) */
+    pushq $0x23                 /* user CS (GDT_UCODE|3) */
     pushq %rcx                  /* user RIP */
     pushq $0                    /* err */
     pushq $0xFFFFFFFFFFFFFFFF   /* vec marker (syscall) */
@@ -119,7 +119,13 @@ syscall_entry:
     callq syscall_handler
     cli
 
-    /* Restore: everything except RAX (holds the return value). */
+    /* SYS_SIGRETURN restores arbitrary interrupted user RCX/R11/RIP/RFLAGS
+     * (marked by vec != -1) and must return through iretq because sysretq
+     * overwrites RCX with RIP and R11 with RFLAGS. */
+    cmpq $-1, 15*8(%rsp)
+    jne .Lsyscall_iret
+
+    /* Fast syscall return: everything except RAX (holds the return value). */
     popq %r15
     popq %r14
     popq %r13
@@ -141,4 +147,24 @@ syscall_entry:
     movq 6*8(%rsp), %rsp        /* user RSP */
     swapgs
     sysretq
+
+.Lsyscall_iret:
+    popq %r15
+    popq %r14
+    popq %r13
+    popq %r12
+    popq %r11
+    popq %r10
+    popq %r9
+    popq %r8
+    popq %rbp
+    popq %rdi
+    popq %rsi
+    popq %rdx
+    popq %rcx
+    popq %rbx
+    popq %rax
+    addq $16, %rsp              /* skip vec + err */
+    swapgs
+    iretq
 .size syscall_entry, . - syscall_entry

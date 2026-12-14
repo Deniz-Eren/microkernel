@@ -20,6 +20,7 @@ sigtimedwait relative timeout waited and returned EAGAIN
 sigsuspend ran handler and restored the mask
 pause slept until SIGALRM and returned EINTR
 psiginfo description verified
+async sigreturn preserved GPR/SIMD and IPC SIGINT race
 VMMap/mmap W\^X, mprotect, msync, and munmap verified
 ProcCreate spawned procchild
 procchild COW read and private write succeeded
