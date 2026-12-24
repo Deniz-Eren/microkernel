@@ -38,7 +38,11 @@ so the host toolchain never affects target binaries.
 | `build/x86-64/boot.tar` | Uncompressed `ustar` archive of Ring 3 files |
 | `build/x86-64/sysroot/` | Target headers and libraries (`usr/`) |
 | `build/arm64/kernel.elf` | `arm64` EL1 kernel for QEMU `-M raspi4b` |
+| `build/docs/html/` | Sphinx-Needs traceability HTML (`docs`) |
+| `build/docs/doxygen/html/` | Doxygen source HTML (`docs-doxygen`) |
+| `build/docs/doxygen-links.json` | Doxygen source link map |
 | `build/docs/manual-html/` | Standalone HTML manual (`docs-manual`) |
+| `build/air/` | Disposable AIR review HTML app (`air` skill) |
 
 ## See Also
 

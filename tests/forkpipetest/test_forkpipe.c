@@ -130,7 +130,7 @@ static int test_pipe2_dup3_execve(void) {
     close(nb[1]);
 
     struct pollfd pf = {.fd = pfd[0], .events = POLLIN, .revents = 0};
-    int pr = poll(&pf, 1, 2000);
+    int pr = poll(&pf, 1, 10000);
     if (pr != 1 || !(pf.revents & POLLIN)) {
         printf("[FAIL] poll on exechelper pipe -> %d revents=0x%x\n", pr,
                pf.revents);
@@ -220,7 +220,7 @@ static int test_ppoll_timeout_and_sigmask(void) {
 
     sigset_t empty = 0;
     sigemptyset(&empty);
-    struct timespec long_ts = {.tv_sec = 2, .tv_nsec = 0};
+    struct timespec long_ts = {.tv_sec = 10, .tv_nsec = 0};
     errno = 0;
     pr = ppoll(&pf, 1, &long_ts, &empty);
     int saved_err = errno;

@@ -131,7 +131,7 @@ int main(void) {
         return 1;
     }
 
-    for (int i = 0; i < 40 && g_timer_hits < 2; i++) {
+    for (int i = 0; i < 200 && g_timer_hits < 2; i++) {
         struct timespec wait_slice = {.tv_sec = 0, .tv_nsec = 20000000L};
         (void)clock_nanosleep(CLOCK_MONOTONIC, 0, &wait_slice,
                               (struct timespec *)0);

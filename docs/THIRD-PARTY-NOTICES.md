@@ -130,6 +130,19 @@ SOFTWARE.
   [gitlab.freedesktop.org/slirp/libslirp](https://gitlab.freedesktop.org/slirp)
 * **License:** `BSD-3-Clause`. Used as a test tool at development time.
 
+### Doxygen
+* **Function:** Generates source HTML in `build/docs/doxygen/html/`, the
+  `build/docs/doxygen/doxygen.tag` tagfile, and the
+  `build/docs/doxygen-links.json` source link map for Sphinx and AIR links.
+* **Source:** [doxygen.nl](https://www.doxygen.nl)
+* **License:** `GPL-2.0`. Used as a build tool at development time.
+
+### Graphviz
+* **Function:** `dot` layout engine for Sphinx Graphviz diagrams and optional
+  Doxygen diagrams.
+* **Source:** [graphviz.org](https://graphviz.org)
+* **License:** `EPL-1.0`. Used as a build tool at development time.
+
 ### Lean 4 (4.36.0)
 * **Function:** Theorem prover and Lake build tool used for offline formal
   specifications, design models, and proofs in `formal/` (`Containerfile`

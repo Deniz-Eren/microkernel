@@ -134,7 +134,7 @@ int test_cat_utility(void) {
         (void)waitpid(cp, NULL, 0);
         return -1;
     }
-    util_nap_ms(150);
+    util_nap_ms(500);
     char uout[64] = {0};
     int ufd = open("/tmp/cat_u.out", O_RDONLY | O_CLOEXEC);
     ssize_t un = (ufd >= 0) ? read(ufd, uout, sizeof(uout) - 1u) : -1;
@@ -285,7 +285,7 @@ int test_cat_utility(void) {
         (void)unlink("/tmp/cat_sig.fifo");
         return -1;
     }
-    util_nap_ms(100);
+    util_nap_ms(300);
     if (kill(sp, SIGINT) != 0) {
         printf("[FAIL] cat SIGINT delivery failed\n");
         (void)close(swfd);
@@ -338,7 +338,7 @@ int test_cat_utility(void) {
     (void)close(out_p[1]);
     (void)write(in_p[1], "sig\n", 4);
     (void)kill(ip, SIGUSR1);
-    util_nap_ms(100);
+    util_nap_ms(300);
     (void)close(in_p[1]);
     char iout[32] = {0};
     ssize_t inn = read(out_p[0], iout, sizeof(iout) - 1u);

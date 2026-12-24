@@ -82,3 +82,19 @@ operations, volatile `i32` MMIO loads and stores, `dsb sy`/`dsb ishst`/`isb`
 barriers, and canonical `wfi` halt loops. It rejects all other IR constructs
 ({need}`ARC_DOCS_0001`).
 ```
+
+```{comp} Doxygen source HTML and documentation link tools
+:id: COMP_DOCS_0007
+:status: active
+:refines: ARC_DOCS_0001
+:satisfies: SWR_DOCS_0010
+
+`config/doxygen/Doxyfile.in` and `docs/CMakeLists.txt` build Doxygen HTML into
+`build/docs/doxygen/`. They write the tagfile `build/docs/doxygen/doxygen.tag`
+and convert it to `build/docs/doxygen-links.json` with
+`tools/traceability/doxygen_tagfile_to_links.py`.
+`config/sphinx/source_links.py` links `need-code-trace` source references to the
+Doxygen pages, and `config/sphinx/needs_links.py` writes
+`build/docs/needs/needs-links.json`. The `air` skill generator adds native
+Sphinx-Needs and Doxygen links to `build/air/` ({need}`SWR_DOCS_0010`).
+```

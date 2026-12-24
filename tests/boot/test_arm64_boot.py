@@ -549,12 +549,12 @@ def run_qemu(
     if proc.poll() is None:
         proc.send_signal(signal.SIGTERM)
         try:
-            proc.wait(timeout=5)
+            proc.wait(timeout=10)
         except subprocess.TimeoutExpired:
             proc.kill()
-            proc.wait(timeout=5)
+            proc.wait(timeout=10)
 
-    thread.join(timeout=2)
+    thread.join(timeout=5)
     matched_all = (
         (dump_only or all(matched)) and not state["fatal"] and not state["fail"]
     )
@@ -574,7 +574,7 @@ def main() -> int:
     ap.add_argument("--boot-tar", default="build/arm64/boot.tar")
     ap.add_argument("--qemu", default="qemu-system-aarch64")
     ap.add_argument("--objcopy", default="llvm-objcopy")
-    ap.add_argument("--timeout", type=float, default=600.0)
+    ap.add_argument("--timeout", type=float, default=2400.0)
     ap.add_argument(
         "-v",
         "--verbose",

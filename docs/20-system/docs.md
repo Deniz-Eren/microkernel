@@ -133,3 +133,18 @@ inline assembly, and unsupported branches. On rejection, it must exit non-zero
 and write no output file ({need}`SYS_DOCS_0001`, {need}`WDR_0017`,
 {need}`ADR_0063`, {need}`ADR_0064`).
 ```
+
+```{swr} Link traceability references and source code to generated HTML sites
+:id: SWR_DOCS_0010
+:status: active
+:derives: SYS_DOCS_0001
+:traces: WDR_0001, WDR_0015
+
+The documentation build must generate Doxygen HTML and a source link map from
+the Doxygen tagfile. Sphinx HTML must link source references from
+`need-code-trace` to Doxygen source pages and export stable need links in
+`build/docs/needs/needs-links.json`. The AIR review app in `build/air/` must
+link need IDs to Sphinx-Needs HTML pages in `build/docs/html/`. It must also
+link source references to the Doxygen pages through the AIR external link
+options ({need}`SYS_DOCS_0001`).
+```

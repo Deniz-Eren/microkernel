@@ -114,6 +114,76 @@ if(NOT _import_rc EQUAL 0)
     )
 endif()
 
+set(DOCS_DOXYGEN_MODE "on")
+set(DOCS_DOXYGEN_OUTPUT_DIR "doxygen")
+if(IS_ABSOLUTE "${DOCS_DOXYGEN_OUTPUT_DIR}")
+    set(DOCS_DOXYGEN_DIR "${DOCS_DOXYGEN_OUTPUT_DIR}")
+else()
+    set(DOCS_DOXYGEN_DIR "${DOCS_BUILD_DIR}/${DOCS_DOXYGEN_OUTPUT_DIR}")
+endif()
+set(DOCS_DOXYGEN_HTML_DIR "${DOCS_DOXYGEN_DIR}/html")
+set(DOCS_DOXYGEN_TAGFILE "${DOCS_DOXYGEN_DIR}/doxygen.tag")
+set(DOCS_DOXYGEN_DOXYFILE "${DOCS_DOXYGEN_DIR}/Doxyfile")
+set(DOCS_DOXYGEN_LINK_MAP "${DOCS_BUILD_DIR}/doxygen-links.json")
+
+set(DOCS_DOXYGEN_ENABLED FALSE)
+if(DOCS_DOXYGEN_MODE STREQUAL "on")
+    find_program(DOXYGEN_EXECUTABLE doxygen REQUIRED)
+    set(DOCS_DOXYGEN_ENABLED TRUE)
+elseif(DOCS_DOXYGEN_MODE STREQUAL "auto")
+    find_program(DOXYGEN_EXECUTABLE doxygen)
+    if(DOXYGEN_EXECUTABLE)
+        set(DOCS_DOXYGEN_ENABLED TRUE)
+    endif()
+elseif(NOT DOCS_DOXYGEN_MODE STREQUAL "off")
+    message(FATAL_ERROR "Invalid DOCS_DOXYGEN_MODE: ${DOCS_DOXYGEN_MODE}")
+endif()
+
+if(DOCS_DOXYGEN_ENABLED)
+    find_program(DOT_EXECUTABLE dot)
+    if(DOT_EXECUTABLE)
+        set(DOXYGEN_HAVE_DOT "YES")
+    else()
+        set(DOXYGEN_HAVE_DOT "NO")
+    endif()
+    set(DOXYGEN_PROJECT_NAME "microkernel")
+    set(DOXYGEN_INPUT "${DOCS_REPO_ROOT}")
+    string(
+        CONCAT DOXYGEN_EXCLUDE
+        "${DOCS_REPO_ROOT}/build ${DOCS_REPO_ROOT}/sysroot "
+        "${DOCS_REPO_ROOT}/.venv ${DOCS_REPO_ROOT}/.git "
+        "${DOCS_REPO_ROOT}/docs"
+    )
+    set(DOXYGEN_OUTPUT_DIRECTORY "${DOCS_DOXYGEN_DIR}")
+    set(DOXYGEN_TAGFILE "${DOCS_DOXYGEN_TAGFILE}")
+    set(DOXYGEN_STRIP_FROM_PATH "${DOCS_REPO_ROOT}")
+    file(MAKE_DIRECTORY "${DOCS_DOXYGEN_DIR}")
+    configure_file(
+        "${DOCS_REPO_ROOT}/config/doxygen/Doxyfile.in"
+        "${DOCS_DOXYGEN_DOXYFILE}"
+        @ONLY
+    )
+    add_custom_target(
+        docs-doxygen
+        COMMAND "${DOXYGEN_EXECUTABLE}" "${DOCS_DOXYGEN_DOXYFILE}"
+        WORKING_DIRECTORY "${DOCS_REPO_ROOT}"
+        COMMENT "Building Doxygen HTML and tagfile"
+        VERBATIM
+    )
+    add_custom_target(
+        docs-doxygen-links
+        COMMAND
+            "${DOCS_PYTHON}"
+            "${DOCS_REPO_ROOT}/tools/traceability/doxygen_tagfile_to_links.py"
+            --tagfile "${DOCS_DOXYGEN_TAGFILE}"
+            --output "${DOCS_DOXYGEN_LINK_MAP}"
+        DEPENDS docs-doxygen
+        WORKING_DIRECTORY "${DOCS_REPO_ROOT}"
+        COMMENT "Converting Doxygen tagfile to source link map"
+        VERBATIM
+    )
+endif()
+
 add_custom_target(
     docs
     ALL
@@ -128,6 +198,9 @@ add_custom_target(
     COMMENT "Building Sphinx traceability HTML documentation"
     VERBATIM
 )
+if(DOCS_DOXYGEN_ENABLED)
+    add_dependencies(docs docs-doxygen-links)
+endif()
 
 add_custom_target(
     docs-manual
@@ -157,6 +230,10 @@ add_custom_target(
     COMMENT "Exporting Sphinx-Needs model to ${DOCS_NEEDS_JSON}"
     VERBATIM
 )
+add_dependencies(docs docs-needs)
+if(DOCS_DOXYGEN_ENABLED)
+    add_dependencies(docs-needs docs-doxygen-links)
+endif()
 
 set(DOCS_MANUAL_INSTALL_DIR "share/doc/microkernel")
 install(
@@ -205,6 +282,36 @@ set_tests_properties(
     PROPERTIES LABELS "traceability;docs"
 )
 
+if(DOCS_DOXYGEN_ENABLED)
+    add_test(
+        NAME docs.doxygen
+        COMMAND "${DOXYGEN_EXECUTABLE}" "${DOCS_DOXYGEN_DOXYFILE}"
+        WORKING_DIRECTORY "${DOCS_REPO_ROOT}"
+    )
+    set_tests_properties(
+        docs.doxygen
+        PROPERTIES
+            FIXTURES_SETUP docs_doxygen
+            LABELS "traceability;docs"
+    )
+    add_test(
+        NAME docs.doxygen.links
+        COMMAND
+            "${DOCS_PYTHON}"
+            "${DOCS_REPO_ROOT}/tools/traceability/doxygen_tagfile_to_links.py"
+            --tagfile "${DOCS_DOXYGEN_TAGFILE}"
+            --output "${DOCS_DOXYGEN_LINK_MAP}"
+        WORKING_DIRECTORY "${DOCS_REPO_ROOT}"
+    )
+    set_tests_properties(
+        docs.doxygen.links
+        PROPERTIES
+            FIXTURES_REQUIRED docs_doxygen
+            FIXTURES_SETUP docs_doxygen_links
+            LABELS "traceability;docs"
+    )
+endif()
+
 add_test(
     NAME docs.html
     COMMAND
@@ -220,6 +327,12 @@ set_tests_properties(
     docs.html
     PROPERTIES LABELS "traceability;docs"
 )
+if(DOCS_DOXYGEN_ENABLED)
+    set_tests_properties(
+        docs.html
+        PROPERTIES FIXTURES_REQUIRED docs_doxygen_links
+    )
+endif()
 
 add_test(
     NAME docs.manual
@@ -252,6 +365,12 @@ set_tests_properties(
     docs.needs
     PROPERTIES LABELS "traceability;docs"
 )
+if(DOCS_DOXYGEN_ENABLED)
+    set_tests_properties(
+        docs.needs
+        PROPERTIES FIXTURES_REQUIRED docs_doxygen_links
+    )
+endif()
 
 add_test(
     NAME docs.audit
@@ -267,3 +386,9 @@ set_tests_properties(
         DEPENDS docs.needs
         LABELS "traceability;docs"
 )
+if(DOCS_DOXYGEN_ENABLED)
+    set_tests_properties(
+        docs.audit
+        PROPERTIES FIXTURES_REQUIRED docs_doxygen_links
+    )
+endif()

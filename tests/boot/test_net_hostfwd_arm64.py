@@ -109,7 +109,7 @@ class HostForwardNetArm64Tests(unittest.TestCase):
             t = threading.Thread(target=_reader, daemon=True)
             t.start()
 
-            def _wait_serial(needle: bytes, timeout: float = 300.0) -> bool:
+            def _wait_serial(needle: bytes, timeout: float = 600.0) -> bool:
                 deadline = time.monotonic() + timeout
                 while time.monotonic() < deadline:
                     with lock:
@@ -142,7 +142,7 @@ class HostForwardNetArm64Tests(unittest.TestCase):
 
                 # Start TCP listener translating lowercase->uppercase via nc.
                 _send_serial(b"/boot/nc -l -e '/boot/tr a-z A-Z' 8080 &\n")
-                time.sleep(0.5)
+                time.sleep(1.0)
                 _send_serial(b"/boot/echo NET''READY\n")
                 self.assertTrue(
                     _wait_serial(b"NETREADY"),
@@ -158,13 +158,13 @@ class HostForwardNetArm64Tests(unittest.TestCase):
 
                 received = bytearray()
                 last_err: Exception | None = None
-                for _attempt in range(15):
+                for _attempt in range(20):
                     received = bytearray()
                     try:
                         with socket.create_connection(
-                            ("127.0.0.1", host_port), timeout=5.0
+                            ("127.0.0.1", host_port), timeout=15.0
                         ) as cli:
-                            cli.settimeout(30.0)
+                            cli.settimeout(60.0)
                             cli.sendall(payload)
                             cli.shutdown(socket.SHUT_WR)
                             while True:
@@ -177,7 +177,7 @@ class HostForwardNetArm64Tests(unittest.TestCase):
                             break
                     except OSError as exc:
                         last_err = exc
-                    time.sleep(0.3)
+                    time.sleep(0.5)
 
                 self.assertIsNone(
                     last_err,

@@ -23,7 +23,6 @@ if str(CONF_DIR) not in sys.path:
 
 from needs_model import (  # noqa: E402
     ALL_STATUSES,
-    CODE_TAG_EXCLUDE,
     CONFIG,
     ENABLED_DECISION_TYPES,
     INACTIVE_STATUSES,
@@ -43,6 +42,8 @@ extensions = [
     "sphinx_needs",
     "need_tag_check",
     "readme_include",
+    "source_links",
+    "needs_links",
 ]
 
 _graphviz_mode = CONFIG["build"]["graphviz"]
@@ -62,11 +63,28 @@ myst_enable_extensions = ["colon_fence"]
 myst_fence_as_directive = ["mermaid"]
 myst_heading_anchors = 2
 
+_doxygen_output_dir = str(CONFIG["build"].get("doxygen_output_dir", "doxygen"))
+_relative_link_base = str(
+    CONFIG["build"].get("doxygen_relative_link_base", "")
+)
+if not _relative_link_base:
+    _relative_link_base = f"../{_doxygen_output_dir}/html"
+source_links_file = os.environ.get("DOCS_SOURCE_LINKS_JSON", "")
+doxygen_relative_link_base = _relative_link_base
+doxygen_external_base_url = str(
+    CONFIG["build"].get("doxygen_external_base_url", "")
+)
+docs_external_base_url = str(CONFIG["build"].get("external_base_url", ""))
+needs_links_file = os.environ.get("DOCS_NEEDS_LINKS_JSON", "")
+
 exclude_patterns = [
     "_build",
     "Thumbs.db",
     ".DS_Store",
-    *CODE_TAG_EXCLUDE,
+    "70-validation/raaml",
+    "THIRD-PARTY-NOTICES.md",
+    "agents",
+    "skills",
 ]
 
 html_theme = "alabaster"
@@ -98,6 +116,7 @@ _formal_needs_path = (
     else REPO_ROOT / "build" / "formal" / "needs.json"
 )
 needs_external_needs: list[dict[str, Any]] = []
+
 if _formal_needs_path.is_file():
     needs_external_needs.append(
         {

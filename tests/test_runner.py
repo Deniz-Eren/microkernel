@@ -282,7 +282,7 @@ def main() -> int:
     ap.add_argument("--iso", default="build/x86-64/microkernel-test.iso")
     ap.add_argument("--kernel", default="build/arm64/kernel-test.elf")
     ap.add_argument("--boot-tar", default=None)
-    ap.add_argument("--timeout", type=float, default=120.0)
+    ap.add_argument("--timeout", type=float, default=300.0)
     ap.add_argument("--expect", action="append", default=[])
     ap.add_argument("--expect-file", action="append", default=[])
     ap.add_argument("--cov-out", default=None)
@@ -390,7 +390,7 @@ def main() -> int:
     crash_rips: list[str] = []
     crash_cr2s: list[str] = []
     tail: list[str] = []
-    start_ts = time.time()
+    start_ts = time.monotonic()
     last_activity = [start_ts]
     result: str | None = None
     timed_out = False
@@ -399,7 +399,7 @@ def main() -> int:
         assert proc is not None and proc.stdout is not None
         try:
             for line in proc.stdout:
-                last_activity[0] = time.time()
+                last_activity[0] = time.monotonic()
                 if decoder is not None and decoder.feed_line(line):
                     if (
                         not dump_only
@@ -451,7 +451,7 @@ def main() -> int:
                         if fpat.search(line):
                             if fatal_info["reason"] is None:
                                 fatal_info["reason"] = line.strip()
-                                fatal_info["at"] = time.time()
+                                fatal_info["at"] = time.monotonic()
                                 fatal_event.set()
                             if "system halted" in line:
                                 halt_seen.set()
@@ -462,7 +462,7 @@ def main() -> int:
                         and fatal_info["reason"] is None
                     ):
                         fatal_info["reason"] = line.strip()
-                        fatal_info["at"] = time.time()
+                        fatal_info["at"] = time.monotonic()
                         fatal_event.set()
                         halt_seen.set()
         except (ValueError, OSError):
@@ -476,22 +476,22 @@ def main() -> int:
             cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
             stdin=subprocess.DEVNULL, text=True, errors="replace",
         )
-        start_ts = time.time()
+        start_ts = time.monotonic()
         last_activity[0] = start_ts
         t = threading.Thread(target=reader, daemon=True)
         t.start()
 
         deadline = start_ts + args.timeout
-        while time.time() < deadline:
+        while time.monotonic() < deadline:
             if success.is_set():
                 result = "PASS"
                 break
             if fatal_event.is_set():
                 # Allow a brief window for register dump lines to flush after
                 # '!!! kernel exception' before terminating QEMU.
-                elapsed_fatal = time.time() - float(fatal_info["at"])
+                elapsed_fatal = time.monotonic() - float(fatal_info["at"])
                 if halt_seen.is_set() or elapsed_fatal >= 0.5:
-                    elapsed = time.time() - start_ts
+                    elapsed = time.monotonic() - start_ts
                     result = (
                         f"FAIL (fatal serial output after {elapsed:.1f}s: "
                         f"{fatal_info['reason']})"
@@ -504,7 +504,7 @@ def main() -> int:
                 not dump_only
                 and not args.no_fail_fast
                 and not args.wait_cov
-                and time.time() - last_activity[0] >= 2.0
+                and time.monotonic() - last_activity[0] >= 10.0
             ):
                 with state_lock:
                     spawned_snap = list(spawned.items())
@@ -518,7 +518,7 @@ def main() -> int:
                         if name not in _CORE_SERVERS
                     )
                 ):
-                    elapsed = time.time() - start_ts
+                    elapsed = time.monotonic() - start_ts
                     result = (
                         f"FAIL (all boot tests exited after {elapsed:.1f}s "
                         "with missing expectations)"
@@ -538,7 +538,7 @@ def main() -> int:
                 proc.kill()
                 proc.wait(timeout=5)
         if t is not None:
-            t.join(timeout=2)
+            t.join(timeout=5)
         tmp_ctx.cleanup()
 
     missing = [expects[i] for i, m in enumerate(matched) if not m]

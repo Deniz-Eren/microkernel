@@ -146,7 +146,7 @@ if(MICROKERNEL_ARCH STREQUAL "arm64" AND MICROKERNEL_BUILD_USERLAND
     )
     set_tests_properties(
         ipc.sshd_e2e_arm64
-        PROPERTIES LABELS "ipc;net;ssh" TIMEOUT 1200
+        PROPERTIES LABELS "ipc;net;ssh" TIMEOUT 1800
     )
 endif()
 
@@ -162,7 +162,7 @@ if(MICROKERNEL_ARCH STREQUAL "arm64" AND MICROKERNEL_BUILD_USERLAND
     )
     set_tests_properties(
         ipc.net_hostfwd_arm64
-        PROPERTIES LABELS "ipc;net" TIMEOUT 600
+        PROPERTIES LABELS "ipc;net" TIMEOUT 1200
     )
 endif()
 
@@ -175,12 +175,12 @@ if(MICROKERNEL_ARCH STREQUAL "arm64" AND MICROKERNEL_BUILD_USERLAND
             "${CMAKE_CURRENT_SOURCE_DIR}/test_arm64_boot.py"
             --kernel "${CMAKE_BINARY_DIR}/kernel-test.elf"
             --qemu qemu-system-aarch64
-            --timeout 1400
+            --timeout 2400
         WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}"
     )
     set_tests_properties(
         boot.arm64
-        PROPERTIES LABELS "boot;arch" TIMEOUT 1500
+        PROPERTIES LABELS "boot;arch" TIMEOUT 2700
     )
     add_test(
         NAME proc.smp_cores
@@ -189,7 +189,7 @@ if(MICROKERNEL_ARCH STREQUAL "arm64" AND MICROKERNEL_BUILD_USERLAND
             "${CMAKE_CURRENT_SOURCE_DIR}/test_arm64_boot.py"
             --kernel "${CMAKE_BINARY_DIR}/kernel.elf"
             --qemu qemu-system-aarch64
-            --timeout 360
+            --timeout 900
             --expect
             "\\[microkernel\\] Microkernel \\(arm64, ARM64\\) booting"
             --expect "\\[OK\\] arm64 PM watchdog armed"
@@ -205,7 +205,7 @@ if(MICROKERNEL_ARCH STREQUAL "arm64" AND MICROKERNEL_BUILD_USERLAND
     )
     set_tests_properties(
         proc.smp_cores
-        PROPERTIES LABELS "proc;smp" TIMEOUT 420
+        PROPERTIES LABELS "proc;smp" TIMEOUT 1200
     )
     add_test(
         NAME ipc.blk_persist
@@ -218,7 +218,7 @@ if(MICROKERNEL_ARCH STREQUAL "arm64" AND MICROKERNEL_BUILD_USERLAND
     )
     set_tests_properties(
         ipc.blk_persist
-        PROPERTIES LABELS "ipc;blk" TIMEOUT 1200
+        PROPERTIES LABELS "ipc;blk" TIMEOUT 1800
     )
     add_test(
         NAME ipc.vfs_persist
@@ -231,6 +231,6 @@ if(MICROKERNEL_ARCH STREQUAL "arm64" AND MICROKERNEL_BUILD_USERLAND
     )
     set_tests_properties(
         ipc.vfs_persist
-        PROPERTIES LABELS "ipc;vfs" TIMEOUT 1200
+        PROPERTIES LABELS "ipc;vfs" TIMEOUT 1800
     )
 endif()

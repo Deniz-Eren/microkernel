@@ -8,9 +8,10 @@ Domain `DOCS`: Architecture items for document traceability.
 :satisfies: SYS_DOCS_0001
 :traces: ADR_0001
 
-The document subsystem connects Sphinx, MyST-Parser, Sphinx-Needs, and the code
-marker check tool to CMake and CTest. It also does the standalone `needs.json`
-check ({need}`SYS_DOCS_0001`).
+The document subsystem connects Sphinx, MyST-Parser, Sphinx-Needs, Doxygen, and
+the code marker check tool to CMake and CTest. It also does the standalone
+`needs.json` check and links source and need references to generated HTML
+({need}`SYS_DOCS_0001`).
 ```
 
 ## Traceability and Four-Check Compatibility Model

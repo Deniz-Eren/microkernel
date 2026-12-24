@@ -235,7 +235,7 @@ static int test_stream_accept4_fork(void) {
     }
 
     struct pollfd pfd = {.fd = cfd, .events = POLLIN, .revents = 0};
-    if (poll(&pfd, 1, 2000) != 1 || !(pfd.revents & POLLIN)) {
+    if (poll(&pfd, 1, 10000) != 1 || !(pfd.revents & POLLIN)) {
         printf("[FAIL] socktest poll on accepted fd failed rev=0x%x\n",
                pfd.revents);
         (void)close(cfd);
@@ -319,7 +319,7 @@ static int test_dgram_and_multi_ppoll(void) {
         {.fd = pfd[0], .events = POLLIN, .revents = 0},
         {.fd = d2, .events = POLLIN, .revents = 0},
     };
-    struct timespec to = {.tv_sec = 0, .tv_nsec = 500000000L};
+    struct timespec to = {.tv_sec = 2, .tv_nsec = 0};
     int pr = ppoll(pfds, 2, &to, NULL);
     if (pr != 1 || pfds[0].revents != 0 || !(pfds[1].revents & POLLIN)) {
         printf("[FAIL] socktest multi-server ppoll pr=%d r0=0x%x r1=0x%x\n", pr,

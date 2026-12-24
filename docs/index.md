@@ -26,6 +26,8 @@ decisions through verification and project records.
 - [Verification](60-verification/index.md): Verification items, traceability
   coverage tables, and code-to-doc links.
 - [Records](records/index.md): Conventions, tasks, roadmap, and history.
+- [AIR Validation Records](70-validation/air/index.md): Canonical Architectural
+  and Implementation Review YAML files and the AIR review workflow.
 
 ```{toctree}
 :maxdepth: 3
@@ -39,5 +41,6 @@ manual/index
 40-interfaces/index
 50-components/index
 60-verification/index
+70-validation/air/index
 records/index
 ```

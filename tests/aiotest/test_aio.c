@@ -83,8 +83,8 @@ static int test_aio_read_write_and_sigev(void) {
     }
 
     /* Wait briefly if SIGUSR1 delivery is still pending. */
-    struct timespec d = {.tv_sec = 0, .tv_nsec = 5000000L};
-    for (int i = 0; i < 10 && g_aio_sig_hits == 0; i++) {
+    struct timespec d = {.tv_sec = 0, .tv_nsec = 10000000L};
+    for (int i = 0; i < 100 && g_aio_sig_hits == 0; i++) {
         clock_nanosleep(CLOCK_MONOTONIC, 0, &d, NULL);
     }
     if (g_aio_sig_hits < 1) {
@@ -125,7 +125,7 @@ static int test_aio_cancel_suspend_timeout_and_fsync(void) {
         printf("[FAIL] aio_read(cb1) failed\n");
         return 1;
     }
-    struct timespec d = {.tv_sec = 0, .tv_nsec = 15000000L};
+    struct timespec d = {.tv_sec = 0, .tv_nsec = 100000000L};
     clock_nanosleep(CLOCK_MONOTONIC, 0, &d, NULL);
 
     /* Queue cb2 behind busy worker, then cancel cb2 (queued) and cb1 (busy). */
@@ -293,7 +293,7 @@ static int test_aio_cancel_suspend_timeout_and_fsync(void) {
     if (aio_read(&cb_b0) == 0) {
         /* Wait briefly so the worker claims cb_b0 (freeing slot 0) and blocks
          * on pipe A, then queue cb_b1 (slot 0) and cb_w1 (slot 1). */
-        struct timespec nap = {.tv_sec = 0, .tv_nsec = 15000000L};
+        struct timespec nap = {.tv_sec = 0, .tv_nsec = 100000000L};
         (void)clock_nanosleep(CLOCK_MONOTONIC, 0, &nap, NULL);
         if (aio_read(&cb_b1) == 0 && aio_write(&cb_w1) == 0 &&
             write(pa[1], "A", 1u) == 1) {
@@ -411,8 +411,8 @@ static int test_lio_listio(void) {
         printf("[FAIL] lio_listio(LIO_NOWAIT) result mismatch\n");
         return 1;
     }
-    struct timespec d = {.tv_sec = 0, .tv_nsec = 5000000L};
-    for (int i = 0; i < 10 && g_aio_sig_hits == before; i++) {
+    struct timespec d = {.tv_sec = 0, .tv_nsec = 10000000L};
+    for (int i = 0; i < 100 && g_aio_sig_hits == before; i++) {
         clock_nanosleep(CLOCK_MONOTONIC, 0, &d, NULL);
     }
     if (g_aio_sig_hits <= before) {

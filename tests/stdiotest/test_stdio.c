@@ -47,7 +47,7 @@ static int fmt_helper(char *buf, size_t n, const char *fmt, ...) {
 
 static void wait_for_vfs(void) {
     struct timespec ts = {.tv_sec = 0, .tv_nsec = 20000000L};
-    for (int i = 0; i < 100; i++) {
+    for (int i = 0; i < 500; i++) {
         if (access("/tmp", F_OK) == 0 && access("/boot", F_OK) == 0) {
             return;
         }

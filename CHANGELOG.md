@@ -20,6 +20,16 @@ a Changelog](https://keepachangelog.com).
 
 ## [Unreleased]
 
+### Added
+
+- Added Doxygen source HTML under `build/docs/doxygen/`, the Doxygen tagfile
+  `build/docs/doxygen/doxygen.tag`, and the source link map
+  `build/docs/doxygen-links.json`. Sphinx HTML links `need-code-trace` source
+  references to the Doxygen pages and exports
+  `build/docs/needs/needs-links.json`. The AIR review app uses its native
+  external link options for Sphinx-Needs and Doxygen links (`SWR_DOCS_0010`,
+  `COMP_DOCS_0007`, `VER_DOCS_0012`).
+
 ### Changed
 
 - Added `config/PROJECT_VERSION` as the single project version source across

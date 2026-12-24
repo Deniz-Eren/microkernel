@@ -27,6 +27,7 @@ VALID_ID_STYLES = frozenset({"slug", "number"})
 VALID_MARKUPS = frozenset({"myst", "rst"})
 VALID_CMAKE_MODES = frozenset({"subdirectory", "standalone"})
 VALID_GRAPHVIZ_MODES = frozenset({"auto", "on", "off"})
+VALID_DOXYGEN_MODES = frozenset({"auto", "on", "off"})
 
 SCHEMA_KEYS: dict[str, frozenset[str]] = {
     "project": frozenset({"name", "repo_url", "domains"}),
@@ -46,6 +47,11 @@ SCHEMA_KEYS: dict[str, frozenset[str]] = {
             "python_manifest",
             "docs_auto_install",
             "graphviz",
+            "doxygen",
+            "doxygen_output_dir",
+            "doxygen_relative_link_base",
+            "doxygen_external_base_url",
+            "external_base_url",
         }
     ),
     "checks": frozenset({"file_headers", "prose_packing"}),
@@ -500,6 +506,26 @@ def load_config(root: Path = REPO_ROOT) -> dict[str, Any]:
         raise ValueError("invalid build.cmake_mode")
     if raw["build"].get("graphviz") not in VALID_GRAPHVIZ_MODES:
         raise ValueError("invalid build.graphviz")
+    build = raw["build"]
+    doxygen = build.get("doxygen", "off")
+    if not isinstance(doxygen, str) or doxygen not in VALID_DOXYGEN_MODES:
+        raise ValueError("invalid build.doxygen")
+    build.setdefault("doxygen", doxygen)
+    doxygen_output_dir = build.get("doxygen_output_dir", "doxygen")
+    if not isinstance(doxygen_output_dir, str) or not (
+        doxygen_output_dir.strip()
+    ):
+        raise ValueError("invalid build.doxygen_output_dir")
+    build.setdefault("doxygen_output_dir", doxygen_output_dir)
+    for key in (
+        "doxygen_relative_link_base",
+        "doxygen_external_base_url",
+        "external_base_url",
+    ):
+        value = build.get(key, "")
+        if not isinstance(value, str):
+            raise ValueError(f"invalid build.{key}")
+        build.setdefault(key, value)
     return raw
 
 

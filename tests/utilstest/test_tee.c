@@ -379,7 +379,7 @@ int test_tee_utility(void) {
     (void)close(in_p[0]);
     (void)close(out_p[1]);
     int sig_seen = 0;
-    for (int i = 0; i < 300; i++) {
+    for (int i = 0; i < 500; i++) {
         struct stat st = {0};
         if (stat("/tmp/tee_sig.txt", &st) == 0) {
             sig_seen = 1;
@@ -437,7 +437,7 @@ int test_tee_utility(void) {
     }
     (void)close(in2_p[0]);
     sig_seen = 0;
-    for (int i = 0; i < 300; i++) {
+    for (int i = 0; i < 500; i++) {
         struct stat st = {0};
         if (stat("/tmp/tee_sig2.txt", &st) == 0) {
             sig_seen = 1;

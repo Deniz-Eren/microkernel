@@ -197,7 +197,7 @@ int test_alias_posix_interface(void) {
     }
 
     /* 11. Asynchronous events use the default dispositions. */
-    rc = run_sh_kill("alias sl='sleep 5'; sl", SIGINT, 600, out, sizeof(out));
+    rc = run_sh_kill("alias sl='sleep 5'; sl", SIGINT, 1500, out, sizeof(out));
     if (rc != -1000 - SIGINT) {
         printf("[FAIL] shtest alias default INT rc=%d out='%s'\n", rc, out);
         return -1;

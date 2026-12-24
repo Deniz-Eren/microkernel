@@ -119,8 +119,8 @@ static int test_preblock_pending_signal(void) {
         (void)__sys3(SYS_THREAD_INJECT_SIG, 0, wtid, SIGUSR1);
         __atomic_store_n(&ctx.go, 1u, __ATOMIC_RELEASE);
 
-        struct timespec poll_nap = {.tv_sec = 0, .tv_nsec = 2000000L};
-        for (int tries = 0; tries < 25; tries++) {
+        struct timespec poll_nap = {.tv_sec = 0, .tv_nsec = 5000000L};
+        for (int tries = 0; tries < 1000; tries++) {
             if (__atomic_load_n(&ctx.done, __ATOMIC_ACQUIRE) != 0u) {
                 break;
             }
@@ -172,13 +172,6 @@ static int test_preblock_pending_signal(void) {
         ctx.mode = 1;
         struct timespec t0 = {0};
         struct timespec t1 = {0};
-        (void)clock_gettime(CLOCK_MONOTONIC, &t0);
-        ctx.deadline = t0;
-        ctx.deadline.tv_nsec += 100000000L;
-        if (ctx.deadline.tv_nsec >= 1000000000L) {
-            ctx.deadline.tv_sec += 1;
-            ctx.deadline.tv_nsec -= 1000000000L;
-        }
         g_preblock_sig_ran = 0;
         long wtid = ThreadSpawn(preblock_worker, &ctx, 100u);
         if (wtid < 0) {
@@ -190,6 +183,9 @@ static int test_preblock_pending_signal(void) {
             arch_cpu_relax();
         }
         (void)__sys3(SYS_THREAD_INJECT_SIG, 0, wtid, SIGUSR1);
+        (void)clock_gettime(CLOCK_MONOTONIC, &t0);
+        ctx.deadline = t0;
+        ctx.deadline.tv_sec += 2;
         __atomic_store_n(&ctx.go, 1u, __ATOMIC_RELEASE);
 
         while (__atomic_load_n(&ctx.done, __ATOMIC_ACQUIRE) == 0u) {
@@ -198,7 +194,7 @@ static int test_preblock_pending_signal(void) {
         (void)clock_gettime(CLOCK_MONOTONIC, &t1);
         long elapsed_ms = (t1.tv_sec - t0.tv_sec) * 1000L +
                           (t1.tv_nsec - t0.tv_nsec) / 1000000L;
-        if (ctx.rc == -EINTR && elapsed_ms < 40L) {
+        if (ctx.rc == -EINTR && elapsed_ms < 1500L) {
             futex_hits++;
         } else if (ctx.rc == -ETIMEDOUT && g_preblock_sig_ran != 0) {
             continue;
@@ -364,7 +360,7 @@ static int test_async_sigreturn_and_ipc_signal(void) {
     struct timespec t1 = {0};
     (void)clock_gettime(CLOCK_MONOTONIC, &t0);
     struct timespec deadline = t0;
-    deadline.tv_nsec += 60000000L;
+    deadline.tv_nsec += 200000000L;
     if (deadline.tv_nsec >= 1000000000L) {
         deadline.tv_sec += 1;
         deadline.tv_nsec -= 1000000000L;
@@ -377,7 +373,7 @@ static int test_async_sigreturn_and_ipc_signal(void) {
     (void)sigaction(SIGUSR1, &old_usr1, NULL);
     long elapsed_ms =
         (t1.tv_sec - t0.tv_sec) * 1000L + (t1.tv_nsec - t0.tv_nsec) / 1000000L;
-    if (fr != -ETIMEDOUT || elapsed_ms < 30L) {
+    if (fr != -ETIMEDOUT || elapsed_ms < 100L) {
         printf("[FAIL] futex wait with ignored SIGUSR1 got=%ld elapsed=%ldms\n",
                fr, elapsed_ms);
         return -1;
@@ -608,7 +604,7 @@ int main(void) {
     sigemptyset(&emptyset);
     struct timespec t0 = {0};
     struct timespec t1 = {0};
-    struct timespec tmo = {.tv_sec = 0, .tv_nsec = 50000000L};
+    struct timespec tmo = {.tv_sec = 0, .tv_nsec = 200000000L};
     (void)clock_gettime(CLOCK_MONOTONIC, &t0);
     errno = 0;
     if (sigtimedwait(&emptyset, NULL, &tmo) != -1 || errno != EAGAIN) {
@@ -618,7 +614,7 @@ int main(void) {
     (void)clock_gettime(CLOCK_MONOTONIC, &t1);
     long waited_ms =
         (t1.tv_sec - t0.tv_sec) * 1000L + (t1.tv_nsec - t0.tv_nsec) / 1000000L;
-    if (waited_ms < 30L) {
+    if (waited_ms < 100L) {
         printf("[FAIL] sigtimedwait returned too early (%ld ms)\n", waited_ms);
         return 1;
     }

@@ -45,7 +45,7 @@ static int resolve_net(void) {
     name_reply_t r = {0};
     q.type = NAME_MSG_QUERY;
     strncpy(q.path, "/dev/net", NAME_MAX_PATH - 1u);
-    for (int tries = 0; tries < 100; tries++) {
+    for (int tries = 0; tries < 500; tries++) {
         memset(&r, 0, sizeof(r));
         if (SendMsg(conn, &q, sizeof(q), &r, sizeof(r)) >= 0 && r.err == 0 &&
             r.pid > 0) {

@@ -14,6 +14,7 @@
 #include <string.h>
 #include <sys/intr.h>
 #include <sys/ipc.h>
+#include <time.h>
 
 #define RTC_MAGIC 0x52544331u /* "RTC1" */
 
@@ -59,14 +60,14 @@ int main(void) {
     name_reply_t nr = {0};
 
     int resolved = 0;
-    for (int tries = 0; tries < 2000; tries++) {
+    for (int tries = 0; tries < 5000; tries++) {
         long s = SendMsg(nconn, &nm, sizeof(nm), &nr, sizeof(nr));
         if (s >= 0 && nr.err == 0 && nr.pid > 0) {
             resolved = 1;
             break;
         }
-        for (volatile int spin = 0; spin < 50000; spin++) {
-        }
+        struct timespec ts = {.tv_sec = 0, .tv_nsec = 1000000L};
+        (void)nanosleep(&ts, NULL);
     }
     CloseConnection(nconn);
     if (!resolved) {

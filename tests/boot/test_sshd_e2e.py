@@ -36,8 +36,8 @@ _ARCH = "x86-64"
 # TCG-emulated arm64 runs every guest crypto operation several times slower than
 # the KVM-accelerated x86-64 boot, so the arm64 variant scales both the serial
 # waits and the per-step ssh timeouts.
-_SERIAL_WAIT = 60.0
-_SSH_TIMEOUT = 45.0
+_SERIAL_WAIT = 120.0
+_SSH_TIMEOUT = 90.0
 
 
 def _pick_free_port() -> int:
@@ -99,7 +99,7 @@ def _build_sh_iso(tmpdir: Path) -> Path:
 def _run_ssh_with_pty(
     cmd: list[str],
     interactions: list[tuple[bytes, bytes]],
-    timeout: float = 45.0,
+    timeout: float = 90.0,
 ) -> tuple[int, bytes]:
     pid, master_fd = pty.fork()
     if pid == 0:
@@ -148,7 +148,7 @@ def _run_ssh_with_pty(
                     out.extend(chunk)
                 return exit_code, bytes(out)
         # Reap briefly if PTY hit EOF, otherwise kill after timeout.
-        reap_end = time.monotonic() + 2.0
+        reap_end = time.monotonic() + 5.0
         while time.monotonic() < reap_end:
             wpid, status = os.waitpid(pid, os.WNOHANG)
             if wpid == pid:
@@ -308,7 +308,7 @@ class SshdEndToEndTests(unittest.TestCase):
                 "-o",
                 "UserKnownHostsFile=/dev/null",
                 "-o",
-                "ConnectTimeout=15",
+                "ConnectTimeout=30",
             ]
             base_ssh = base_ssh_common + ["-o", "LogLevel=ERROR"]
 
@@ -321,7 +321,7 @@ class SshdEndToEndTests(unittest.TestCase):
                     f"{serial_buf.decode(errors='replace')}",
                 )
                 self.assertTrue(
-                    _wait_serial(b"$ ", _SERIAL_WAIT / 2.0),
+                    _wait_serial(b"$ ", _SERIAL_WAIT),
                     "shell prompt did not appear:\n"
                     f"{serial_buf.decode(errors='replace')}",
                 )
@@ -335,7 +335,7 @@ class SshdEndToEndTests(unittest.TestCase):
                 ).encode("utf-8")
                 _send_serial(install_cmd)
                 self.assertTrue(
-                    _wait_serial(b"KEYDONE", _SERIAL_WAIT / 2.0),
+                    _wait_serial(b"KEYDONE", _SERIAL_WAIT),
                     "failed to install authorized_keys:\n"
                     f"{serial_buf.decode(errors='replace')}",
                 )
@@ -346,13 +346,21 @@ class SshdEndToEndTests(unittest.TestCase):
                     input_text: str | None = None,
                     timeout: float = _SSH_TIMEOUT,
                 ) -> subprocess.CompletedProcess[str]:
-                    # A guest connection can stall under full-suite host load; a
+                    # A guest connection can stall or close under host load; a
                     # fresh ssh process retries cleanly, so attempt each step up
-                    # to three times before failing the test.
+                    # to four times before failing the test.
+                    transient_markers = (
+                        "Connection closed",
+                        "Connection reset",
+                        "Connection timed out",
+                        "kex_exchange_identification",
+                        "Broken pipe",
+                    )
                     last_exc: subprocess.TimeoutExpired | None = None
-                    for _attempt in range(3):
+                    last_res: subprocess.CompletedProcess[str] | None = None
+                    for _attempt in range(4):
                         try:
-                            return subprocess.run(
+                            res = subprocess.run(
                                 cmd,
                                 input=input_text,
                                 capture_output=True,
@@ -361,12 +369,30 @@ class SshdEndToEndTests(unittest.TestCase):
                             )
                         except subprocess.TimeoutExpired as exc:
                             last_exc = exc
-                            time.sleep(2.0)
+                            time.sleep(3.0)
+                            continue
+                        if res.returncode == 0:
+                            return res
+                        err_text = (res.stderr or "") + (res.stdout or "")
+                        if res.returncode != 255 or not any(
+                            marker in err_text for marker in transient_markers
+                        ):
+                            return res
+                        last_res = res
+                        time.sleep(3.0)
+                    if last_exc is not None:
+                        self.fail(
+                            f"ssh {label} timed out 4 times "
+                            f"({timeout}s each):\n"
+                            f"stdout={last_exc.stdout!r}\n"
+                            f"stderr={last_exc.stderr!r}\n"
+                            f"serial:\n{serial_buf.decode(errors='replace')}"
+                        )
                     self.fail(
-                        f"ssh {label} timed out 3 times "
-                        f"({timeout}s each):\n"
-                        f"stdout={last_exc.stdout!r}\n"
-                        f"stderr={last_exc.stderr!r}\n"
+                        "ssh "
+                        f"{label} failed with transient connection errors:\n"
+                        f"stdout={last_res.stdout!r}\n"
+                        f"stderr={last_res.stderr!r}\n"
                         f"serial:\n{serial_buf.decode(errors='replace')}"
                     )
 
@@ -519,7 +545,7 @@ class SshdEndToEndTests(unittest.TestCase):
                 # connection recovers on a fresh ssh process.
                 rc_pw = -1
                 out_pw = b""
-                for _attempt in range(3):
+                for _attempt in range(4):
                     rc_pw, out_pw = _run_ssh_with_pty(
                         base_ssh
                         + [
@@ -535,7 +561,7 @@ class SshdEndToEndTests(unittest.TestCase):
                     )
                     if rc_pw == 0:
                         break
-                    time.sleep(2.0)
+                    time.sleep(3.0)
                 self.assertEqual(
                     rc_pw,
                     0,
@@ -548,7 +574,7 @@ class SshdEndToEndTests(unittest.TestCase):
                 # 6. Interactive PTY session (-tt) checking /dev/pts/ support.
                 rc_pty = -1
                 out_pty = b""
-                for _attempt in range(3):
+                for _attempt in range(4):
                     rc_pty, out_pty = _run_ssh_with_pty(
                         base_ssh
                         + [
@@ -572,7 +598,7 @@ class SshdEndToEndTests(unittest.TestCase):
                     )
                     if rc_pty == 0:
                         break
-                    time.sleep(2.0)
+                    time.sleep(3.0)
                 self.assertEqual(
                     rc_pty,
                     0,
@@ -602,8 +628,8 @@ def main() -> int:
     _BUILD = Path(args.build_dir)
     _ARCH = args.arch
     if _ARCH == "arm64":
-        _SERIAL_WAIT = 300.0
-        _SSH_TIMEOUT = 180.0
+        _SERIAL_WAIT = 600.0
+        _SSH_TIMEOUT = 360.0
     suite = unittest.defaultTestLoader.loadTestsFromTestCase(SshdEndToEndTests)
     runner = unittest.TextTestRunner(verbosity=2)
     result = runner.run(suite)

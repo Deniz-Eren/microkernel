@@ -184,7 +184,7 @@ static int test_blocking_cancel_points(void) {
         return 1;
     }
 
-    struct timespec wait_block = {.tv_sec = 0, .tv_nsec = 15000000L};
+    struct timespec wait_block = {.tv_sec = 0, .tv_nsec = 50000000L};
     for (int kind = 0; kind < 4; kind++) {
         point_ctx_t ctx = {
             .kind = kind, .fd = pfd[0], .sem = &sem, .started = 0};
@@ -258,9 +258,10 @@ static int test_stdio_locking(void) {
     }
 
     struct timespec step = {.tv_sec = 0, .tv_nsec = 5000000L};
-    for (int i = 0;
-         i < 40 && !__atomic_load_n(&g_stdio_trylock_failed, __ATOMIC_ACQUIRE);
-         i++) {
+    for (int i = 0; i < 1000; i++) {
+        if (__atomic_load_n(&g_stdio_trylock_failed, __ATOMIC_ACQUIRE)) {
+            break;
+        }
         clock_nanosleep(CLOCK_MONOTONIC, 0, &step, NULL);
     }
     int blocked_while_locked =

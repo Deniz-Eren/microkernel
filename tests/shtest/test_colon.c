@@ -75,7 +75,7 @@ int test_colon_posix_interface(void) {
     }
 
     /* 4. Async SIGINT: the default disposition kills the shell. */
-    rc = run_sh_kill(": ; sleep 2", SIGINT, 600, out, sizeof(out));
+    rc = run_sh_kill(": ; sleep 2", SIGINT, 1500, out, sizeof(out));
     if (rc != -1000 - SIGINT) {
         printf("[FAIL] shtest colon default INT rc=%d out='%s'\n", rc, out);
         return -1;

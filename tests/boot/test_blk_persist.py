@@ -59,7 +59,7 @@ class BlkPersistenceTests(unittest.TestCase):
             img = Path(tmpdir) / "persist.img"
             img.write_bytes(b"\x00" * (2 * 1024 * 1024))
             arch = _ARCH
-            timeout = "60" if arch == "x86-64" else "420"
+            timeout = "180" if arch == "x86-64" else "900"
 
             # Boot #1: fresh zeroed disk -> writes gen=1 sentinel to LBA 0.
             p1 = self._boot(

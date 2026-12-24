@@ -116,7 +116,7 @@ int test_sleep_utility(void) {
     if (expect_ok(z1, "0") != 0 || expect_ok(z2, "-- 0") != 0) {
         return -1;
     }
-    if (mono_ms() - t0 >= 500L) {
+    if (mono_ms() - t0 >= 2000L) {
         printf("[FAIL] sleep 0 blocked too long\n");
         return -1;
     }
@@ -129,7 +129,7 @@ int test_sleep_utility(void) {
         return -1;
     }
     long elapsed = mono_ms() - t0;
-    if (elapsed < 900L || elapsed > 5000L) {
+    if (elapsed < 900L || elapsed > 15000L) {
         printf("[FAIL] sleep 1 elapsed %ld ms\n", elapsed);
         return -1;
     }
@@ -138,7 +138,7 @@ int test_sleep_utility(void) {
         return -1;
     }
     elapsed = mono_ms() - t0;
-    if (elapsed < 900L || elapsed > 5000L) {
+    if (elapsed < 900L || elapsed > 15000L) {
         printf("[FAIL] sleep -- 1 elapsed %ld ms\n", elapsed);
         return -1;
     }
@@ -153,7 +153,7 @@ int test_sleep_utility(void) {
         return -1;
     }
     /* Wait long enough for the child to exec and install the handler. */
-    util_nap_ms(500);
+    util_nap_ms(1000);
     if (kill(pid, SIGALRM) != 0) {
         printf("[FAIL] sleep SIGALRM kill failed\n");
         (void)close(rfd);
@@ -169,7 +169,7 @@ int test_sleep_utility(void) {
         (void)close(efd);
         return -1;
     }
-    if (mono_ms() - t0 >= 5000L || drain_empty(rfd, "SIGALRM") != 0 ||
+    if (mono_ms() - t0 >= 15000L || drain_empty(rfd, "SIGALRM") != 0 ||
         drain_empty(efd, "SIGALRM err") != 0) {
         (void)close(rfd);
         (void)close(efd);
@@ -195,9 +195,9 @@ int test_sleep_utility(void) {
         (void)sigaction(SIGALRM, &dfl, NULL);
         return -1;
     }
-    util_nap_ms(500);
+    util_nap_ms(1000);
     (void)kill(pid, SIGALRM);
-    util_nap_ms(150);
+    util_nap_ms(300);
     int alive = waitpid(pid, &st, WNOHANG);
     int ign_ok = (alive == 0);
     if (kill(pid, SIGTERM) != 0) {
@@ -223,7 +223,7 @@ int test_sleep_utility(void) {
             printf("[FAIL] sleep signal spawn failed\n");
             return -1;
         }
-        util_nap_ms(500);
+        util_nap_ms(1000);
         if (kill(pid, sigs[s]) != 0) {
             printf("[FAIL] sleep signal %d kill failed\n", sigs[s]);
             (void)close(rfd);

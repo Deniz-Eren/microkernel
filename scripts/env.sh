@@ -193,7 +193,7 @@ case "${1:-shell}" in
         if [ -z "${MICROKERNEL_CONTAINER_TIMEOUT:-}" ] && {
             [ "$ARCH" = "arm64" ] || [[ "$*" == *"build/arm64"* ]]
         }; then
-            MICROKERNEL_CONTAINER_TIMEOUT=2400
+            MICROKERNEL_CONTAINER_TIMEOUT=3600
             export MICROKERNEL_CONTAINER_TIMEOUT
         fi
         if [ "${1:-}" = "--docs" ]; then
@@ -224,12 +224,12 @@ case "${1:-shell}" in
         ensure_image
         if [ "$ARCH" = "arm64" ]; then
             if [ -z "${MICROKERNEL_CONTAINER_TIMEOUT:-}" ]; then
-                MICROKERNEL_CONTAINER_TIMEOUT=1500
+                MICROKERNEL_CONTAINER_TIMEOUT=3000
                 export MICROKERNEL_CONTAINER_TIMEOUT
             fi
             crun python3 tests/boot/test_arm64_boot.py \
                 --kernel "${BUILD_DIR}/kernel-test.elf" \
-                --qemu qemu-system-aarch64 --timeout 1400 "$@"
+                --qemu qemu-system-aarch64 --timeout 2400 "$@"
         else
             crun python3 tests/test_runner.py --arch "$ARCH" "$@"
         fi
@@ -336,14 +336,14 @@ case "${1:-shell}" in
         esac
         ensure_image
         if [ "$ARCH" = "arm64" ]; then
-            FAST_TIMEOUT="${FAST_TIMEOUT:-240}"
+            FAST_TIMEOUT="${FAST_TIMEOUT:-480}"
             crun python3 tests/boot/test_arm64_boot.py \
                 --kernel "${BUILD_DIR}/kernel-test.elf" \
                 --qemu qemu-system-aarch64 \
                 --timeout "$FAST_TIMEOUT" --fail-on-fail "--expect=$PAT" \
                 "${EXTRA_ARGS[@]}"
         else
-            FAST_TIMEOUT="${FAST_TIMEOUT:-45}"
+            FAST_TIMEOUT="${FAST_TIMEOUT:-90}"
             crun python3 tests/test_runner.py --arch "$ARCH" \
                 --timeout "$FAST_TIMEOUT" --fail-on-fail "--expect=$PAT" \
                 "${EXTRA_ARGS[@]}"

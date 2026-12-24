@@ -29,7 +29,7 @@ int main(void) {
     memcpy(q.path, "/dev/echo", sizeof("/dev/echo"));
     name_reply_t r = {0};
     long s = -1;
-    for (int tries = 0; tries < 80; tries++) {
+    for (int tries = 0; tries < 500; tries++) {
         memset(&r, 0, sizeof(r));
         s = SendMsg(nconnid, &q, sizeof(q), &r, sizeof(r));
         if (s >= 0 && r.err == 0 && r.pid != 0) {

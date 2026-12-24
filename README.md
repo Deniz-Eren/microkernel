@@ -253,7 +253,8 @@ Workspace Guide](formal/index.md), and the [Roadmap](docs/records/ROADMAP.md).
 - `tests/` — QEMU harnesses, Ring 0 and Ring 3 tests, POSIX checks, and boundary
   checks
 - `docs/` — standalone [Microkernel Manual](docs/manual/index.md), Sphinx-Needs
-  model, records, and skills
+  model, records, skills, and [AIR Validation
+  Records](docs/70-validation/air/index.md)
 - `boards/` — Hardware-in-the-Loop board configuration files
 - `cmake/`, `iso/` — Clang target toolchains, port build files, and GRUB
   Multiboot2 configuration
@@ -281,7 +282,8 @@ For build outputs, virtual memory constants, and checklists, refer to the
   Guide](formal/index.md).
 - **Traceability and architecture:** [Traceability Root](docs/index.md), [System
   Context](docs/00-overview/context.md), [Codebase
-  Map](docs/00-overview/codebase-map.md),
+  Map](docs/00-overview/codebase-map.md), [AIR Validation
+  Records](docs/70-validation/air/index.md),
   [Conventions](docs/records/CONVENTIONS.md),
   [ADRs](docs/30-architecture/adr/index.md),
   [BDRs](docs/10-product/bdr/index.md), and

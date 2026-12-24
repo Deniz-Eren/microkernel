@@ -42,7 +42,7 @@ class X8664V3BaselineTests(unittest.TestCase):
             "--cpu",
             "qemu64,+smap,+smep",
             "--timeout",
-            "30",
+            "90",
             "--expect",
             r"\[FAIL\] unsupported CPU: x86-64-v3 baseline required",
             "--expect",

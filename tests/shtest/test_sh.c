@@ -29,7 +29,7 @@
 
 static void wait_for_vfs(void) {
     struct timespec ts = {.tv_sec = 0, .tv_nsec = 20000000L};
-    for (int i = 0; i < 100; i++) {
+    for (int i = 0; i < 500; i++) {
         if (access("/tmp", F_OK) == 0 && access("/boot", F_OK) == 0) {
             return;
         }
@@ -1215,17 +1215,17 @@ static int test_net_cli_utils(void) {
     }
 
     int ok = 0;
-    for (int attempt = 0; attempt < 5; attempt++) {
+    for (int attempt = 0; attempt < 10; attempt++) {
         struct timespec nap = {
             .tv_sec = (attempt == 0) ? 0 : 1,
-            .tv_nsec = (attempt == 0) ? 300000000L : 0L,
+            .tv_nsec = (attempt == 0) ? 500000000L : 0L,
         };
         (void)nanosleep(&nap, NULL);
         out[0] = '\0';
         len = 0;
-        rc = run_sh_capture(
-            "/boot/printf 'netcat loopback\\n' | /boot/nc -w 5 127.0.0.1 18080",
-            NULL, 0, out, sizeof(out), &len);
+        rc = run_sh_capture("/boot/printf 'netcat loopback\\n' | "
+                            "/boot/nc -w 10 127.0.0.1 18080",
+                            NULL, 0, out, sizeof(out), &len);
         if (rc == 0 && strcmp(out, "NETCAT LOOPBACK\n") == 0) {
             ok = 1;
             break;

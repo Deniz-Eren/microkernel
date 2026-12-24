@@ -170,14 +170,14 @@ int test_dot_posix_interface(void) {
 
     /* 5. Async SIGINT: a trap action runs and sourcing continues. */
     rc = run_sh_kill("trap 'echo int_caught' INT; . /tmp/sh_dotsig.sh", SIGINT,
-                     600, out, sizeof(out));
+                     1500, out, sizeof(out));
     if (rc != 0 || !strstr(out, "int_caught\n") || !strstr(out, "sig_done\n")) {
         printf("[FAIL] shtest dot trap INT rc=%d out='%s'\n", rc, out);
         return -1;
     }
 
     /* 6. Async SIGINT: the default disposition kills the shell. */
-    rc = run_sh_kill(". /tmp/sh_dotsig.sh", SIGINT, 600, out, sizeof(out));
+    rc = run_sh_kill(". /tmp/sh_dotsig.sh", SIGINT, 1500, out, sizeof(out));
     if (rc != -1000 - SIGINT) {
         printf("[FAIL] shtest dot default INT rc=%d out='%s'\n", rc, out);
         return -1;

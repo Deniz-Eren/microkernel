@@ -6,7 +6,9 @@ This document tells authors how the docs-as-code traceability model of
 ## Layout and Model
 
 This layout puts documents in folders by abstraction level from `00-overview/`
-through `60-verification/`, with project records in `records/`. Write each item
+through `60-verification/`, with project records in `records/`. Validation
+records are in `70-validation/air/`, and [AIR Validation
+Records](../70-validation/air/index.md) gives their workflow. Write each item
 one time as a Sphinx-Needs directive with a permanent ID, one status, and
 forward links only. Sphinx-Needs calculates all back-links, indexes, and
 coverage views.
@@ -63,6 +65,14 @@ ctest --test-dir build -L docs --output-on-failure
 
 To build documents alone without a root `CMakeLists.txt`, configure with `cmake
 -S docs -B build`.
+
+The docs build also runs Doxygen and writes source HTML to
+`build/docs/doxygen/html/`, the tagfile `build/docs/doxygen/doxygen.tag`, and
+the source link map `build/docs/doxygen-links.json`. Sphinx HTML links
+`need-code-trace` source references to those pages and writes
+`build/docs/needs/needs-links.json`. CTest `docs.doxygen` and
+`docs.doxygen.links` build the Doxygen fixture, and CTest `docs.html`,
+`docs.needs`, and `docs.audit` require it.
 
 ## Source Text Conventions
 

@@ -13,8 +13,9 @@ controls)
 
 The image contains Clang, LLD, LLVM `compiler-rt` `aarch64` bare-metal builtins
 (`libclang_rt.builtins-aarch64.a`), CMake, Ninja, and Lean 4 (`v4.36.0` with
-`lake`). It also contains GRUB tools, xorriso, mtools, QEMU, and Python 3.
-Podman mounts the project directory at `/workspace` in the container.
+`lake`). It also contains GRUB tools, xorriso, mtools, QEMU, Python 3, Doxygen,
+and Graphviz. Podman mounts the project directory at `/workspace` in the
+container.
 
 ## Initial Configuration
 
@@ -35,7 +36,7 @@ Podman mounts the project directory at `/workspace` in the container.
 | `./scripts/env.sh build [args]` | Configure if needed and build |
 | `./scripts/env.sh build-code [args]` | Fast C/ISO build (skips Sphinx) |
 | `./scripts/env.sh formal [args]` | Build `formal/` into `build/formal/` |
-| `./scripts/env.sh docs [args]` | Build `formal/` and `build/docs/` |
+| `./scripts/env.sh docs [args]` | Build `formal/`, Doxygen, and `build/docs/` |
 | `./scripts/env.sh lint [paths]` | Run `clang-tidy` on `build/<arch>/` |
 | `./scripts/env.sh ctest [args]` | Run CTest (`--formal`/`--docs`/`arch`) |
 | `./scripts/env.sh test [args]` | Start QEMU ([cmake](../cmake/SKILL.md)) |
@@ -62,6 +63,23 @@ container-created directories under `build/` with `./scripts/env.sh rm -rf` or
 For build, test, and lint procedures, start `scripts/build-agent.sh` (refer to
 the [cmake skill](../cmake/SKILL.md)).
 
+## Documentation Build and Link Outputs
+
+`./scripts/env.sh docs` builds `build/docs/html/`, `build/docs/doxygen/html/`,
+`build/docs/doxygen/doxygen.tag`, `build/docs/doxygen-links.json`,
+`build/docs/manual-html/`, `build/docs/needs/needs.json`, and
+`build/docs/needs/needs-links.json`. The `docs` target depends on
+`docs-doxygen-links` and `docs-needs`. CTest `docs.doxygen` builds Doxygen as
+fixture `docs_doxygen`, and CTest `docs.doxygen.links` sets fixture
+`docs_doxygen_links` for `docs.html`, `docs.needs`, and `docs.audit`.
+
+After the `air` skill generates `build/air/`, use its native external link
+options for Sphinx-Needs and Doxygen links. Build the docs first so
+`build/docs/needs/needs.json` and `build/docs/doxygen/doxygen.tag` exist. Pass
+`--needs-json build/docs/needs/needs.json`, `--sphinx-html-base ../docs/html`,
+`--doxygen-tagfile build/docs/doxygen/doxygen.tag`, and `--doxygen-html-base
+../docs/doxygen` to the `air` generator.
+
 ## Dependencies
 
 `Containerfile` specifies the apt tool packages. To add a dependency:
@@ -82,7 +100,9 @@ passes `--device /dev/kvm` and `--group-add keep-groups` into the container. The
 - **`image not found` on first start:** `env.sh` makes the image automatically.
   Make sure that Podman operates without root problems (`podman info`).
 - **Missing tool in container:** Add the package to `Containerfile` and make the
-  image again (refer to Dependencies).
+  image again (refer to Dependencies). Doxygen and Graphviz are in
+  `Containerfile` for the docs build, so an older `microkernel-dev` image must
+  be rebuilt with `podman build -t microkernel-dev .`.
 - **Expired cache after a toolchain change:** Start `./scripts/env.sh clean`,
   then start `configure` and `build`.
 - **Container cannot write to `/workspace`:** Examine the SELinux volume option

@@ -137,8 +137,8 @@ static int test_pgid_setsid_wait_kill(void) {
     }
 
     /* Wait until c1 has updated its pgid, then verify waitpid(0) reaps c2. */
-    for (int i = 0; i < 50 && getpgid(c1) != c1; i++) {
-        sleep_ms(5);
+    for (int i = 0; i < 200 && getpgid(c1) != c1; i++) {
+        sleep_ms(10);
     }
     if (getpgid(c1) != c1 || getpgid(c2) != self) {
         printf("[FAIL] child pgid setup failed\n");
@@ -200,7 +200,7 @@ static int test_pgid_setsid_wait_kill(void) {
 static int test_tty_isig_and_tcsetpgrp(void) {
     /* Wait until earlier prio-100 tests (including ttytest) have exited. */
     struct __k_sys_stats ks = {0};
-    for (int i = 0; i < 400; i++) {
+    for (int i = 0; i < 1500; i++) {
         if (SysStats(&ks) == 0 && ks.live_procs <= 9u) {
             break;
         }
@@ -232,8 +232,8 @@ static int test_tty_isig_and_tcsetpgrp(void) {
         }
     }
     (void)setpgid(child, child);
-    for (int i = 0; i < 50 && getpgid(child) != child; i++) {
-        sleep_ms(5);
+    for (int i = 0; i < 200 && getpgid(child) != child; i++) {
+        sleep_ms(10);
     }
 
     if (tcsetpgrp(STDIN_FILENO, child) != 0 ||

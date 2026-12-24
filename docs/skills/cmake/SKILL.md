@@ -24,7 +24,10 @@ errors. Each architecture builds into `build/<arch>/` with its own
 | `./scripts/env.sh configure` | Configure `build/<arch>/` (Ninja) |
 | `./scripts/env.sh build` | Configure if needed and build |
 | `./scripts/env.sh build-code` | Fast C and ISO/kernel build |
+| `./scripts/env.sh formal [args]` | Build `formal/` into `build/formal/` |
+| `./scripts/env.sh docs [args]` | Build Doxygen and `build/docs/` |
 | `./scripts/env.sh test` | Start the QEMU test harness |
+| `./scripts/env.sh ctest [args]` | Run CTest (`--formal`/`--docs`/`arch`) |
 | `./scripts/env.sh test-fast '<re>'` | Fast QEMU test (`--fail-on-fail`) |
 | `./scripts/env.sh check-fast` | All format, text, STE, and checks |
 | `./scripts/env.sh libc-exports [re]` | List exported `libc.so` symbols |
@@ -78,6 +81,8 @@ Root `CMakeLists.txt` delegates each subsystem to its own `CMakeLists.txt` or
 - `tests/CMakeLists.txt` delegates to `tests/kernel/`, `tests/boot/`,
   `tests/posix/`, `tests/arch/`, `tests/coverage/`, `tests/hil/`, and each Ring
   3 suite under `tests/<suite>/`.
+- `docs/CMakeLists.txt` builds Sphinx HTML, the standalone manual, Doxygen
+  source HTML, `needs.json`, and the Doxygen link map.
 
 ## Test harness
 
@@ -137,7 +142,29 @@ Architecture-independent Sphinx traceability documents build one time into
 `build/docs/html` through `docs/CMakeLists.txt` with CTest checks (unit tests,
 HTML build, `needs.json` output, and model check). `DOCS_AUTO_INSTALL` defaults
 to `ON` so clean container builds create `build/docs/venv` automatically when
-Sphinx is absent:
+Sphinx is absent.
+
+The docs build also runs Doxygen into `build/docs/doxygen/html/`. It writes
+`build/docs/doxygen/doxygen.tag` and converts it to
+`build/docs/doxygen-links.json` with
+`tools/traceability/doxygen_tagfile_to_links.py`.
+`config/sphinx/source_links.py` links `need-code-trace` source references to the
+Doxygen pages, and `config/sphinx/needs_links.py` writes
+`build/docs/needs/needs-links.json`. The `docs` target depends on
+`docs-doxygen-links` and `docs-needs`, so `./scripts/env.sh docs` also writes
+`build/docs/needs/needs.json`.
+
+CTest `docs.doxygen` builds Doxygen as fixture `docs_doxygen`. CTest
+`docs.doxygen.links` converts the tagfile and sets fixture `docs_doxygen_links`.
+CTest `docs.html`, `docs.needs`, and `docs.audit` require that fixture.
+
+After the `air` skill generates `build/air/`, use its native external link
+options for Sphinx-Needs and Doxygen links. Build the docs first with
+`./scripts/env.sh docs` so `build/docs/needs/needs.json` and
+`build/docs/doxygen/doxygen.tag` exist. Pass `--needs-json
+build/docs/needs/needs.json`, `--sphinx-html-base ../docs/html`,
+`--doxygen-tagfile build/docs/doxygen/doxygen.tag`, and `--doxygen-html-base
+../docs/doxygen` to the `air` generator.
 
 ```bash
 ./scripts/env.sh formal

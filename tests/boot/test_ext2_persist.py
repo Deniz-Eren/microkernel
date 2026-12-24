@@ -59,7 +59,7 @@ class Ext2PersistenceTests(unittest.TestCase):
             img = Path(tmpdir) / "ext2.img"
             img.write_bytes(b"\x00" * (2 * 1024 * 1024))
             arch = _ARCH
-            timeout = "60" if arch == "x86-64" else "420"
+            timeout = "180" if arch == "x86-64" else "900"
 
             # Boot #1: virgin disk -> vfsserv formats ext2, ext2test writes
             # /mnt/persist/counter.txt (gen=1) and 16 KiB /mnt/persist/big.bin.

@@ -89,11 +89,14 @@ class NeedCodeTraceDirective(Directive):
                 label = f"{rel_file}:{line_no}"
                 if repo_url:
                     ref_uri = f"{repo_url}/blob/main/{rel_file}#L{line_no}"
-                    loc_para += nodes.reference(
-                        "", label, refuri=ref_uri
+                    ref = nodes.reference(
+                        "", label, refuri=ref_uri, classes=["source-link"]
                     )
                 else:
-                    loc_para += nodes.literal(text=label)
+                    ref = nodes.literal(text=label)
+                ref["source_file"] = rel_file
+                ref["source_line"] = line_no
+                loc_para += ref
             loc_entry += loc_para
             row += loc_entry
             tbody += row

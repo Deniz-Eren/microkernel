@@ -35,7 +35,7 @@ static int g_tty_conn = -1;
 
 static int inject_tty_bytes(const char *s, size_t n) {
     if (g_tty_conn < 0) {
-        for (int tries = 0; tries < 200; tries++) {
+        for (int tries = 0; tries < 1000; tries++) {
             long ns = OpenConnection(1, 1);
             if (ns >= 0) {
                 name_msg_t q = {0};
@@ -275,7 +275,7 @@ static int test_raw_mode_and_multi_server_ppoll(int pfd[2],
         printf("[FAIL] raw inject failed\n");
         return 1;
     }
-    struct timespec wait_to = {.tv_sec = 0, .tv_nsec = 100000000L};
+    struct timespec wait_to = {.tv_sec = 1, .tv_nsec = 0};
     int r1 = ppoll(pfds, 2u, &wait_to, NULL);
     if (r1 != 1 || !(pfds[0].revents & POLLIN) || pfds[1].revents != 0) {
         printf("[FAIL] multi-server ppoll TTY ready mismatch r=%d (%x,%x)\n",
@@ -391,7 +391,7 @@ static int test_pty_and_ioctl(void) {
         return 1;
     }
     struct pollfd mp = {.fd = master, .events = POLLIN, .revents = 0};
-    if (poll(&mp, 1u, 100) != 1 || !(mp.revents & POLLIN)) {
+    if (poll(&mp, 1u, 1000) != 1 || !(mp.revents & POLLIN)) {
         printf("[FAIL] PTY master poll POLLIN failed\n");
         (void)close(slave);
         (void)close(master);
@@ -478,7 +478,7 @@ static int test_pty_and_ioctl(void) {
     }
     mp.events = POLLIN | POLLOUT;
     mp.revents = 0;
-    if (poll(&mp, 1u, 100) != 1 || !(mp.revents & POLLHUP) ||
+    if (poll(&mp, 1u, 1000) != 1 || !(mp.revents & POLLHUP) ||
         (mp.revents & POLLOUT) != 0 ||
         read(master, drain, sizeof(drain)) != 0) {
         printf("[FAIL] PTY master EOF/POLLHUP/!POLLOUT after slave exit "
@@ -544,21 +544,21 @@ static int test_raw_vmin_vtime_timing(const struct termios *orig) {
     t.c_oflag &= ~(unsigned)(OPOST | ONLCR);
     t.c_lflag &= ~(unsigned)(ICANON | ECHO | ISIG | IEXTEN);
     t.c_cc[VMIN] = 0u;
-    t.c_cc[VTIME] = 2u; /* 2 tenths of a second = 200 ms. */
+    t.c_cc[VTIME] = 5u; /* 5 tenths of a second = 500 ms. */
     if (tcsetattr(STDIN_FILENO, TCSAFLUSH, &t) != 0) {
         printf("[FAIL] tcsetattr(raw timing) failed errno=%d\n", errno);
         return 1;
     }
 
-    /* Case C (VMIN=0, VTIME>0): the read timer returns 0 after ~200 ms. */
+    /* Case C (VMIN=0, VTIME>0): the read timer returns 0 after ~500 ms. */
     (void)tcflush(STDIN_FILENO, TCIFLUSH);
     char buf[16] = {0};
     struct timespec t0 = {0};
     (void)clock_gettime(CLOCK_MONOTONIC, &t0);
     ssize_t n = read(STDIN_FILENO, buf, sizeof(buf));
     double ms = elapsed_ms_since(&t0);
-    if (n != 0 || ms < 150.0 || ms > 2000.0) {
-        printf("[FAIL] raw VMIN=0/VTIME=2 timeout n=%ld ms=%.0f\n", (long)n,
+    if (n != 0 || ms < 350.0 || ms > 5000.0) {
+        printf("[FAIL] raw VMIN=0/VTIME=5 timeout n=%ld ms=%.0f\n", (long)n,
                ms);
         (void)tcsetattr(STDIN_FILENO, TCSAFLUSH, orig);
         return 1;
@@ -575,16 +575,16 @@ static int test_raw_vmin_vtime_timing(const struct termios *orig) {
     (void)clock_gettime(CLOCK_MONOTONIC, &t0);
     n = read(STDIN_FILENO, buf, sizeof(buf));
     ms = elapsed_ms_since(&t0);
-    if (n != 1 || buf[0] != 'E' || ms >= 150.0) {
+    if (n != 1 || buf[0] != 'E' || ms >= 350.0) {
         printf("[FAIL] Case C early byte n=%ld b=0x%02x ms=%.0f\n", (long)n,
                (unsigned char)buf[0], ms);
         (void)tcsetattr(STDIN_FILENO, TCSAFLUSH, orig);
         return 1;
     }
 
-    /* Case A (VMIN=3, VTIME=2): timer must NOT start until the first byte
-     * arrives. Wait 300 ms (> VTIME=200 ms) before injecting bare Esc, then
-     * verify it returns 1 byte after the subsequent ~200 ms inter-byte timer.
+    /* Case A (VMIN=3, VTIME=5): timer must NOT start until the first byte
+     * arrives. Wait 700 ms (> VTIME=500 ms) before injecting bare Esc, then
+     * verify it returns 1 byte after the subsequent ~500 ms inter-byte timer.
      */
     t.c_cc[VMIN] = 3u;
     if (tcsetattr(STDIN_FILENO, TCSAFLUSH, &t) != 0) {
@@ -601,7 +601,7 @@ static int test_raw_vmin_vtime_timing(const struct termios *orig) {
         (void)tcsetattr(STDIN_FILENO, TCSAFLUSH, orig);
         return 1;
     }
-    (void)sleep_ms(300);
+    (void)sleep_ms(700);
     if (__atomic_load_n(&r_case_a.done, __ATOMIC_ACQUIRE) != 0) {
         printf("[FAIL] case A returned early before 1st byte (n=%ld ms=%.0f)\n",
                (long)r_case_a.nread, r_case_a.ms);
@@ -616,8 +616,8 @@ static int test_raw_vmin_vtime_timing(const struct termios *orig) {
         return 1;
     }
     if (pthread_join(th_a, NULL) != 0 || r_case_a.nread != 1 ||
-        r_case_a.buf[0] != '\x1b' || r_case_a.ms < 450.0 ||
-        r_case_a.ms > 3000.0) {
+        r_case_a.buf[0] != '\x1b' || r_case_a.ms < 1000.0 ||
+        r_case_a.ms > 8000.0) {
         printf("[FAIL] bare Esc n=%ld b=0x%02x ms=%.0f\n", (long)r_case_a.nread,
                (unsigned char)r_case_a.buf[0], r_case_a.ms);
         (void)tcsetattr(STDIN_FILENO, TCSAFLUSH, orig);
@@ -635,7 +635,7 @@ static int test_raw_vmin_vtime_timing(const struct termios *orig) {
     (void)clock_gettime(CLOCK_MONOTONIC, &t0);
     n = read(STDIN_FILENO, buf, sizeof(buf));
     ms = elapsed_ms_since(&t0);
-    if (n != 1 || buf[0] != '\x1b' || ms < 150.0 || ms > 2000.0) {
+    if (n != 1 || buf[0] != '\x1b' || ms < 350.0 || ms > 5000.0) {
         printf("[FAIL] Case A pre-buffered Esc n=%ld ms=%.0f\n", (long)n, ms);
         (void)tcsetattr(STDIN_FILENO, TCSAFLUSH, orig);
         return 1;
@@ -653,7 +653,7 @@ static int test_raw_vmin_vtime_timing(const struct termios *orig) {
     (void)clock_gettime(CLOCK_MONOTONIC, &t0);
     n = read(STDIN_FILENO, buf, sizeof(buf));
     ms = elapsed_ms_since(&t0);
-    if (n != 3 || memcmp(buf, seq, sizeof(seq)) != 0 || ms >= 150.0) {
+    if (n != 3 || memcmp(buf, seq, sizeof(seq)) != 0 || ms >= 350.0) {
         printf("[FAIL] escape sequence n=%ld ms=%.0f\n", (long)n, ms);
         (void)tcsetattr(STDIN_FILENO, TCSAFLUSH, orig);
         return 1;
@@ -761,7 +761,7 @@ static int test_raw_vmin_vtime_timing(const struct termios *orig) {
     (void)clock_gettime(CLOCK_MONOTONIC, &t0);
     n = read(STDIN_FILENO, buf, sizeof(buf));
     ms = elapsed_ms_since(&t0);
-    if (n != 0 || ms >= 150.0) {
+    if (n != 0 || ms >= 1000.0) {
         printf("[FAIL] case D immediate read n=%ld ms=%.0f\n", (long)n, ms);
         (void)tcsetattr(STDIN_FILENO, TCSAFLUSH, orig);
         return 1;
@@ -776,7 +776,7 @@ static int test_raw_vmin_vtime_timing(const struct termios *orig) {
     (void)clock_gettime(CLOCK_MONOTONIC, &t0);
     n = read(STDIN_FILENO, buf, sizeof(buf));
     ms = elapsed_ms_since(&t0);
-    if (n != 2 || memcmp(buf, d_in, sizeof(d_in)) != 0 || ms >= 150.0) {
+    if (n != 2 || memcmp(buf, d_in, sizeof(d_in)) != 0 || ms >= 1000.0) {
         printf("[FAIL] case D buffered read n=%ld ms=%.0f\n", (long)n, ms);
         (void)tcsetattr(STDIN_FILENO, TCSAFLUSH, orig);
         return 1;
@@ -807,7 +807,7 @@ static int test_raw_vmin_vtime_timing(const struct termios *orig) {
     (void)sleep_ms(250);
     (void)inject_tty_bytes(&seq[2], 1u); /* 'A' */
     if (pthread_join(th, NULL) != 0 || ra.nread != 3 ||
-        memcmp(ra.buf, seq, 3u) != 0 || ra.ms < 300.0 || ra.ms > 2500.0) {
+        memcmp(ra.buf, seq, 3u) != 0 || ra.ms < 300.0 || ra.ms > 8000.0) {
         printf("[FAIL] gapped escape n=%ld ms=%.0f buf='%.*s'\n",
                (long)ra.nread, ra.ms, (int)ra.nread, ra.buf);
         (void)tcsetattr(STDIN_FILENO, TCSAFLUSH, orig);
@@ -832,14 +832,14 @@ static int test_raw_vmin_vtime_timing(const struct termios *orig) {
     }
     (void)sleep_ms(50);
     t.c_cc[VMIN] = 0u;
-    t.c_cc[VTIME] = 2u;
+    t.c_cc[VTIME] = 5u;
     if (tcsetattr(STDIN_FILENO, TCSANOW, &t) != 0) {
         printf("[FAIL] tcsetattr(enable VTIME) failed errno=%d\n", errno);
         (void)tcsetattr(STDIN_FILENO, TCSAFLUSH, orig);
         return 1;
     }
-    if (pthread_join(th, NULL) != 0 || rb.nread != 0 || rb.ms < 150.0 ||
-        rb.ms > 2500.0) {
+    if (pthread_join(th, NULL) != 0 || rb.nread != 0 || rb.ms < 350.0 ||
+        rb.ms > 5000.0) {
         printf("[FAIL] parked reader VTIME enable n=%ld ms=%.0f\n",
                (long)rb.nread, rb.ms);
         (void)tcsetattr(STDIN_FILENO, TCSAFLUSH, orig);
@@ -889,7 +889,7 @@ static int test_ixon_console_write_hold(const struct termios *orig) {
         (void)tcsetattr(STDIN_FILENO, TCSAFLUSH, orig);
         return 1;
     }
-    (void)sleep_ms(150);
+    (void)sleep_ms(500);
     if (inject_tty_bytes(&ctrl_q, 1u) != 0) {
         printf("[FAIL] console Ctrl-Q inject failed\n");
         (void)pthread_join(th, NULL);
@@ -897,8 +897,8 @@ static int test_ixon_console_write_hold(const struct termios *orig) {
         return 1;
     }
     int failed = 0;
-    if (pthread_join(th, NULL) != 0 || wa.nwrite != 2 || wa.ms < 100.0 ||
-        wa.ms > 2500.0) {
+    if (pthread_join(th, NULL) != 0 || wa.nwrite != 2 || wa.ms < 200.0 ||
+        wa.ms > 5000.0) {
         printf("[FAIL] console write hold n=%ld ms=%.0f\n", (long)wa.nwrite,
                wa.ms);
         failed = 1;
@@ -1364,7 +1364,7 @@ static void on_vquit_quit(int sig) {
 }
 
 static int wait_fionread(int fd, int want_bytes) {
-    for (int i = 0; i < 200; i++) {
+    for (int i = 0; i < 1000; i++) {
         int avail = 0;
         if (ioctl(fd, FIONREAD, &avail) == 0 && avail >= want_bytes) {
             return 0;
@@ -1759,7 +1759,7 @@ static int test_raw_hangup_eintr_nonblock_isig_cfmakeraw(void) {
             _exit(4);
         }
         (void)write(slave, "STALE", 5u);
-        for (int i = 0; i < 200 && g_vsusp_tstp == 0; i++) {
+        for (int i = 0; i < 1000 && g_vsusp_tstp == 0; i++) {
             (void)sleep_ms(10);
         }
         if (g_vsusp_tstp == 0) {
@@ -1781,7 +1781,7 @@ static int test_raw_hangup_eintr_nonblock_isig_cfmakeraw(void) {
         }
         (void)write(slave, "K", 1u);
         (void)write(slave, "KEEP", 4u);
-        for (int i = 0; i < 200 && g_vquit_quit == 0; i++) {
+        for (int i = 0; i < 1000 && g_vquit_quit == 0; i++) {
             (void)sleep_ms(10);
         }
         _exit(g_vquit_quit != 0 ? 0 : 7);

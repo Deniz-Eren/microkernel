@@ -139,3 +139,17 @@ poison flags, variable shifts, non-volatile or unaligned loads and stores,
 unknown inline assembly, calls, and module globals. Each invalid input must exit
 non-zero without writing an output file ({need}`SWR_DOCS_0009`).
 ```
+
+```{ver} Test of Doxygen link maps and AIR app hyperlinks
+:id: VER_DOCS_0012
+:status: active
+:tags: unit
+:verifies: SWR_DOCS_0010
+
+`DoxygenTagfileTests` in `tests/traceability/test_doxygen_tagfile.py` tests the
+Doxygen tagfile link map. `SourceLinksTests` and `NeedsLinksTests` in
+`tests/traceability/test_source_links.py` test source-link rewriting and
+needs-link export. CTest `docs.doxygen` builds Doxygen HTML, CTest
+`docs.doxygen.links` writes `doxygen-links.json`, and CTest `docs.html`,
+`docs.needs`, and `docs.audit` use that fixture ({need}`SWR_DOCS_0010`).
+```

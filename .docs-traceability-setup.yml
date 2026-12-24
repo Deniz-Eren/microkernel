@@ -44,12 +44,19 @@ model:
     - THIRD-PARTY-NOTICES.md
     - agents
     - skills
+    - docs/70-validation/air
+    - docs/70-validation/raaml
 
 build:
   cmake_mode: subdirectory
   python_manifest: requirements.txt
   docs_auto_install: false
   graphviz: auto
+  doxygen: on
+  doxygen_output_dir: "doxygen"
+  doxygen_relative_link_base: ""
+  doxygen_external_base_url: ""
+  external_base_url: ""
 
 checks:
   file_headers: true

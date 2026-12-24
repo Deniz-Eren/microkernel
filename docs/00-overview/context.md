@@ -114,7 +114,8 @@ flowchart TD
 ├── formal/                     <- Lean 4 formal verification workspace
 ├── tests/                      <- QEMU harness, Ring 3, POSIX, and doc tests
 ├── config/sphinx/              <- Sphinx-Needs model, config, and tag scanner
-├── tools/                      <- Traceability audit, POSIX audit, STE check
+├── config/doxygen/             <- Doxygen configuration template
+├── tools/                      <- Traceability, POSIX, docs, and STE tools
 ├── scripts/                    <- Container, build, format, hook, tar scripts
 ├── iso/                        <- GRUB Multiboot2 boot configuration
 ├── cmake/                      <- Clang cross-compilation toolchain
@@ -128,6 +129,8 @@ flowchart TD
     ├── 40-interfaces/          <- Interface Control Documents (ICD_)
     ├── 50-components/          <- White-box component specifications (COMP_)
     ├── 60-verification/        <- Verification specs (VER_) and matrices
+    ├── 70-validation/          <- Validation records
+    │   └── air/                <- AIR review YAML and index.md
     ├── records/                <- Conventions, tasks, roadmap, and history
     ├── THIRD-PARTY-NOTICES.md  <- Legal third-party attributions
     ├── agents/                 <- Build and format subagent files
@@ -179,9 +182,16 @@ flowchart TD
   `stdiotest`, `socktest`, `shtest`, `utilstest`, `jobtest`, `simdtest`,
   `mathtest`, `blktest`, `ext2test`, `smptest`, `stresstest`), `posix/`
   compatibility checks, and `traceability/` unit tests.
-- `config/sphinx/`, `tools/`: Sphinx-Needs model (`needs_model.py`), code marker
-  checker (`need_tag_check.py`), `check_needs_audit.py`, `audit_lib.py`, and
-  `check_ste.py`.
+- `config/sphinx/`, `config/doxygen/`, `tools/`: Sphinx-Needs model
+  (`needs_model.py`), code marker checker (`need_tag_check.py`), Doxygen source
+  links (`config/sphinx/source_links.py`), stable need links
+  (`config/sphinx/needs_links.py`), Doxygen tagfile converter
+  (`tools/traceability/doxygen_tagfile_to_links.py`), `check_needs_audit.py`,
+  `audit_lib.py`, and `check_ste.py`.
+- `docs/70-validation/air/`: Canonical AIR review YAML files and the [AIR
+  Validation Records](../70-validation/air/index.md) entry point. The index
+  explains schema validation, HTML generation, multi-reviewer YAML, and
+  handover.
 - `scripts/`: `env.sh` (Podman workflow), `enter-dev.sh` (interactive shell),
   `mk_boot_tar.py` (ustar packer), `build-agent.sh` (all pre-commit checks),
   `formatter-agent.sh`, `install-git-hooks.sh`, and tracked `hooks/`
@@ -189,7 +199,8 @@ flowchart TD
 - `cmake/clang-x86-64.cmake`, `cmake/arch/x86-64.cmake`: Clang target toolchain
   and platform build options (`-DMICROKERNEL_ARCH=x86-64`, LLD, LLVM binutils).
 - `Containerfile`: Debian container with Clang, LLD, CMake, Ninja, GRUB tools,
-  xorriso, mtools, QEMU, Python 3, `clang-format`, and `clang-tidy`.
+  xorriso, mtools, QEMU, Python 3, `clang-format`, `clang-tidy`, Doxygen, and
+  Graphviz.
 
 ## Integration Points
 
@@ -213,3 +224,5 @@ flowchart TD
   `clang-tidy`, full CTest, and `commit-msg` validation.
 - `technical_terms.txt` and `allowed_phrases.txt`: Project term files that
   optional `tools/check_ste.py` (`ste-writing-skill`) uses.
+- `docs/70-validation/air/index.md`: Entry point for AIR review YAML,
+  validation, HTML generation, and refactoring handover records.

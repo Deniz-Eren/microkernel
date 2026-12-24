@@ -145,7 +145,7 @@ static int run_capture_pty(const char *path, char *const args[],
     size_t got = 0u;
     while (got + 1u < out_sz) {
         struct pollfd pfd = {.fd = master, .events = POLLIN, .revents = 0};
-        if (poll(&pfd, 1u, 100) <= 0 || !(pfd.revents & POLLIN)) {
+        if (poll(&pfd, 1u, 1000) <= 0 || !(pfd.revents & POLLIN)) {
             break;
         }
         ssize_t n = read(master, out + got, out_sz - 1u - got);

@@ -48,6 +48,19 @@ you know the core layout rules.
     `microkernel-ports-dev-<arch>_<ver>_all.deb` (`ADR_0067`)
   - Ring 3 test executables: `build/x86-64/tests/<name>/<name>` (for example
     `build/x86-64/tests/zlibtest/zlibtest`)
+- Documentation outputs stay under `build/docs/`. `build/docs/html/` holds the
+  Sphinx-Needs site, and `build/docs/doxygen/html/` holds Doxygen source pages.
+  `build/docs/doxygen/doxygen.tag` is the Doxygen tagfile, and
+  `build/docs/doxygen-links.json` maps source paths to Doxygen pages.
+  `build/docs/needs/needs.json` and `build/docs/needs/needs-links.json` hold the
+  Sphinx-Needs model and stable need links. `build/docs/manual-html/` holds the
+  standalone manual, and `build/air/` holds the disposable AIR review app. The
+  `air` skill generator writes native Sphinx-Needs and Doxygen links from these
+  maps. Use `--needs-json`, `--sphinx-html-base`, `--doxygen-tagfile` or
+  `--doxygen-links-json`, and `--doxygen-html-base` when you generate
+  `build/air/`. Canonical AIR review records stay in `docs/70-validation/air/`.
+  Start at [AIR Validation Records](../70-validation/air/index.md) for the AIR
+  YAML workflow, schema validation, HTML generation, and handover.
 
 ## Arm64 Toolchain and ABI Notes
 

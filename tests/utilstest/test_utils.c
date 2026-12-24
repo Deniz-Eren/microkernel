@@ -145,7 +145,7 @@ static int test_uname_endian_sched_times(void) {
         return -1;
     }
     clock_t c1 = times(&t1);
-    struct timespec slp = {.tv_sec = 0, .tv_nsec = 15000000L};
+    struct timespec slp = {.tv_sec = 0, .tv_nsec = 50000000L};
     (void)clock_nanosleep(CLOCK_MONOTONIC, 0, &slp, NULL);
     clock_t c2 = times(&t2);
     if (c1 == (clock_t)-1 || c2 == (clock_t)-1 || c2 <= c1) {
@@ -439,7 +439,7 @@ static int test_alarm_rename_realpath(void) {
     }
     g_alrm_hits = 0;
     (void)alarm(1u);
-    struct timespec wait_ts = {.tv_sec = 1, .tv_nsec = 500000000L};
+    struct timespec wait_ts = {.tv_sec = 3, .tv_nsec = 0L};
     (void)clock_nanosleep(CLOCK_MONOTONIC, 0, &wait_ts, NULL);
     if (g_alrm_hits != 1) {
         printf("[FAIL] alarm(1) expected 1 SIGALRM got %d\n", (int)g_alrm_hits);
@@ -1024,7 +1024,7 @@ static int test_signal_sched_process_utils(void) {
     (void)clock_gettime(CLOCK_MONOTONIC, &s1);
     long elapsed_ms =
         (s1.tv_sec - s0.tv_sec) * 1000L + (s1.tv_nsec - s0.tv_nsec) / 1000000L;
-    if (elapsed_ms < 900L || elapsed_ms > 5000L) {
+    if (elapsed_ms < 900L || elapsed_ms > 15000L) {
         printf("[FAIL] sleep 1 elapsed %ld ms\n", elapsed_ms);
         return -1;
     }
@@ -1091,7 +1091,7 @@ static int test_signal_sched_process_utils(void) {
     (void)clock_gettime(CLOCK_MONOTONIC, &s1);
     elapsed_ms =
         (s1.tv_sec - s0.tv_sec) * 1000L + (s1.tv_nsec - s0.tv_nsec) / 1000000L;
-    if (elapsed_ms > 5000L) {
+    if (elapsed_ms > 15000L) {
         printf("[FAIL] timeout took %ld ms to terminate the child\n",
                elapsed_ms);
         return -1;

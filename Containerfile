@@ -141,5 +141,12 @@ RUN set -eux; \
 # never shadow the container's LLVM 14 toolchain.
 ENV PATH="${PATH}:/opt/lean/bin"
 
+# Doxygen and Graphviz build source documentation and Sphinx link targets.
+RUN set -eux; \
+    apt-get update && apt-get install -y --no-install-recommends \
+        doxygen \
+        graphviz \
+    && rm -rf /var/lib/apt/lists/*
+
 WORKDIR /workspace
 CMD ["/bin/bash"]

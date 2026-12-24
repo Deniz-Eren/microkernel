@@ -50,7 +50,7 @@ specs:                      # specifications that the skill copies into the proj
   semver: true
   skills: true
 
-exclude_paths: [sysroot, build]   # paths that verify.sh does not examine (generated)
+exclude_paths: [sysroot, build, docs/70-validation/raaml]   # paths that verify.sh does not examine (generated)
 
 pre_existing_documents:
   - label: Task plan
