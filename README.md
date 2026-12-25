@@ -310,6 +310,25 @@ For build outputs, virtual memory constants, and checklists, refer to the
 | [arm64-bcm2711-hw](docs/skills/arm64-bcm2711-hw/SKILL.md) | Arm64 / BCM2711 |
 | [usb-device-host](docs/skills/usb-device-host/SKILL.md) | USB, DWC2, xHCI |
 
+External skills:
+
+| Skill | Purpose |
+| --- | --- |
+| [air][air-skill] | Architecture and implementation review |
+| [raaml][raaml-skill] | Fault tree and FMEA analysis |
+| [agent-scaffolding][agent-scaffolding-skill] | Agent governance scaffold |
+| [docs-traceability-setup][docs-traceability-setup-skill] | Traceability |
+| [posix-issue8-os-dev][posix-issue8-os-dev-skill] | POSIX.1-2024 guidance |
+
+[air-skill]: https://github.com/Deniz-Eren/air
+[raaml-skill]: https://github.com/Deniz-Eren/raaml
+[agent-scaffolding-skill]:
+  https://github.com/Deniz-Eren/agent-scaffolding
+[docs-traceability-setup-skill]:
+  https://github.com/Deniz-Eren/docs-traceability-setup
+[posix-issue8-os-dev-skill]:
+  https://github.com/Deniz-Eren/posix-issue8-os-dev
+
 ## License
 
 The MIT License controls this project. Refer to [LICENSE.md](LICENSE.md).
