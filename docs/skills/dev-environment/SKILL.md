@@ -43,7 +43,7 @@ container.
 | `./scripts/env.sh test-fast '<re>'` | Fast QEMU test (`--fail-on-fail`) |
 | `./scripts/env.sh coverage` | LLVM coverage for `x86-64` or `--arch arm64` |
 | `./scripts/env.sh next-ids` | Write next free traceability IDs |
-| `./scripts/env.sh task TSK_NNNN` | Write one task from `TASKS.md` |
+| `./scripts/env.sh task TSK_NNNN` | Write one task and its plan if present |
 | `./scripts/env.sh libc-exports [re]` | List exported `libc.so` symbols |
 | `./scripts/env.sh check-text` | Start `check_text.py --root .` |
 | `./scripts/env.sh check-ste` | Start `tools/check_ste.py --root .` |

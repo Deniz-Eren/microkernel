@@ -85,6 +85,7 @@ exclude_patterns = [
     "THIRD-PARTY-NOTICES.md",
     "agents",
     "skills",
+    "records/tasks",
 ]
 
 html_theme = "alabaster"

@@ -14,6 +14,10 @@ connects to the normative model through `:traces:`.
 - Normative specifications and records must not connect to `TSK_` items.
 - Move completed or canceled tasks with no text changes into
   [HISTORY.md](HISTORY.md) with status `done` or `cancelled`.
+- Put optional detailed implementation plans in `docs/records/tasks/<TSK_ID>.md`
+  with YAML frontmatter (`id`, `status`, `created`, `updated` in `YYYY-MM-DD`)
+  and no duplicate `{task}` directives. Update `status` and `updated` whenever a
+  task changes status or moves to [HISTORY.md](HISTORY.md).
 
 ```{needtable} All tasks
 :types: task
@@ -21,12 +25,279 @@ connects to the normative model through `:traces:`.
 :columns: id; title; status; traces as "Traces to"; traces_back as "Traced by"
 ```
 
+## Phase 0 — Engineering and verification foundation
+
+### TSK_0283 — Unify QEMU test harness and register x86-64 boot suite in CTest
+
+```{task} Unify QEMU test harness and register x86-64 boot suite in CTest
+:id: TSK_0283
+:status: open
+:traces: ADR_0066, WDR_0008, RDM_0016
+
+Merge the arm64 boot test into one parameterized QEMU runner. Use one shared
+expectation manifest. Fix crash diagnostics and enable fail-on-fail by default.
+Isolate block images and register `boot.x86_64` in CTest ({need}`ADR_0066`,
+{need}`RDM_0016`).
+```
+
+### TSK_0284 — Fix coverage instrumentation and expand dynamic Ring 3 coverage
+
+```{task} Fix coverage instrumentation and expand dynamic Ring 3 coverage
+:id: TSK_0284
+:status: open
+:traces: ADR_0025, WDR_0008, RDM_0016
+
+Fix `cov.c` locking and chunked UART output. Move libc coverage flags to target
+options. Extend coverage discovery to dynamic Ring 3 binaries or add a
+static-coverage toggle ({need}`ADR_0025`, {need}`RDM_0016`).
+```
+
+### TSK_0285 — Tighten CMake glue, SDK packaging, and architecture linker flags
+
+```{task} Tighten CMake glue, SDK packaging, and architecture linker flags
+:id: TSK_0285
+:status: open
+:traces: ADR_0067, ADR_0024, WDR_0005, RDM_0016
+
+Make SDK packaging build docs first. Centralize architecture and linker flags
+and remove duplicate link rules. Use `find_program` for `zic` and fix the arm64
+fallback. Reconcile `docs_auto_install` ({need}`ADR_0067`).
+```
+
+### TSK_0286 — Expand static analysis and formatting to all architectures
+
+```{task} Expand static analysis and formatting to all architectures
+:id: TSK_0286
+:status: open
+:traces: ADR_0067, CNV_0003, WDR_0008, RDM_0016
+
+Expand arm64 `clang-tidy` and formatter coverage to architecture and port files.
+Update `HeaderFilterRegex` and ignore `mon.sock` ({need}`ADR_0067`,
+{need}`CNV_0003`).
+```
+
+### TSK_0287 — Refresh skills, document external skills, and compose AIR hooks
+
+```{task} Refresh skills, document external skills, and compose AIR hooks
+:id: TSK_0287
+:status: open
+:traces: WDR_0002, WDR_0003, WDR_0008, WDR_0013, WDR_0014, RDM_0016
+
+Refresh the clang-tidy and clang-format skills and standardize skill metadata.
+Document external skill dependencies in `README.md`. Compose AIR approval hooks
+and script cleanup ({need}`WDR_0008`, {need}`WDR_0014`).
+```
+
+## Phase 1 — Foundational hardening and trust boundary
+
+### TSK_0288 — Close Ring 0 authorization gaps and tighten the allowlist
+
+```{task} Close Ring 0 authorization gaps and tighten the allowlist
+:id: TSK_0288
+:status: open
+:traces: BDR_0002, CNV_0007, ADR_0002, ADR_0008, ADR_0017, WDR_0010, RDM_0015
+
+Close the six Ring 0 authorization and validation flaws and add negative tests.
+Govern `FD_OP_*` and `CRED_OP_*` in the allowlist. Remove `SYS_IPC_CLONE_CONNS`
+and record bounded exceptions ({need}`CNV_0007`, {need}`RDM_0015`).
+```
+
+### TSK_0289 — Harden low-level memory, IRQ, and SMP concurrency
+
+```{task} Harden low-level memory, IRQ, and SMP concurrency
+:id: TSK_0289
+:status: open
+:traces: BDR_0002, ADR_0007, ADR_0027, ADR_0031, SWR_MEM_0004, SWR_PROC_0009,
+  RDM_0015
+
+Fix the arm64 futex flag bug and verified SMP races. Unmask arm64 syscall IRQs
+for real-time responsiveness. Harden boot page tables and add regression checks
+({need}`ADR_0027`, {need}`RDM_0015`).
+```
+
+### TSK_0290 — Add hardware entropy and a ChaCha20 CSPRNG
+
+```{task} Add hardware entropy and a ChaCha20 CSPRNG
+:id: TSK_0290
+:status: open
+:traces: BDR_0002, ADR_0014, SYS_MEM_0001, RDM_0010, RDM_0015
+
+Harvest BCM2711 RNG200 entropy and IRQ jitter. Replace the Ring 0 `xoshiro256**`
+mixer with ChaCha20. Add deterministic test hooks and a boot health check
+({need}`ADR_0014`, {need}`RDM_0015`).
+```
+
+### TSK_0291 — Contain Ring 3 faults and harden user stacks
+
+```{task} Contain Ring 3 faults and harden user stacks
+:id: TSK_0291
+:status: open
+:traces: BDR_0002, ADR_0002, ADR_0007, SYS_PROC_0001, SWR_PROC_0007, RDM_0013,
+  RDM_0015
+
+Signal or terminate only the faulting Ring 3 process. Add stack guard pages and
+bounded main-stack growth. Reap arm64 test processes and add survival and
+shell-parser tests ({need}`SYS_PROC_0001`, {need}`RDM_0015`).
+```
+
+### TSK_0292 — Make kernel allocation fallible and fix teardown and priority
+
+```{task} Make kernel allocation fallible and fix teardown and priority
+:id: TSK_0292
+:status: open
+:traces: BDR_0002, ADR_0002, SYS_IPC_0001, SWR_IPC_0006, SWR_PROC_0009, RDM_0015
+
+Make user-facing allocations fallible and fix channel teardown. Bound queued
+pulses and pin `boot.tar` frames. Recompute effective priority across in-flight
+IPC messages ({need}`SYS_IPC_0001`, {need}`RDM_0015`).
+```
+
+### TSK_0293 — Add IPC credentials, Ring 3 DAC, and file-backed accounts
+
+```{task} Add IPC credentials, Ring 3 DAC, and file-backed accounts
+:id: TSK_0293
+:status: open
+:traces: 
+
+Stamp kernel-verified sender credentials in IPC and bind handles to owners.
+Enforce POSIX DAC in `vfsserv` and gate privileged operations. Read `/mnt/etc`
+and `/etc` with compiled-in fallbacks ({need}`SYS_IPC_0001`, {need}`RDM_0015`).
+```
+
+### TSK_0294 — Move boot and test orchestration to a Ring 3 init process
+
+```{task} Move boot and test orchestration to a Ring 3 init process
+:id: TSK_0294
+:status: open
+:traces: BDR_0002, CNV_0007, ADR_0002, ADR_0066, SYS_BOOT_0001, RDM_0015
+
+Shrink kernel spawn logic to `sysproc` and one init process. Let Ring 3 init own
+server, driver, shell, and test startup. Update boot archives and tests
+({need}`ADR_0066`, {need}`RDM_0015`).
+```
+
+### TSK_0295 — Add authenticated registry, server supervision, and reconnect
+
+```{task} Add authenticated registry, server supervision, and reconnect
+:id: TSK_0295
+:status: open
+:traces: BDR_0002, ADR_0002, SYS_IPC_0001, SYS_PROC_0001, RDM_0015
+
+Require privilege for `/dev/*` attach. Support replace and unregister on server
+exit. Monitor and restart servers in `sysproc`. Invalidate libc cached
+connections on `ESRCH` ({need}`SYS_IPC_0001`, {need}`RDM_0015`).
+```
+
+### TSK_0296 — Harden SSH defaults, Ring 3 mitigations, and port shims
+
+```{task} Harden SSH defaults, Ring 3 mitigations, and port shims
+:id: TSK_0296
+:status: open
+:traces: 
+
+Gate `sshd-setup` behind explicit opt-in. Seed TCP ISS from `getentropy` and
+enable stack protector and ASLR. Remove shadowed `fsync` and `wcwidth` shims and
+tighten OpenSSL build glue ({need}`ADR_0054`, {need}`RDM_0015`).
+```
+
+### TSK_0297 — Make ext2 mounting safe and persist filesystem metadata
+
+```{task} Make ext2 mounting safe and persist filesystem metadata
+:id: TSK_0297
+:status: open
+:traces: BDR_0003, ADR_0002, SYS_IPC_0001, SWR_IPC_0007, RDM_0010, RDM_0013,
+  RDM_0015
+
+Refuse automatic formatting of non-zero disks without explicit `mkfs`. Persist
+hard links, symlinks, and FIFOs. Add double-indirect and multi-group support
+({need}`RDM_0013`, {need}`RDM_0015`).
+```
+
+### TSK_0298 — Harden executable loading and dynamic linking
+
+```{task} Harden executable loading and dynamic linking
+:id: TSK_0298
+:status: open
+:traces: CNV_0007, ADR_0057, ADR_0059, ADR_0067, SYS_PROC_0001, SYS_LIBC_0001,
+
+Load ELF images from Ring 3 VFS into read-only buffers. Handle shebangs in libc.
+Add loader hash lookup, futex locking, error unmapping, `AT_SECURE`, and slot
+reclamation ({need}`ADR_0057`, {need}`RDM_0015`).
+```
+
+### TSK_0299 — Adopt semantic POSIX conformance tiers and fail-closed stubs
+
+```{task} Adopt semantic POSIX conformance tiers and fail-closed stubs
+:id: TSK_0299
+:status: open
+:traces: BDR_0003, BDR_0004, WDR_0002, SYS_LIBC_0001, RDM_0012, RDM_0015
+
+Keep the POSIX header, symbol, and call-graph gates. Add deterministic semantic
+conformance tiers. Implement security-critical semantics and fail closed on
+isolation stubs. Extend call-graph auditing to `libc.so` ({need}`BDR_0003`,
+{need}`RDM_0012`).
+```
+
+### TSK_0300 — Add event-driven multi-server I/O multiplexing and FIFO readiness
+
+```{task} Add event-driven multi-server I/O multiplexing and FIFO readiness
+:id: TSK_0300
+:status: open
+:traces: CNV_0007, ADR_0002, ADR_0018, SYS_IPC_0001, SYS_LIBC_0001, RDM_0013,
+  RDM_0015
+
+Give libc a notification channel and add notify and arm RPC operations. Include
+FIFO readiness. Block once on `ReceiveMsg` instead of polling
+({need}`SYS_IPC_0001`, {need}`RDM_0013`).
+```
+
+### TSK_0301 — Add bounded dynamic growth to Ring 3 server tables
+
+```{task} Add bounded dynamic growth to Ring 3 server tables
+:id: TSK_0301
+:status: open
+:traces: CNV_0007, BDR_0002, SYS_IPC_0001, RDM_0013, RDM_0015
+
+Keep fixed kernel tables. Let `sysproc`, `pipeserv`, and `vfsserv` tables grow
+to documented limits. Return explicit exhaustion errors and add tests
+({need}`RDM_0013`, {need}`RDM_0015`).
+```
+
+## Phase 2 — Documentation truth reconciliation
+
+### TSK_0302 — Reconcile documentation truth and superseded decision records
+
+```{task} Reconcile documentation truth and superseded decision records
+:id: TSK_0302
+:status: open
+:traces: ADR_0001, WDR_0015, CNV_0002, CNV_0005, SYS_DOCS_0001, RDM_0016
+
+Update overview, product, manual, notices, and header comments to match code.
+Mark superseded ADR and WDR clauses. Extend manual documentation checks
+({need}`WDR_0015`, {need}`RDM_0016`).
+```
+
+## Phase 3 — Pi 400 HIL readiness and physical bring-up
+
+### TSK_0303 — Reconcile Pi 400 HIL configuration and documentation
+
+```{task} Reconcile Pi 400 HIL configuration and documentation
+:id: TSK_0303
+:status: open
+:traces: ADR_0024, ADR_0061, WDR_0011, RDM_0010, RDM_0016
+
+Align `boards/rpi400.yaml` with `hil-rpi400.md` and verify the watchdog tick.
+Audit DMA cache maintenance and record a DWC2 role-selection ADR. Define
+baseline telemetry before PCIe and xHCI work ({need}`WDR_0011`,
+{need}`RDM_0010`).
+```
+
 ### TSK_0072 — Do one-time Pi 400 setup through SSH
 
 ```{task} Do one-time Pi 400 setup through SSH
 :id: TSK_0072
 :status: open
-:traces: WDR_0011
+:traces: WDR_0011, RDM_0010
 
 While the flash medium is active, boot Raspberry Pi OS with SSH and configure
 `BOOT_ORDER=0xf31` in the SPI EEPROM with `rpi-eeprom-config`. Copy
@@ -43,7 +314,7 @@ directly to the host via one USB-C cable with no flash disk inserted. Confirm
 ```{task} Pi 400 bring-up, DWC2 EP0 verification, and exit gate before TSK_0074
 :id: TSK_0073
 :status: open
-:traces: ADR_0061, WDR_0011
+:traces: ADR_0061, WDR_0011, RDM_0010
 
 Verify DWC2 peripheral `EP0` enumeration on the physical Pi 400 through
 `tools/hil/` (`dmesg` PHY handshake, `usbmon` `SETUP` capture, `lsusb -v`
@@ -58,12 +329,27 @@ two consecutive CLI `tools/hil` runs back to back and returns the Pi 400 to
 `0a5c:2711` without physical intervention ({need}`ADR_0061`, {need}`WDR_0011`).
 ```
 
+## Phase 4 — Arm64 platform and hardware expansion
+
+### TSK_0304 — Add DTB-driven arm64 board discovery and boot information
+
+```{task} Add DTB-driven arm64 board discovery and boot information
+:id: TSK_0304
+:status: open
+:traces: ADR_0024, ADR_0061, ADR_0062, SYS_BOOT_0001, RDM_0008, RDM_0010,
+  RDM_0015
+
+Keep BCM2711 primary. Parse PL011, GIC, timer, and device bases from DTB
+compatible nodes. Pass board information to Ring 3 servers ({need}`ADR_0024`,
+{need}`RDM_0008`).
+```
+
 ### TSK_0074 — Add arm64 Ring 3 VideoCore Mailbox and HDMI /dev/fb0
 
 ```{task} Add arm64 Ring 3 VideoCore Mailbox and HDMI /dev/fb0
 :id: TSK_0074
 :status: open
-:traces: ADR_0061, WDR_0011, ADR_0024, SYS_IPC_0001
+:traces: ADR_0061, WDR_0011, ADR_0024, SYS_IPC_0001, RDM_0010, RDM_0008
 
 Add a Ring 3 VideoCore Mailbox and HDMI framebuffer server in
 `servers/fbserv/arch/arm64/` (`/dev/fb0`, `0xFE00B880`, property channel 8) over
@@ -80,7 +366,7 @@ framebuffer test and verify live HDMI output on the Pi 400 over `tools/hil/`
 ```{task} Add arm64 Ring 3 BCM2711 PCIe Root Complex and VL805 enumeration
 :id: TSK_0264
 :status: open
-:traces: ADR_0024, ADR_0061, WDR_0011, SYS_IPC_0001
+:traces: ADR_0024, ADR_0061, WDR_0011, SYS_IPC_0001, RDM_0010, RDM_0008
 
 Add a Ring 3 BCM2711 PCIe Gen2 Root Complex driver (`0xFD500000`, GIC SPI 148)
 in `servers/usbhost/arch/arm64/` over `SYS_VM_MAP_MMIO`, `SYS_DMA_ALLOC`, and
@@ -98,7 +384,7 @@ enumeration on the Pi 400 over `tools/hil/` ({need}`ADR_0024`, {need}`ADR_0061`,
 ```{task} Add arm64 Ring 3 VL805 xHCI USB 3.0 host controller (servers/usbhost/)
 :id: TSK_0265
 :status: open
-:traces: ADR_0024, ADR_0061, WDR_0011, SYS_IPC_0001
+:traces: ADR_0024, ADR_0061, WDR_0011, SYS_IPC_0001, RDM_0010, RDM_0008
 
 Add a Ring 3 xHCI host controller server (`servers/usbhost/`) on top of the
 VL805 BAR0 and `TSK_0264` PCIe setup. Implement controller halt and `HCRST`,
@@ -116,7 +402,7 @@ register unit tests and verify live USB device enumeration on the Pi 400 over
 ```{task} Add Ring 3 USB HID keyboard driver and local HDMI sh console
 :id: TSK_0266
 :status: open
-:traces: ADR_0024, ADR_0061, WDR_0011, SYS_IPC_0001
+:traces: ADR_0024, ADR_0061, WDR_0011, SYS_IPC_0001, RDM_0010, RDM_0008
 
 Add a Ring 3 USB HID keyboard driver on `servers/usbhost/` for interrupt-IN
 reports from the Pi 400 keyboard. Decode HID usage codes and modifier keys into
@@ -132,7 +418,7 @@ keyboard and HDMI console on Pi 400 ({need}`ADR_0024`, {need}`ADR_0061`,
 ```{task} Add arm64 Ring 3 BCM54213PE GENET Gigabit Ethernet backend
 :id: TSK_0267
 :status: open
-:traces: ADR_0024, WDR_0011, SYS_IPC_0001, SYS_LIBC_0001
+:traces: ADR_0024, WDR_0011, SYS_IPC_0001, SYS_LIBC_0001, RDM_0010, RDM_0008
 
 Add a Ring 3 BCM54213PE GENET Gigabit Ethernet backend (`0xFD580000`, GIC SPI
 157) in `servers/netserv/arch/arm64/` over `SYS_VM_MAP_MMIO`, `SYS_DMA_ALLOC`,
@@ -143,6 +429,8 @@ offsets, DMA cache maintenance, and SPI routing against `BCM2711_PERIPH`,
 exchange on the Pi 400 over `tools/hil/` ({need}`ADR_0024`, {need}`WDR_0011`,
 {need}`SYS_IPC_0001`, {need}`SYS_LIBC_0001`).
 ```
+
+## Phase 5 — POSIX.1-2024 utility compatibility
 
 ### TSK_0083 — Add `ar` and do tests (POSIX.1-2024)
 
@@ -2150,12 +2438,14 @@ Update `docs/manual/utilities/zcat.md` and `docs/manual/utilities/index.md`
 using the standard manual template.
 ```
 
+## Phase 6 — Full-screen editors and terminal multiplexers
+
 ### TSK_0239 — Ship a terminfo database and propagate $TERM over SSH
 
 ```{task} Ship a terminfo database and propagate $TERM over SSH
 :id: TSK_0239
 :status: open
-:traces: ADR_0060, BDR_0003, ADR_0054, SYS_LIBC_0001
+:traces: ADR_0060, BDR_0003, ADR_0054, SYS_LIBC_0001, RDM_0013
 
 Add a `terminfo` database to the sysroot. Include `xterm`, `xterm-256color`,
 `tmux-256color`, and `screen-256color`. Put the database at
@@ -2168,7 +2458,8 @@ session. Add a CTest case that opens a PTY and reads the active `TERM`.
 ```{task} Build ncurses and Vim with CMake
 :id: TSK_0240
 :status: open
-:traces: WDR_0012, ADR_0060, BDR_0003, BDR_0004, ADR_0054, SYS_LIBC_0001
+:traces: WDR_0012, ADR_0060, BDR_0003, BDR_0004, ADR_0054, SYS_LIBC_0001,
+  RDM_0013
 
 Add `cmake/ncurses.cmake` and `cmake/vim.cmake` to build `ncurses` and Vim for
 Ring 3 on both `x86-64` and `arm64`. Link Vim to `libc.so` and `libncurses` with
@@ -2181,7 +2472,8 @@ into the sysroot and `boot.tar`.
 ```{task} Build tmux with CMake and test PTY attach and detach
 :id: TSK_0241
 :status: open
-:traces: WDR_0012, ADR_0060, BDR_0003, BDR_0004, ADR_0054, SYS_IPC_0001
+:traces: WDR_0012, ADR_0060, BDR_0003, BDR_0004, ADR_0054, SYS_IPC_0001,
+  RDM_0013
 
 Add `cmake/tmux.cmake` to download and build tmux for Ring 3 on both `x86-64`
 and `arm64`. Link tmux to `libc.so` and `libncurses` with
@@ -2195,7 +2487,8 @@ and `arm64`. Link tmux to `libc.so` and `libncurses` with
 ```{task} Build Neovim with CMake and PUC Lua 5.1
 :id: TSK_0242
 :status: open
-:traces: WDR_0012, ADR_0060, BDR_0003, BDR_0004, ADR_0054, SYS_LIBC_0001
+:traces: WDR_0012, ADR_0060, BDR_0003, BDR_0004, ADR_0054, SYS_LIBC_0001,
+  RDM_0013
 
 Add `cmake/neovim.cmake` to build Neovim with PUC Lua 5.1 for Ring 3 on both
 `x86-64` and `arm64`. Build `libuv` and `liblua` as CMake ports and link Neovim
@@ -2208,7 +2501,7 @@ LuaJIT because the kernel rejects `WRITE|EXEC` pages.
 ```{task} Verify Vim, tmux, and Neovim over SSH and nested PTYs
 :id: TSK_0243
 :status: open
-:traces: WDR_0012, ADR_0060, BDR_0003, BDR_0004, SYS_IPC_0001
+:traces: WDR_0012, ADR_0060, BDR_0003, BDR_0004, SYS_IPC_0001, RDM_0013
 
 Run Vim, tmux, and Neovim in QEMU on both `x86-64` and `arm64` over SSH and a
 nested PTY. Check that SIGWINCH delivers when the window size changes and that
@@ -2216,6 +2509,8 @@ SIGHUP fires when the PTY master closes. Verify that a tmux pane stays alive
 after detach. Add a CTest case that starts a tmux session and reads the pane
 output.
 ```
+
+## Phase 7 — Formal verification soundness and scaling
 
 ### TSK_0278 — Harden formal soundness, coverage, halt, and hygiene
 
@@ -2454,3 +2749,4 @@ verification grows. Preserve `-O3` compilation parity and avoid turning
    isolating pure cores (page-table, capability, ELF, DTB, USB parsers). Avoid
    expanding `llvm-lean` to loops, pointers, and memory aliasing.
 ```
+

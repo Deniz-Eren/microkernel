@@ -32,6 +32,13 @@ a Changelog](https://keepachangelog.com).
 
 ### Changed
 
+- Reorganized `docs/records/ROADMAP.md` and `docs/records/TASKS.md` around the
+  approved AIR review decisions. Added `RDM_0015` for foundational hardening and
+  `RDM_0016` for verification, build, and documentation foundation, moved
+  completed `RDM_0011` to `docs/records/HISTORY.md`, and added summarized
+  feature tasks `TSK_0283` through `TSK_0304` with detailed plans under
+  `docs/records/tasks/`. Added `docs/records/tasks/` support to Sphinx, the
+  needs auditor, `scripts/env.sh task`, and `CNV_0009`.
 - Added `config/PROJECT_VERSION` as the single project version source across
   root `CMakeLists.txt`, `docs/CMakeLists.txt`, `libc/src/utsname.c` (`uname
   -r`), library versioning, and CPack filenames (`ADR_0067`, `TSK_0277`). Split

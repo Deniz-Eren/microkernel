@@ -14,13 +14,14 @@
 from __future__ import annotations
 
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools" / "traceability"))
 
-from check_needs_audit import audit_needs  # noqa: E402
+from check_needs_audit import audit_needs, audit_task_plans  # noqa: E402
 
 
 def _make_valid_model() -> dict[str, dict[str, object]]:
@@ -126,6 +127,156 @@ class CheckNeedsAuditTests(unittest.TestCase):
         self.assertTrue(
             any("unexpectedly nested" in m for _, _, m in findings)
         )
+
+    def test_task_plans_missing_dir_passes(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            missing = Path(tmp) / "docs" / "records" / "tasks"
+            self.assertEqual(
+                audit_needs(_make_valid_model(), tasks_dir=missing), []
+            )
+
+    def test_task_plan_valid_active_and_archived_pass(self) -> None:
+        model = _make_valid_model()
+        task_id = "TSK_0001"
+        model[task_id] = {
+            "type": "task",
+            "status": "in_progress",
+            "docname": "records/TASKS",
+            "lineno": 26,
+            "tags": [],
+            "traces": ["SWR_PROC_0001"],
+        }
+        model["SWR_PROC_0001"]["traces_back"] = [task_id]
+        with tempfile.TemporaryDirectory() as tmp:
+            tasks_dir = Path(tmp) / "docs" / "records" / "tasks"
+            tasks_dir.mkdir(parents=True)
+            plan = tasks_dir / f"{task_id}.md"
+            plan.write_text(
+                "---\n"
+                f"id: {task_id}\n"
+                "status: in_progress\n"
+                "created: 2026-12-18\n"
+                "updated: 2026-12-18\n"
+                "---\n"
+                "\n"
+                "# Detailed Plan\n"
+                "\n"
+                "````markdown\n"
+                "```{task} Example inside code fence\n"
+                "```\n"
+                "````\n",
+                encoding="utf-8",
+            )
+            self.assertEqual(audit_needs(model, tasks_dir=tasks_dir), [])
+
+            model[task_id]["status"] = "done"
+            model[task_id]["docname"] = "records/HISTORY"
+            plan.write_text(
+                "---\n"
+                f"id: {task_id}\n"
+                "status: done\n"
+                "created: 2026-12-18\n"
+                "updated: 2026-12-19\n"
+                "---\n"
+                "\n"
+                "# Detailed Plan\n",
+                encoding="utf-8",
+            )
+            self.assertEqual(audit_needs(model, tasks_dir=tasks_dir), [])
+
+    def test_task_plan_id_mismatch_and_status_drift_fail(self) -> None:
+        model = _make_valid_model()
+        task_id = "TSK_0001"
+        model[task_id] = {
+            "type": "task",
+            "status": "done",
+            "docname": "records/HISTORY",
+            "lineno": 20,
+            "tags": [],
+            "traces": ["SWR_PROC_0001"],
+        }
+        model["SWR_PROC_0001"]["traces_back"] = [task_id]
+        with tempfile.TemporaryDirectory() as tmp:
+            tasks_dir = Path(tmp) / "docs" / "records" / "tasks"
+            tasks_dir.mkdir(parents=True)
+            plan = tasks_dir / f"{task_id}.md"
+            plan.write_text(
+                "---\n"
+                f"id: {task_id}\n"
+                "status: open\n"
+                "created: 2026-12-18\n"
+                "updated: 2026-12-18\n"
+                "---\n",
+                encoding="utf-8",
+            )
+            findings = audit_task_plans(model, tasks_dir, repo_root=Path(tmp))
+            self.assertTrue(
+                any(
+                    "does not match canonical task status" in m
+                    for _, _, m in findings
+                )
+            )
+
+            plan.write_text(
+                "---\n"
+                "id: TSK_9999\n"
+                "status: done\n"
+                "created: 2026-12-18\n"
+                "updated: 2026-12-18\n"
+                "---\n",
+                encoding="utf-8",
+            )
+            findings = audit_task_plans(model, tasks_dir, repo_root=Path(tmp))
+            self.assertTrue(
+                any("does not match filename" in m for _, _, m in findings)
+            )
+            self.assertTrue(
+                any("no canonical task entry" in m for _, _, m in findings)
+            )
+
+    def test_task_plan_invalid_format_dates_and_duplicate_directive_fail(
+        self,
+    ) -> None:
+        model = _make_valid_model()
+        task_id = "TSK_0001"
+        model[task_id] = {
+            "type": "task",
+            "status": "open",
+            "docname": "records/TASKS",
+            "lineno": 26,
+            "tags": [],
+            "traces": ["SWR_PROC_0001"],
+        }
+        model["SWR_PROC_0001"]["traces_back"] = [task_id]
+        with tempfile.TemporaryDirectory() as tmp:
+            tasks_dir = Path(tmp) / "docs" / "records" / "tasks"
+            tasks_dir.mkdir(parents=True)
+            (tasks_dir / "bad_name.md").write_text(
+                "# No frontmatter\n", encoding="utf-8"
+            )
+            (tasks_dir / f"{task_id}.md").write_text(
+                "---\n"
+                f"id: {task_id}\n"
+                "status: active\n"
+                "created: 2026-02-30\n"
+                "updated: 18-12-2026\n"
+                "---\n"
+                "\n"
+                "```{task} Duplicate directive\n"
+                f":id: {task_id}\n"
+                ":status: open\n"
+                "```\n",
+                encoding="utf-8",
+            )
+            findings = audit_task_plans(model, tasks_dir, repo_root=Path(tmp))
+            msgs = [m for _, _, m in findings]
+            self.assertTrue(any("configured TSK_ ID format" in m for m in msgs))
+            self.assertTrue(any("missing YAML frontmatter" in m for m in msgs))
+            self.assertTrue(any("invalid planning status" in m for m in msgs))
+            self.assertTrue(any("invalid ISO date" in m for m in msgs))
+            self.assertTrue(
+                any("duplicate {task} directives" in m for m in msgs)
+            )
 
     def test_formal_ver_and_external_swr_pass_audit(self) -> None:
         model = _make_valid_model()

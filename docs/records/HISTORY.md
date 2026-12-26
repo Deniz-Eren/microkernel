@@ -14,11 +14,34 @@ initial IDs or links.
 
 - Set the status of each archived item to `done` or `cancelled`.
 - Do not use IDs from archived entries again.
+- When a matching `docs/records/tasks/<TSK_ID>.md` file exists, update its YAML
+  frontmatter `status` (`done` or `cancelled`) and `updated` date (`YYYY-MM-DD`)
+  to match the archived entry.
 
 ```{needtable} Completed tasks and roadmap items
 :types: task, roadmap
 :filter: docname == 'records/HISTORY' and status in ['done', 'cancelled']
 :columns: id; title; status; traces as "Traces to"; traces_back as "Traced by"
+```
+
+### RDM_0011 — Post-POSIX runtime utilities and third-party user-space tools
+
+```{roadmap} Post-POSIX runtime utilities and third-party user-space tools
+---
+id: RDM_0011
+status: done
+traces: >
+  WDR_0012, BDR_0003, BDR_0004, ADR_0002, ADR_0054, SYS_LIBC_0001
+---
+
+Add post-POSIX runtime utilities in two groups. Make OS-native Ring 3 utilities
+in the repository: `ldd` through `/boot/ld.so`, `ldconfig` in `bin/`, `getent`
+in `bin/`, and built-in `C.UTF-8` locale data in `libc` ({need}`WDR_0012`,
+{need}`BDR_0003`). Make out-of-tree CMake ports for third-party user-space
+tools: `zic`, `zdump`, and `tzselect` from IANA `tzcode`, and `tar` from
+`libarchive` (`bsdtar`). CMake downloads their archives during the build and
+does not keep upstream source in git ({need}`WDR_0012`, {need}`BDR_0004`,
+{need}`ADR_0054`).
 ```
 
 ### TSK_0277 — UAPI `include/` split, versioned libs, and `microkernel-dev` SDK

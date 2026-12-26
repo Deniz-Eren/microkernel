@@ -17,9 +17,13 @@ name. Write dates in ISO format (`YYYY-MM-DD`).
 
 ## Tasks, Roadmap, and History (`docs/records/`)
 
-- **Add a task:** Add a `{task}` directive to the end of
-  [docs/records/TASKS.md](../../records/TASKS.md) with the next `TSK_NNNN` ID,
-  `:status: open`, and `:traces:` links.
+- **Add a task:** Add a `{task}` directive to
+  [docs/records/TASKS.md](../../records/TASKS.md) in priority order with the
+  next `TSK_NNNN` ID, `:status: open`, and `:traces:` links. Put an optional
+  detailed plan in `docs/records/tasks/<TSK_ID>.md` with YAML frontmatter (`id`,
+  `status`, `created`, `updated`) and no duplicate `{task}` directive. Update
+  the plan `status` and `updated` date when the task changes state or moves to
+  [docs/records/HISTORY.md](../../records/HISTORY.md).
 - **Add a roadmap item:** Add a `{roadmap}` directive to the end of
   [docs/records/ROADMAP.md](../../records/ROADMAP.md) with the next `RDM_NNNN`
   ID.

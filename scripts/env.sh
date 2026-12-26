@@ -564,12 +564,14 @@ PY
             echo "[env.sh] usage: ./scripts/env.sh task TSK_NNNN" >&2
             exit 2
         fi
-        python3 - "$ROOT/docs/records/TASKS.md" "$1" << 'PY'
+        python3 - "$ROOT/docs/records/TASKS.md" \
+            "$ROOT/docs/records/tasks" "$1" << 'PY'
 import re, sys
 from pathlib import Path
 
 lines = Path(sys.argv[1]).read_text(encoding="utf-8").splitlines()
-tid = sys.argv[2]
+tasks_dir = Path(sys.argv[2])
+tid = sys.argv[3]
 start = None
 for idx, line in enumerate(lines):
     if re.match(rf"^###\s+{re.escape(tid)}\b", line):
@@ -580,11 +582,18 @@ if start is None:
     sys.exit(1)
 end = len(lines)
 for idx in range(start + 1, len(lines)):
-    if lines[idx].startswith("### "):
+    if lines[idx].startswith("### ") or lines[idx].startswith("## "):
         end = idx
         break
 for idx in range(start, end):
     print(f"{idx + 1}: {lines[idx]}")
+plan = tasks_dir / f"{tid}.md"
+if plan.is_file():
+    rel = plan.relative_to(Path(sys.argv[1]).resolve().parents[2])
+    print(f"\n--- {rel} ---")
+    plan_lines = plan.read_text(encoding="utf-8").splitlines()
+    for line_no, line in enumerate(plan_lines, 1):
+        print(f"{line_no}: {line}")
 PY
         ;;
     check-text)

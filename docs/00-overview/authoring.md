@@ -40,6 +40,16 @@ coverage views.
 - Do not put `SYS_`, `ADR_`, `BDR_`, `WDR_`, `CNV_`, `TSK_`, or `RDM_` IDs in
   source code.
 
+## Task Plans
+
+Keep canonical `{task}` directives only in
+[docs/records/TASKS.md](../records/TASKS.md) and
+[docs/records/HISTORY.md](../records/HISTORY.md). Put optional detailed
+implementation plans in `docs/records/tasks/<TSK_ID>.md` with YAML frontmatter
+(`id`, `status`, `created`, and `updated` in `YYYY-MM-DD` format). Do not add a
+`{task}` directive to a plan file. Update its `status` and `updated` fields when
+the canonical task changes state or moves to history (`CNV_0009`).
+
 ## Install Dependencies
 
 Make a local virtual environment and install the document dependencies:

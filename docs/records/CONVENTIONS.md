@@ -166,3 +166,19 @@ generated outputs under `build/formal/ir/` and `build/formal/vectors/`.
 Aggregate `allNeeds` across both `formal/Canonical/` and `formal/Design/`
 through top-level `formal/ExportNeeds.lean`.
 ```
+
+### CNV_0009 — Per-Task Detailed Planning Files
+
+```{con} Per-task detailed planning files
+:id: CNV_0009
+:status: active
+:traces: ADR_0001, WDR_0002, WDR_0009
+
+Keep canonical `{task}` directives only in [TASKS.md](TASKS.md) and
+[HISTORY.md](HISTORY.md). Store optional detailed implementation plans in
+`docs/records/tasks/<TSK_ID>.md` with YAML frontmatter (`id`, `status`,
+`created`, `updated` in `YYYY-MM-DD` format) and no duplicate `{task}`
+directives. Update `status` and `updated` whenever a task changes state or moves
+to [HISTORY.md](HISTORY.md). Enforce all standard documentation and source-text
+checks on `docs/records/tasks/` with no exemptions.
+```
