@@ -162,12 +162,12 @@ rules, and async-signal-safety ({need}`SWR_IPC_0012`).
 
 The QEMU test harness `tests/test_runner.py` boots x86-64 with `virtio-net-pci`
 on `-netdev user` and starts `netserv` and `nettest`
-(`tests/nettest/test_net.c`). The arm64 boot test
-(`tests/boot/test_arm64_boot.py`) boots `-M raspi4b` with the QEMU `usb-net` CDC
-device on the DWC2 root port and runs the same `nettest`. These tests do a check
-of hardware ARP and ICMPv4 echo to SLIRP gateway `10.0.2.2` with IRQ pulses.
-They also do a check of loopback ICMPv4 and ICMPv6, IPv4 and IPv6 UDP, and TCP
-handshake, data, `FIN`, `RST`, and resource release ({need}`SWR_IPC_0013`).
+(`tests/nettest/test_net.c`). The arm64 boot test (`tests/test_runner.py --arch
+arm64`) boots `-M raspi4b` with the QEMU `usb-net` CDC device on the DWC2 root
+port and runs the same `nettest`. These tests do a check of hardware ARP and
+ICMPv4 echo to SLIRP gateway `10.0.2.2` with IRQ pulses. They also do a check of
+loopback ICMPv4 and ICMPv6, IPv4 and IPv6 UDP, and TCP handshake, data, `FIN`,
+`RST`, and resource release ({need}`SWR_IPC_0013`).
 ```
 
 ```{ver} Test of host-to-guest TCP forward, netserv streams, nc, and ping
@@ -257,13 +257,13 @@ EP0 stall path. The board adapter and the server entry point compile into the
 :tags: integration
 :verifies: SWR_IPC_0020
 
-Both `boot.arm64` (`tests/boot/test_arm64_boot.py`) and `x86-64` QEMU runs start
-`ipccli` (`tests/ipccli/test_ipc_edge.c`). Ring 3 threads perform `SendMsg`,
-`ReceiveMsg`, and `ReplyMsg` round trips with `ReadMsgV` and `WriteMsgV`
-scatter-gather segments. They also check priority inheritance boost and restore
-via `ThreadGetCtx` and `SendPulse` delivery. Direct `SYS_FUTEX` checks cover
-`-EAGAIN`, `-EFAULT`, and matched wait and wake, alongside `-EFAULT` on invalid
-and read-only IPC buffers ({need}`SWR_IPC_0020`).
+Both `boot.arm64` (`tests/test_runner.py --arch arm64`) and `x86-64` QEMU runs
+start `ipccli` (`tests/ipccli/test_ipc_edge.c`). Ring 3 threads perform
+`SendMsg`, `ReceiveMsg`, and `ReplyMsg` round trips with `ReadMsgV` and
+`WriteMsgV` scatter-gather segments. They also check priority inheritance boost
+and restore via `ThreadGetCtx` and `SendPulse` delivery. Direct `SYS_FUTEX`
+checks cover `-EAGAIN`, `-EFAULT`, and matched wait and wake, alongside
+`-EFAULT` on invalid and read-only IPC buffers ({need}`SWR_IPC_0020`).
 ```
 
 ```{ver} Test of ttyserv raw-mode timing, flow control, and output processing

@@ -67,12 +67,11 @@ you know the core layout rules.
 - Use `./scripts/env.sh --arch arm64 build-code`, `./scripts/env.sh --arch arm64
   test` (with `--verbose`, `--dump <sec>`, or `--expect <regex>`),
   `./scripts/env.sh --arch arm64 test-fast '<phrase>'`, and `./scripts/env.sh
-  --arch arm64 ctest` for `arm64` work. Never start
-  `tests/boot/test_arm64_boot.py` directly on the host because it needs
-  container `llvm-objcopy` and `qemu-system-aarch64`. On `x86-64`,
-  `./scripts/env.sh test --dump <sec>` also dumps raw serial output cleanly. The
-  `build-code` command builds `kernel.elf` and also builds `boot_tar` once that
-  target exists.
+  --arch arm64 ctest` for `arm64` work. Never start `tests/test_runner.py --arch
+  arm64` directly on the host because it needs container `llvm-objcopy` and
+  `qemu-system-aarch64`. On `x86-64`, `./scripts/env.sh test --dump <sec>` also
+  dumps raw serial output cleanly. The `build-code` command builds `kernel.elf`
+  and also builds `boot_tar` once that target exists.
 - Always pass joined `-z<opt>` flags (such as `-zmax-page-size=4096` and
   `-znoseparate-code`) in CMake `target_link_options()` because CMake
   deduplicates repeated `-z` tokens.
@@ -186,10 +185,10 @@ When you add a native Ring 3 utility in `bin/` or a new QEMU test in `tests/`:
    its `CMakeLists.txt`. Only add a new test directory in `tests/CMakeLists.txt`
    and `proc_spawn_init()` in `kernel/core/proc.c` for a distinct boot binary.
    Capture child `stdout` through pipes, files, or PTYs inside the Ring 3 test.
-   Add each `[OK]` verdict regex to `scripts/qemu-expects.txt`, mirror it in
-   `tests/boot/test_arm64_boot.py`, and add its `VER_` ID to
-   `tests/test_runner.py`. Use `./scripts/env.sh test-fast` for non-interactive
-   QEMU debugging (`./scripts/env.sh run` needs an interactive TTY).
+   Add each `[OK]` verdict regex to `scripts/qemu-expects.txt` with an optional
+   `@x86-64` or `@arm64` tag. Add its `VER_` ID to `tests/test_runner.py`. Use
+   `./scripts/env.sh test-fast` for non-interactive QEMU debugging
+   (`./scripts/env.sh run` needs an interactive TTY).
 4. For third-party CMake ports, compile through `FetchContent` and `build-code`
    as an alternative to manual shell compiles. Run upstream script substitutions
    (such as `tzselect.ksh`) during the build.
@@ -217,8 +216,8 @@ When you add an out-of-tree Ring 3 port in `cmake/<pkg>.cmake` (`WDR_0012`):
    `libc.<pkg>` (`tests/boot/test_<pkg>.py`) in `tests/<pkg>test/CMakeLists.txt`
    inside `MICROKERNEL_BUILD_<PKG>` and `NOT MICROKERNEL_COVERAGE`. Add the
    `/usr/bin/<name>` symlink in `servers/vfsserv/main.c`, start the test in
-   `kernel/core/proc.c`, and update `scripts/qemu-expects.txt`,
-   `tests/boot/test_arm64_boot.py`, and `tests/test_runner.py`.
+   `kernel/core/proc.c`, and update `scripts/qemu-expects.txt` and
+   `tests/test_runner.py`.
 5. Keep the same upstream URL in `cmake/<pkg>.cmake` and
    `docs/THIRD-PARTY-NOTICES.md` (use a canonical URL up to 78 characters for
    the 80-column text check). Write a short Section 2 summary (`Function`,

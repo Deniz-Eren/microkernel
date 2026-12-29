@@ -45,6 +45,20 @@ if((MICROKERNEL_BUILD_USERLAND OR MICROKERNEL_DYNLOADER_SUPPORTED)
     set_property(GLOBAL APPEND PROPERTY MICROKERNEL_BOOT_DEPS el0test)
 endif()
 
+if(MICROKERNEL_BUILD_HOST_TESTS AND NOT MICROKERNEL_COVERAGE)
+    add_test(
+        NAME boot.harness_unit
+        COMMAND
+            "${Python3_EXECUTABLE}"
+            "${CMAKE_CURRENT_SOURCE_DIR}/test_qemu_harness.py"
+        WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}"
+    )
+    set_tests_properties(
+        boot.harness_unit
+        PROPERTIES LABELS "boot;unit" TIMEOUT 60
+    )
+endif()
+
 #------------------------------------------------------------------------------
 # x86-64 QEMU boot, persistence, SMP, networking, and OpenSSH CTests
 #------------------------------------------------------------------------------
@@ -65,6 +79,21 @@ if(MICROKERNEL_ARCH STREQUAL "x86-64" AND MICROKERNEL_BUILD_USERLAND
     set_tests_properties(
         boot.x86_64_v3
         PROPERTIES LABELS "boot;arch"
+    )
+    add_test(
+        NAME boot.x86_64
+        COMMAND
+            "${Python3_EXECUTABLE}"
+            "${CMAKE_CURRENT_SOURCE_DIR}/../test_runner.py"
+            --arch x86-64
+            --iso "${CMAKE_BINARY_DIR}/microkernel-test.iso"
+            --timeout 300
+            --expect-file "${CMAKE_SOURCE_DIR}/scripts/qemu-expects.txt"
+        WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}"
+    )
+    set_tests_properties(
+        boot.x86_64
+        PROPERTIES LABELS "boot;arch" TIMEOUT 600
     )
     add_test(
         NAME ipc.blk_persist
@@ -172,10 +201,12 @@ if(MICROKERNEL_ARCH STREQUAL "arm64" AND MICROKERNEL_BUILD_USERLAND
         NAME boot.arm64
         COMMAND
             "${Python3_EXECUTABLE}"
-            "${CMAKE_CURRENT_SOURCE_DIR}/test_arm64_boot.py"
+            "${CMAKE_CURRENT_SOURCE_DIR}/../test_runner.py"
+            --arch arm64
             --kernel "${CMAKE_BINARY_DIR}/kernel-test.elf"
             --qemu qemu-system-aarch64
             --timeout 2400
+            --expect-file "${CMAKE_SOURCE_DIR}/scripts/qemu-expects.txt"
         WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}"
     )
     set_tests_properties(
@@ -186,7 +217,8 @@ if(MICROKERNEL_ARCH STREQUAL "arm64" AND MICROKERNEL_BUILD_USERLAND
         NAME proc.smp_cores
         COMMAND
             "${Python3_EXECUTABLE}"
-            "${CMAKE_CURRENT_SOURCE_DIR}/test_arm64_boot.py"
+            "${CMAKE_CURRENT_SOURCE_DIR}/../test_runner.py"
+            --arch arm64
             --kernel "${CMAKE_BINARY_DIR}/kernel.elf"
             --qemu qemu-system-aarch64
             --timeout 900

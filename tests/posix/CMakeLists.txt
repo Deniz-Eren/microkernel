@@ -16,6 +16,7 @@ add_test(
         --target "${MICROKERNEL_TARGET_TRIPLE}"
         --clang-include "${CLANG_RESOURCE_DIR}/include"
         --sysroot "${SYSROOT_DIR}/usr/include"
+        --manifest "${CMAKE_CURRENT_SOURCE_DIR}/issue8-manifest.tsv"
     WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}"
 )
 set_tests_properties(

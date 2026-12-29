@@ -33,6 +33,8 @@
 #include <time.h>
 #include <unistd.h>
 
+#include "../test_boot_servers.h"
+
 /* need:: VER_DOCS_0005 */
 
 static volatile int g_sig1_hits;
@@ -585,7 +587,7 @@ int main(void) {
      */
     struct __k_sys_stats ks = {0};
     for (int wait_it = 0; wait_it < 15000; wait_it++) {
-        if (SysStats(&ks) == 0 && ks.live_procs <= 10u) {
+        if (SysStats(&ks) == 0 && ks.live_procs <= TEST_STRESSTEST_LIVE_LIMIT) {
             break;
         }
         sleep_ms(20);

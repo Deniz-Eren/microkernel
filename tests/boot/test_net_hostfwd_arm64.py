@@ -25,9 +25,9 @@ import time
 import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT / "tests" / "boot"))
+sys.path.insert(0, str(ROOT / "tests"))
 
-from test_arm64_boot import build_test_dtb  # noqa: E402
+from test_runner import build_test_dtb  # noqa: E402
 
 _BUILD = ROOT / "build" / "arm64"
 

@@ -59,10 +59,10 @@ does a check of older CPU boot stop, scalar Ring 0 code, and Ring 3 `AVX2` and
 :tags: integration
 :verifies: SWR_BOOT_0006
 
-CTest `boot.arm64` (`tests/boot/test_arm64_boot.py`) converts the arm64 kernel
-to a raw `kernel8.img`, builds a device tree blob, and boots both in QEMU `-M
-raspi4b` over `-serial stdio`. It matches the boot banner and the PL011 console
-marker on the serial line and fails on kernel faults or timeouts
+CTest `boot.arm64` (`tests/test_runner.py --arch arm64`) converts the arm64
+kernel to a raw `kernel8.img`, builds a device tree blob, and boots both in QEMU
+`-M raspi4b` over `-serial stdio`. It matches the boot banner and the PL011
+console marker on the serial line and fails on kernel faults or timeouts
 ({need}`SWR_BOOT_0006`).
 ```
 
@@ -72,10 +72,10 @@ marker on the serial line and fails on kernel faults or timeouts
 :tags: integration
 :verifies: SWR_BOOT_0007, SWR_MEM_0007, SWR_IPC_0017
 
-CTest `boot.arm64` (`tests/boot/test_arm64_boot.py`) boots the arm64 kernel in
-QEMU `-M raspi4b` over `-serial stdio`. It matches the armed PM watchdog marker,
-the IPC channel round trip, the third timer tick, and the final serial marker.
-It fails on kernel faults or timeouts ({need}`SWR_BOOT_0007`).
+CTest `boot.arm64` (`tests/test_runner.py --arch arm64`) boots the arm64 kernel
+in QEMU `-M raspi4b` over `-serial stdio`. It matches the armed PM watchdog
+marker, the IPC channel round trip, the third timer tick, and the final serial
+marker. It fails on kernel faults or timeouts ({need}`SWR_BOOT_0007`).
 ```
 
 ```{ver} Test of the host HIL runner with fake hardware backends
@@ -99,7 +99,7 @@ evaluation, the failure reports, and the `tools/hil/hil.py` exit codes
 :tags: integration
 :verifies: SWR_BOOT_0009, SWR_MEM_0008
 
-CTest `boot.arm64` (`tests/boot/test_arm64_boot.py`) boots `kernel-test.elf`
+CTest `boot.arm64` (`tests/test_runner.py --arch arm64`) boots `kernel-test.elf`
 (`kernel-test.img`) and a device tree blob in QEMU `-M raspi4b`. It verifies DTB
 RAM and initrd discovery plus higher-half W^X PTE maps
 (`tests/kernel/arch/arm64/`). Ring 3 `proctest`
@@ -113,11 +113,12 @@ refcounts, and `kheap` reuse ({need}`SWR_BOOT_0009`, {need}`SWR_MEM_0008`).
 :tags: integration
 :verifies: SWR_LIBC_0041
 
-CTest `boot.arm64` (`tests/boot/test_arm64_boot.py`) spawns the static `libc.a`
-images `heaptest`, `mathtest`, and `simdtest` from the `arm64` `boot.tar` after
-the `EL0` test and waits for each exit. It matches the slab reclamation,
-realloc, thread stress, `fenv` and `math` rounding, `NEON`, and `FPCR` isolation
-markers. It fails on a nonzero exit or a fault ({need}`SWR_LIBC_0041`).
+CTest `boot.arm64` (`tests/test_runner.py --arch arm64`) spawns the static
+`libc.a` images `heaptest`, `mathtest`, and `simdtest` from the `arm64`
+`boot.tar` after the `EL0` test and waits for each exit. It matches the slab
+reclamation, realloc, thread stress, `fenv` and `math` rounding, `NEON`, and
+`FPCR` isolation markers. It fails on a nonzero exit or a fault
+({need}`SWR_LIBC_0041`).
 ```
 
 ```{ver} Test of the arm64 Ring 3 server stack and IRQ pulse tests in QEMU
@@ -126,8 +127,8 @@ markers. It fails on a nonzero exit or a fault ({need}`SWR_LIBC_0041`).
 :tags: integration
 :verifies: SWR_IPC_0006
 
-CTest `boot.arm64` (`tests/boot/test_arm64_boot.py`) spawns `sysproc` as PID 1
-with channel 1. It then spawns `ttyserv`, `pipeserv`, `sockserv`, `vfsserv`,
+CTest `boot.arm64` (`tests/test_runner.py --arch arm64`) spawns `sysproc` as PID
+1 with channel 1. It then spawns `ttyserv`, `pipeserv`, `sockserv`, `vfsserv`,
 `ipcserv`, `rtcdrv`, and `blkdrv` from the `arm64` `boot.tar`. It matches the
 PL011 UART0 INTID 153 loopback pulse and the BCM2711 System Timer INTID 99
 three-pulse burst. It also matches the `/dev/echo` round trips, the unprivileged
@@ -142,8 +143,8 @@ round trip. It also matches the EMMC2/SDHCI `/dev/blk` storage verdicts with the
 :tags: integration
 :verifies: SYS_PROC_0001, SYS_SIG_0001, SYS_MEM_0001
 
-CTest `boot.arm64` (`tests/boot/test_arm64_boot.py`) spawns the static Ring 3
-port tests from the `arm64` `boot.tar` after the server stack tests. The port
+CTest `boot.arm64` (`tests/test_runner.py --arch arm64`) spawns the static Ring
+3 port tests from the `arm64` `boot.tar` after the server stack tests. The port
 tests are `sigtest`, `proctest`, `timetest`, `pthreadtest`, `forkpipetest`,
 `aiotest`, `canceltest`, `libctest`, `shmtest`, `ttytest`, and `stdiotest`. The
 test matches the signal delivery, `sigreturn`, fork, `execve`, COW isolation,
@@ -160,7 +161,7 @@ fault ({need}`SYS_PROC_0001`, {need}`SYS_SIG_0001`, {need}`SYS_MEM_0001`).
 :tags: integration
 :verifies: SWR_LIBC_0042, SYS_LIBC_0001, SYS_PROC_0001
 
-CTest `boot.arm64` (`tests/boot/test_arm64_boot.py`) spawns the dynamically
+CTest `boot.arm64` (`tests/test_runner.py --arch arm64`) spawns the dynamically
 linked `shtest`, `utilstest`, `jobtest`, and `stresstest` images from the
 `arm64` `boot.tar` after the dynamic loader stage tests. Each image starts as an
 `ET_DYN` PIE executable with `PT_INTERP` `/boot/ld.so` and `DT_NEEDED`

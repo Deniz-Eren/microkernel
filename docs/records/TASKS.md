@@ -27,19 +27,6 @@ connects to the normative model through `:traces:`.
 
 ## Phase 0 — Engineering and verification foundation
 
-### TSK_0283 — Unify QEMU test harness and register x86-64 boot suite in CTest
-
-```{task} Unify QEMU test harness and register x86-64 boot suite in CTest
-:id: TSK_0283
-:status: open
-:traces: ADR_0066, WDR_0008, RDM_0016
-
-Merge the arm64 boot test into one parameterized QEMU runner. Use one shared
-expectation manifest. Fix crash diagnostics and enable fail-on-fail by default.
-Isolate block images and register `boot.x86_64` in CTest ({need}`ADR_0066`,
-{need}`RDM_0016`).
-```
-
 ### TSK_0284 — Fix coverage instrumentation and expand dynamic Ring 3 coverage
 
 ```{task} Fix coverage instrumentation and expand dynamic Ring 3 coverage

@@ -24,6 +24,19 @@ initial IDs or links.
 :columns: id; title; status; traces as "Traces to"; traces_back as "Traced by"
 ```
 
+### TSK_0283 — Unify QEMU test harness and register x86-64 boot suite in CTest
+
+```{task} Unify QEMU test harness and register x86-64 boot suite in CTest
+:id: TSK_0283
+:status: done
+:traces: ADR_0066, WDR_0008, RDM_0016
+
+Merge the arm64 boot test into one parameterized QEMU runner. Use one shared
+expectation manifest. Fix crash diagnostics and enable fail-on-fail by default.
+Isolate block images and register `boot.x86_64` in CTest ({need}`ADR_0066`,
+{need}`RDM_0016`).
+```
+
 ### RDM_0011 — Post-POSIX runtime utilities and third-party user-space tools
 
 ```{roadmap} Post-POSIX runtime utilities and third-party user-space tools

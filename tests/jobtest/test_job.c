@@ -24,6 +24,8 @@
 #include <time.h>
 #include <unistd.h>
 
+#include "../test_boot_servers.h"
+
 /* need:: VER_PROC_0006 */
 
 static void sleep_ms(long ms) {
@@ -198,10 +200,11 @@ static int test_pgid_setsid_wait_kill(void) {
 }
 
 static int test_tty_isig_and_tcsetpgrp(void) {
-    /* Wait until earlier prio-100 tests (including ttytest) have exited. */
+    /* Wait for earlier tests. x86-64 includes self and stresstest. arm64 spawns
+     * tests sequentially, so the limit is satisfied immediately. */
     struct __k_sys_stats ks = {0};
     for (int i = 0; i < 1500; i++) {
-        if (SysStats(&ks) == 0 && ks.live_procs <= 9u) {
+        if (SysStats(&ks) == 0 && ks.live_procs <= TEST_JOBTEST_LIVE_LIMIT) {
             break;
         }
         sleep_ms(10);

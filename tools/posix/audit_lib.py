@@ -24,6 +24,25 @@ from pathlib import Path
 from typing import Sequence
 
 BASE_TARGET_GROUPS: frozenset[str] = frozenset({"BASE", "CX", "OB"})
+_REPO_ROOT = Path(__file__).resolve().parents[2]
+
+
+def _build_uapi_header_paths() -> frozenset[str]:
+    paths: set[str] = set()
+    sys_dir = _REPO_ROOT / "include" / "sys"
+    if sys_dir.is_dir():
+        for path in sys_dir.rglob("*.h"):
+            rel = Path("sys") / path.relative_to(sys_dir)
+            paths.add(rel.as_posix())
+    arch_dir = _REPO_ROOT / "include" / "arch"
+    if arch_dir.is_dir():
+        for path in arch_dir.glob("*/sys/arch/*.h"):
+            rel = Path("sys/arch") / path.name
+            paths.add(rel.as_posix())
+    return frozenset(paths)
+
+
+UAPI_HEADER_PATHS: frozenset[str] = _build_uapi_header_paths()
 
 OPTION_GROUP_MACROS: dict[str, tuple[str, ...]] = {
     "ADV": ("_POSIX_ADVISORY_INFO",),
@@ -136,6 +155,27 @@ def load_manifest(path: Path) -> PosixManifest:
     return PosixManifest(
         headers=headers, interfaces=interfaces, utilities=utilities
     )
+
+
+def discover_posix_headers(
+    sysroot: Path,
+    clang_inc: Path | None,
+    manifest: PosixManifest,
+    uapi_exclude: frozenset[str] = UAPI_HEADER_PATHS,
+) -> tuple[str, ...]:
+    """Return sorted manifest headers installed in the sysroot and Clang dir."""
+    if not sysroot.is_dir():
+        raise FileNotFoundError(f"sysroot not found: {sysroot}")
+    roots = [sysroot]
+    if clang_inc is not None and clang_inc.is_dir():
+        roots.append(clang_inc)
+    found: set[str] = set()
+    for root in roots:
+        for path in root.rglob("*.h"):
+            rel = path.relative_to(root).as_posix()
+            if rel in manifest.headers and rel not in uapi_exclude:
+                found.add(rel)
+    return tuple(sorted(found))
 
 
 def extract_bin_utilities(bin_cmake: Path) -> set[str]:

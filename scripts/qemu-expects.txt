@@ -1,11 +1,12 @@
 # Copyright (c) 2026 Deniz Eren <deniz.eren@outlook.com>
 # SPDX-License-Identifier: MIT
-# Ordered regex expectations for headless QEMU serial test runs.
-\[OK\] CPU x86-64-v3 verified: XSAVE=.* bytes XCR0=0x
-\[OK\] x86-64 W\^X kernel page tables verified
-\[OK\] PMM/VMM/APIC initialized
-\[OK\] SMP online: 2 CPUs ready
-ACPI MADT discovered IOAPIC @ 0x
+# Shared regex expectations for headless QEMU serial test runs.
+# Optional leading tag: @x86-64 or @arm64. No tag applies to both.
+@x86-64 \[OK\] CPU x86-64-v3 verified: XSAVE=.* bytes XCR0=0x
+@x86-64 \[OK\] x86-64 W\^X kernel page tables verified
+@x86-64 \[OK\] PMM/VMM/APIC initialized
+\[OK\] SMP online: [24] CPUs ready
+@x86-64 ACPI MADT discovered IOAPIC @ 0x
 name resolved /dev/echo
 IPC PI boost/restore, EFAULT, pulse, and futex edge cases verified
 sigaction rejects SIGKILL and SIGSTOP with EINVAL
@@ -39,9 +40,9 @@ SIGCONT resumed the child and waitid\(WCONTINUED\) reported it
 SIGKILL terminated the resumed child
 PMM 4 KiB frame alloc, COW refcount, and reclamation verified
 kheap alloc and free-list reuse verified
-rtcdrv granted Ring 3 IOPL=3
-rtcdrv configured CMOS port=0x70 gsi=8
-rtcdrv handled 3 hardware IRQ 8 events via IPC
+@x86-64 rtcdrv granted Ring 3 IOPL=3
+@x86-64 rtcdrv configured CMOS port=0x70 gsi=8
+rtcdrv handled 3 hardware IRQ [0-9]+ events via IPC
 unprivileged IOPLSet and AttachIntrEvent rejected with EPERM
 drvtest ReadMsgV/WriteMsgV /dev/rtc round trip succeeded
 CLOCK_MONOTONIC, CLOCK_REALTIME, and clock_nanosleep verified
@@ -84,8 +85,8 @@ VFS shared dup/fork offsets, unlinked open persistence
 futimens and utimensat \(UTIME_NOW, UTIME_OMIT, NOFOLLOW, EROFS\) verified
 SHM shm_open/shm_unlink, ftruncate, and cross-process
 ML/MLR mlock, munlock, mlockall, and munlockall verified
-ttyserv handled COM1 IRQ 4 pulse via IOAPIC
-ttyserv configured UART port=0x3f8 gsi=4 \(OPOST/ECHO
+@x86-64 ttyserv handled COM1 IRQ 4 pulse via IOAPIC
+@x86-64 ttyserv configured UART port=0x3f8 gsi=4 \(OPOST/ECHO
 ttyserv registered /dev/tty
 isatty, /dev/tty, tcgetattr/tcsetattr, and speeds verified
 canonical line discipline \(VERASE, VKILL, ICRNL, VEOF\)
@@ -218,20 +219,20 @@ logname environment, streams, and signal defaults verified
 setpgid, getpgid, setsid, waitpid\(-pgid\), and kill\(-pgid\) verified
 TTY ISIG Ctrl-C SIGINT and tcgetpgrp/tcsetpgrp verified
 Ring 3 core utilities \(mkdir, rm, cp, mv, uname, env, wc, head\) verified
-x86-64-v3 AVX2, FMA, BMI1/BMI2, and bootinfo flags verified
-preemptive XSAVE/XRSTOR YMM and MXCSR thread isolation verified
+@x86-64 x86-64-v3 AVX2, FMA, BMI1/BMI2, and bootinfo flags verified
+@x86-64 preemptive XSAVE/XRSTOR YMM and MXCSR thread isolation verified
 <fenv\.h> rounding modes, exceptions, and math rounding verified
 <math\.h> classification, hardware FMA, sqrt, cbrt, and hypot verified
-<math\.h> exp, log, pow, erf/erfc, tgamma, and lgamma\* verified
+<math\.h> exp, log, pow, erf/erfc, tgamma, and lgamma\*? verified
 <math\.h> trig, inverse trig \(acos/asin/atan2\), and hyperbolic verified
 <complex\.h> and <tgmath\.h> arithmetic, trig, hyperbolic, and generic dispatch verified
-blkdrv virtio-blk ready: slot=.* irq=.* gsi=.* sectors=
+@x86-64 blkdrv virtio-blk ready: slot=.* irq=.* gsi=.* sectors=
 blkdrv registered /dev/blk
 unprivileged VMMapMMIO, DMAAlloc, and PCIConfig rejected with EPERM
 blktest /dev/blk sector read/write and hardware IRQ pulses verified
-netserv virtio-net ready: slot=.* irq=.* gsi=.* mac=
-netserv registered /dev/net \(nic=virtio-net\)
-nettest virtio-net ARP and ICMPv4 ping to 10\.0\.2\.2 verified
+@x86-64 netserv virtio-net ready: slot=.* irq=.* gsi=.* mac=
+netserv registered /dev/net \(nic=(?:virtio-net|usb-net)\)
+@x86-64 nettest virtio-net ARP and ICMPv4 ping to 10\.0\.2\.2 verified
 nettest loopback ICMPv4 \(127\.0\.0\.1\) and ICMPv6 \(::1\) echo verified
 nettest IPv4 and IPv6 UDP bind/send/recv/poll verified
 nettest IPv4 and IPv6 TCP handshake, data, FIN, and RST verified
@@ -243,11 +244,11 @@ ext2test /mnt create, multi-block write/read, truncate, rename, and unlink verif
 zlib 1\.3\.1 sysroot libz\.so\.1 dynamic compress, deflate/inflate, gzip, and crc32/adler32 verified
 OpenSSL 3\.0\.15 sysroot libssl\.so\.3/libcrypto\.so\.3 dynamic SHA-256, AES-GCM, RSA-2048, ECDSA-P256, Ed25519, and TLS 1\.3 verified
 tzcode zic compiled IANA tzdata TZif and zdump/tzselect verified
-lddtest ldd over /etc/ld\.so\.conf, LD_TRACE_LOADED_OBJECTS, pipe/file/PTY stdout, and ldconfig symlinks verified
+@x86-64 lddtest ldd over /etc/ld\.so\.conf, LD_TRACE_LOADED_OBJECTS, pipe/file/PTY stdout, and ldconfig symlinks verified
 sshtest ssh-keygen Ed25519 keygen, public key, and fingerprint verified
 sshtest ssh-keygen RSA-2048 keygen and public key verified
 tar \.tar and \.tar\.gz creation, list, extraction, and ldd linkage verified
-SMP SysStats reports 2 online CPUs
+SMP SysStats reports [24] online CPUs
 SMP multi-core atomic ping-pong
 SMP concurrent futex, mutex, condvar, and sem
 SMP concurrent PMM, VMM, TLB shootdown, and COW
@@ -266,3 +267,72 @@ dynlibc fork, execve re-exec, and waitpid
 dynlibctest shared libc\.so stdio, malloc, pthreads, TLS errno, signals, fork/execve, and dlopen verified
 dynlibctest driver verified dynamic libc\.so handoff
 usb descriptors, EP0 enumeration, CDC, ring buffers, and DWC2 core verified
+@arm64 \[microkernel\] Microkernel \(arm64, ARM64\) booting
+@arm64 \[OK\] arm64 PM watchdog Lean differential vectors verified \(8 cases\)
+@arm64 \[OK\] arm64 PM watchdog Lean MemEvent trace replay verified \(8 cases\)
+@arm64 \[OK\] arm64 PM watchdog armed
+@arm64 \[OK\] arm64 DTB RAM discovery
+@arm64 \[OK\] arm64 DTB initrd at phys
+@arm64 \[OK\] arm64 higher-half kernel image verified
+@arm64 \[OK\] arm64 W\^X VMSAv8-64 maps verified
+@arm64 \[OK\] arm64 GIC-400 interrupt controller initialized
+@arm64 \[microkernel\] arm64 timer tick 3 delivered
+@arm64 \[OK\] arm64 raspi4b GIC timer MMU verified
+@arm64 \[sched\] 256-level SMP bitmap scheduler ready \(fpu=528 align=16\)
+@arm64 \[OK\] SMP online: 4 CPUs ready
+@arm64 \[proc\] spawned 'sysproc' pid=1
+@arm64 \[OK\] arm64 sysproc owns PID 1 and channel 1
+@arm64 \[OK\] ttyserv handled UART0 IRQ 153 pulse via GIC-400
+@arm64 \[elf\] load seg va=
+@arm64 \[proc\] spawned 'el0test' pid=
+@arm64 \[OK\] arm64 EL0 svc #0 debug log verified
+@arm64 \[OK\] arm64 EL0 getpid verified \(pid=
+@arm64 \[OK\] arm64 EL0 test completed
+@arm64 \[proc\] spawned 'heaptest' pid=
+@arm64 \[proc\] spawned 'mathtest' pid=
+@arm64 \[OK\] <fenv\.h> rounding modes, exceptions, and math rounding
+@arm64 \[OK\] <math\.h> classification, hardware FMA, sqrt, cbrt, and hypot
+@arm64 \[OK\] <math\.h> exp, log, pow, erf/erfc, tgamma, and lgamma
+@arm64 \[OK\] <math\.h> trig, inverse trig \(acos/asin/atan2\), and hyperbolic
+@arm64 \[OK\] <complex\.h> and <tgmath\.h> arithmetic, trig, hyperbolic, and
+@arm64 \[proc\] spawned 'simdtest' pid=
+@arm64 \[OK\] arm64 NEON vectors, FMA, and FP rounding verified
+@arm64 \[OK\] preemptive FPCR and NEON q-register thread isolation verified
+@arm64 \[OK\] ipc client done
+@arm64 \[OK\] netserv usb-net ready: addr=
+@arm64 \[OK\] netserv registered /dev/net \(nic=usb-net\)
+@arm64 \[OK\] nettest usb-net ARP and ICMPv4 ping to 10\.0\.2\.2 verified
+@arm64 \[OK\] nettest loopback ICMPv4 \(127\.0\.0\.1\) and ICMPv6 \(::1\) echo verified
+@arm64 \[OK\] <netinet/in\.h>, <netinet/tcp\.h>, <arpa/inet\.h>, <net/if\.h>, and <netdb\.h> verified
+@arm64 \[OK\] zlib 1\.3\.1 sysroot libz\.so\.1 dynamic compress, deflate/inflate, gzip, and crc32/adler32 verified
+@arm64 \[OK\] OpenSSL 3\.0\.15 sysroot libssl\.so\.3/libcrypto\.so\.3 dynamic SHA-256, AES-GCM, RSA-2048, ECDSA-P256, Ed25519, and TLS 1\.3 verified
+@arm64 \[OK\] tar \.tar and \.tar\.gz creation, list, extraction, and ldd linkage verified
+@arm64 \[OK\] sigtest raising SIGUSR2 \(unhandled\)
+@arm64 \[sig\] pid [0-9]+ tid [0-9]+ terminated by signal 12
+@arm64 \[OK\] VMMap/mmap W\^X, mprotect, msync, and munmap verified
+@arm64 \[OK\] waitpid reaped procchild
+@arm64 \[OK\] Base time\.h calendar, tzset/tzname, mktime, asctime/ctime,
+@arm64 \[OK\] pthreads FS\.base TLS, mutex, spinlock, barrier, rwlock, and TSD verified
+@arm64 \[OK\] threads\.h call_once and tss verified
+@arm64 \[OK\] fork COW isolated parent and child
+@arm64 \[OK\] getentropy\(32\) uniqueness and >256 EINVAL verified
+@arm64 \[OK\] <wchar\.h> wmem\*, wcs\*, wcsto\*, wcstoimax/wcstoumax, and wcsftime verified
+@arm64 \[OK\] wcwidth and wcswidth UTF\-8 column widths verified
+@arm64 \[OK\] canonical line discipline \(VERASE, VKILL, ICRNL, VEOF\) verified
+@arm64 \[OK\] raw mode and multi-server ppoll \(TTY \+ pipe\) verified
+@arm64 \[OK\] Ring 3 PTY \(/dev/ptmx, /dev/pts/N\), ioctl, SIGWINCH, ISIG, and POLLHUP verified
+@arm64 \[OK\] raw VMIN/VTIME timing \(4 cases, bare Esc, escape sequence\) verified
+@arm64 \[OK\] Base stdio scanf\*, getline/getdelim, dprintf, asprintf, fmemopen, open_memstream, freopen, and fgetpos/fsetpos verified
+@arm64 \[OK\] dlsoctest PT_INTERP ld\.so, auxv, relocations, DT_INIT_ARRAY, and LD_LIBRARY_PATH search verified
+@arm64 \[OK\] dynlibc stdio printf on shared libc\.so
+@arm64 \[OK\] dynlibctest shared libc\.so stdio, malloc, pthreads, TLS errno, signals, fork/execve, and dlopen verified
+@arm64 \[OK\] dynlibctest driver verified dynamic libc\.so handoff
+@arm64 \[OK\] lddtest ldd trace, LD_TRACE_LOADED_OBJECTS, pipe/file/PTY stdout, and ldconfig symlinks verified
+@arm64 \[OK\] uname, endian\.h, sched_yield, and times verified
+@arm64 \[OK\] <dlfcn\.h> ET_DYN W\^X loader, relocations, dladdr, and ctor/dtor verified
+@arm64 \[OK\] getent, nsswitch\.conf, and C/C\.UTF-8 locale verified
+@arm64 \[OK\] setpgid, getpgid, setsid, waitpid\(-pgid\), and kill\(-pgid\)
+@arm64 \[OK\] Ring 3 core utilities \(mkdir, rm, cp, mv, uname, env, wc, head\) verified
+@arm64 \[OK\] <sys/select\.h> select, pselect, multi-server FDs, and
+@arm64 \[OK\] cross-subsystem stress \(sh, VFS, pipes, TTY, sockets, SHM, pthreads\) passed
+@arm64 \[OK\] blkdrv.*SDHCI ready: base=0x

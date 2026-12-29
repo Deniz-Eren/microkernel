@@ -29,82 +29,11 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 SYSROOT_INC = ROOT / "build" / "x86-64" / "sysroot" / "usr" / "include"
+sys.path.insert(0, str(ROOT / "tools" / "posix"))
 
-POSIX_HEADERS: tuple[str, ...] = (
-    "aio.h",
-    "arpa/inet.h",
-    "assert.h",
-    "complex.h",
-    "cpio.h",
-    "ctype.h",
-    "dirent.h",
-    "dlfcn.h",
-    "endian.h",
-    "errno.h",
-    "fcntl.h",
-    "fenv.h",
-    "float.h",
-    "fnmatch.h",
-    "glob.h",
-    "grp.h",
-    "iconv.h",
-    "inttypes.h",
-    "iso646.h",
-    "langinfo.h",
-    "libintl.h",
-    "limits.h",
-    "locale.h",
-    "math.h",
-    "monetary.h",
-    "net/if.h",
-    "netdb.h",
-    "netinet/in.h",
-    "netinet/tcp.h",
-    "nl_types.h",
-    "poll.h",
-    "pthread.h",
-    "pwd.h",
-    "regex.h",
-    "sched.h",
-    "semaphore.h",
-    "setjmp.h",
-    "signal.h",
-    "stdalign.h",
-    "stdarg.h",
-    "stdatomic.h",
-    "stdbool.h",
-    "stddef.h",
-    "stdint.h",
-    "stdio.h",
-    "stdlib.h",
-    "stdnoreturn.h",
-    "string.h",
-    "strings.h",
-    "syslog.h",
-    "tar.h",
-    "termios.h",
-    "tgmath.h",
-    "threads.h",
-    "time.h",
-    "uchar.h",
-    "unistd.h",
-    "wchar.h",
-    "wctype.h",
-    "wordexp.h",
-    "sys/mman.h",
-    "sys/resource.h",
-    "sys/select.h",
-    "sys/socket.h",
-    "sys/stat.h",
-    "sys/statvfs.h",
-    "sys/time.h",
-    "sys/times.h",
-    "sys/types.h",
-    "sys/uio.h",
-    "sys/un.h",
-    "sys/utsname.h",
-    "sys/wait.h",
-)
+from audit_lib import discover_posix_headers, load_manifest  # noqa: E402
+
+_POSIX_HEADERS: tuple[str, ...] = ()
 
 FEATURE_PROFILES: tuple[tuple[str, str], ...] = (
     ("POSIX.1-2024 Base", "-D_POSIX_C_SOURCE=202405L"),
@@ -115,6 +44,7 @@ _COMPILER = "clang"
 _TARGET = "x86_64-unknown-none-elf"
 _CLANG_INC: Path | None = None
 _SYSROOT: Path = SYSROOT_INC
+_MANIFEST: Path = ROOT / "tests" / "posix" / "issue8-manifest.tsv"
 
 
 def _detect_clang_include(cc: str) -> Path:
@@ -161,7 +91,7 @@ class PosixHeaderMatrixTests(unittest.TestCase):
     """Gate 1: standalone header compilation and namespace hygiene checks."""
 
     def test_standalone_header_matrix(self) -> None:
-        for hdr in POSIX_HEADERS:
+        for hdr in _POSIX_HEADERS:
             for label, macro in FEATURE_PROFILES:
                 with self.subTest(header=hdr, profile=label):
                     src = f"#include <{hdr}>\nint __hdr_ok = 0;\n"
@@ -1808,7 +1738,7 @@ class PosixHeaderMatrixTests(unittest.TestCase):
 
 
 def main(argv: list[str] | None = None) -> int:
-    global _COMPILER, _TARGET, _CLANG_INC, _SYSROOT
+    global _COMPILER, _TARGET, _CLANG_INC, _SYSROOT, _MANIFEST, _POSIX_HEADERS
     parser = argparse.ArgumentParser(
         description="Run POSIX.1-2024 standalone header compilation gate."
     )
@@ -1826,11 +1756,21 @@ def main(argv: list[str] | None = None) -> int:
         default=str(SYSROOT_INC),
         help="Sysroot usr/include directory.",
     )
+    parser.add_argument(
+        "--manifest",
+        default=str(ROOT / "tests" / "posix" / "issue8-manifest.tsv"),
+        help="POSIX.1-2024 manifest TSV path.",
+    )
     args, remaining = parser.parse_known_args(argv)
     _COMPILER = args.cc
     _TARGET = args.target
     _CLANG_INC = Path(args.clang_include) if args.clang_include else None
     _SYSROOT = Path(args.sysroot)
+    _MANIFEST = Path(args.manifest)
+    clang_inc = _CLANG_INC or _detect_clang_include(_COMPILER)
+    _POSIX_HEADERS = discover_posix_headers(
+        _SYSROOT, clang_inc, load_manifest(_MANIFEST)
+    )
     suite = unittest.defaultTestLoader.loadTestsFromTestCase(
         PosixHeaderMatrixTests
     )

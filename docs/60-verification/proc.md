@@ -92,10 +92,9 @@ atomic counter changes and contention on `futex`, mutexes, condvars, and
 semaphores. It also does a check of parallel `PMM`, `VMM`, COW, and TLB
 shootdowns, and concurrent IPC with isolated `XSAVE` and `FMA` state. CTest
 `proc.smp_cores` (`tests/boot/test_smp_cores.py`) does a test of 4-core `-smp 4`
-boot and operation. On `arm64`, CTest `proc.smp_cores`
-(`tests/boot/test_arm64_boot.py`) does a test of the 4-core `-M raspi4b` boot
-with `smptest` over the `DTB` spin-table start and `GIC-400` `SGI` `IPIs`
-({need}`SWR_PROC_0009`).
+boot and operation. On `arm64`, CTest `proc.smp_cores` (`tests/test_runner.py
+--arch arm64`) does a test of the 4-core `-M raspi4b` boot with `smptest` over
+the `DTB` spin-table start and `GIC-400` `SGI` `IPIs` ({need}`SWR_PROC_0009`).
 ```
 
 ```{ver} Test of ps, getconf, tty, stty, sysconf, and TTY dimensions in QEMU
@@ -163,8 +162,8 @@ the kernel W^X `mprotect` rule ({need}`SWR_PROC_0013`).
 :tags: integration
 :verifies: SWR_PROC_0014
 
-The QEMU test `boot.arm64` (`tests/boot/test_arm64_boot.py`) runs shared Ring 3
-verification binaries on `raspi4b` with full `x86-64` parity. `smptest`
+The QEMU test `boot.arm64` (`tests/test_runner.py --arch arm64`) runs shared
+Ring 3 verification binaries on `raspi4b` with full `x86-64` parity. `smptest`
 (`tests/smptest/test_sched_prio.c`) verifies `sched_yield()` alternation and
 priority-200 preemption over priority-100 threads. `timetest` verifies
 `CLOCK_MONOTONIC` and `clock_nanosleep`, while `simdtest`
@@ -178,10 +177,11 @@ preemptive thread isolation ({need}`SWR_PROC_0014`).
 :tags: integration
 :verifies: SWR_PROC_0015, SWR_BOOT_0010
 
-CTest `boot.arm64` (`tests/boot/test_arm64_boot.py`) passes the `boot.tar` ustar
-bootfs to QEMU `-M raspi4b` with `-initrd`. The kernel parses the DTB `/chosen`
-initrd window, loads the freestanding `el0test` binary with the `EM_AARCH64`
-ELF64 loader, and enters it at `EL0`. The test matches the load markers and the
-`SYS_DEBUG_LOG`, `SYS_PROC_GETPID`, and `SYS_PROC_EXIT` verdict lines and fails
-on kernel faults or timeouts ({need}`SWR_PROC_0015`, {need}`SWR_BOOT_0010`).
+CTest `boot.arm64` (`tests/test_runner.py --arch arm64`) passes the `boot.tar`
+ustar bootfs to QEMU `-M raspi4b` with `-initrd`. The kernel parses the DTB
+`/chosen` initrd window, loads the freestanding `el0test` binary with the
+`EM_AARCH64` ELF64 loader, and enters it at `EL0`. The test matches the load
+markers and the `SYS_DEBUG_LOG`, `SYS_PROC_GETPID`, and `SYS_PROC_EXIT` verdict
+lines and fails on kernel faults or timeouts ({need}`SWR_PROC_0015`,
+{need}`SWR_BOOT_0010`).
 ```

@@ -116,18 +116,6 @@ if ! "$ENV" docs > "$DOCS_BUILD_LOG" 2>&1; then
     exit 1
 fi
 
-echo "==> test (x86-64)"
-TEST_LOG="$(mktemp)"
-if ! "$ENV" --arch x86-64 test --timeout 300 \
-    --expect-file scripts/qemu-expects.txt \
-    > "$TEST_LOG" 2>&1; then
-    echo "BUILD: FAIL (x86-64 test step; log: $TEST_LOG)"
-    tail -20 "$TEST_LOG"
-    exit 1
-fi
-TESTS="$(grep -c '^\[OK\]' "$TEST_LOG" || true)"
-echo "tests: $TESTS [OK] expectations matched"
-
 echo "==> lint (x86-64 and arm64)"
 LINT_LOG="$(mktemp)"
 TIDY_X64="run-clang-tidy -p build/x86-64 -quiet \$(find include kernel libc"

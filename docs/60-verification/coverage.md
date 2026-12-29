@@ -220,10 +220,12 @@ QEMU across both Ring 0 and Ring 3 code.
 ### How It Gathers Data
 
 1. `./scripts/env.sh [--arch arm64] coverage` configures `build/<arch>-cov/`
-   with `-DMICROKERNEL_COVERAGE=ON`. CMake adds `-fprofile-instr-generate
+   with `-DMICROKERNEL_COVERAGE=ON` or uses the matching `x86-64-cov` or
+   `arm64-cov` CMake preset. CMake adds `-fprofile-instr-generate
    -fcoverage-mapping` to kernel, `libc.a`, and static Ring 3 targets.
 2. `tests/test_runner.py` boots `microkernel-test.iso` (`x86-64`) or
-   `kernel-test.elf` (`arm64`) with `--cov-out` and `--wait-cov`.
+   `kernel-test.elf` (`arm64`) with `--cov-out` and `--wait-cov`. It uses a
+   fresh temporary `test-blk.img` unless `--blk-img PATH` is given.
 3. `kernel/core/cov.c` and `libc/src/cov_runtime.c` emit base64-framed LLVM Raw
    Profile v8 dumps over serial (`@@COV_BEGIN <name>@@`, `@@COV_END@@`, and
    `@@COV_COMPLETE@@`).

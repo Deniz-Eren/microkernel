@@ -35,8 +35,8 @@ active `TSK_`, canonical specifications, `git diff`, and the files on disk.
 5. Verify that every required clause maps to exact C code and a falsifiable
    test. Flag any test that still passes when the tested feature is deleted.
    Confirm new utility tests live in their own `tests/utilstest/test_<util>.c`
-   or `tests/shtest/test_<builtin>.c` file and mirror new `[OK]` verdicts in
-   `tests/boot/test_arm64_boot.py`.
+   or `tests/shtest/test_<builtin>.c` file and add new `[OK]` verdicts to
+   `scripts/qemu-expects.txt` with the correct architecture tag.
 6. Check `docs/manual/` against the C source. Flag any documented option,
    signal, or environment variable that is absent from the code.
 7. Check microkernel placement (`CNV_0007`), `arm64` HAL parity, clean-build

@@ -20,7 +20,7 @@
     },
     {
       "name": "arm64",
-      "displayName": "arm64 (BCM2711 kernel)",
+      "displayName": "arm64 (full system)",
       "generator": "Ninja",
       "binaryDir": "${sourceDir}/build/arm64",
       "toolchainFile": "${sourceDir}/cmake/clang-arm64.cmake",
@@ -43,6 +43,20 @@
         "MICROKERNEL_COVERAGE": "ON",
         "MICROKERNEL_BUILD_DOCS": "OFF"
       }
+    },
+    {
+      "name": "arm64-cov",
+      "displayName": "arm64 (LLVM coverage)",
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build/arm64-cov",
+      "toolchainFile": "${sourceDir}/cmake/clang-arm64.cmake",
+      "cacheVariables": {
+        "MICROKERNEL_ARCH": "arm64",
+        "CMAKE_BUILD_TYPE": "Release",
+        "CMAKE_EXPORT_COMPILE_COMMANDS": "ON",
+        "MICROKERNEL_COVERAGE": "ON",
+        "MICROKERNEL_BUILD_DOCS": "OFF"
+      }
     }
   ],
   "buildPresets": [
@@ -57,6 +71,10 @@
     {
       "name": "x86-64-cov",
       "configurePreset": "x86-64-cov"
+    },
+    {
+      "name": "arm64-cov",
+      "configurePreset": "arm64-cov"
     }
   ],
   "testPresets": [

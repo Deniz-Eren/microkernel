@@ -1,6 +1,6 @@
 ##
 # @file     test_runner.py
-# @brief    Headless QEMU serial-output assertion harness for the boot ISO
+# @brief    Headless QEMU serial-output assertion harness for boot images
 #
 # @copyright
 # Copyright (c) 2026 Deniz Eren <deniz.eren@outlook.com>
@@ -8,12 +8,15 @@
 #
 
 # need:: VER_BOOT_0001 VER_BOOT_0002 VER_BOOT_0003 VER_BOOT_0004
-# need:: VER_MEM_0001 VER_MEM_0002 VER_MEM_0003 VER_MEM_0004
+# need:: VER_BOOT_0005 VER_BOOT_0006 VER_BOOT_0008 VER_BOOT_0009 VER_BOOT_0010
+# need:: VER_BOOT_0011 VER_BOOT_0012 VER_BOOT_0014
+# need:: VER_MEM_0001 VER_MEM_0002 VER_MEM_0003 VER_MEM_0004 VER_MEM_0005
 # need:: VER_PROC_0001 VER_PROC_0002 VER_PROC_0003 VER_PROC_0004
-# need:: VER_PROC_0005 VER_PROC_0006 VER_PROC_0007 VER_IPC_0001 VER_IPC_0002
+# need:: VER_PROC_0005 VER_PROC_0006 VER_PROC_0007 VER_PROC_0012
+# need:: VER_IPC_0001 VER_IPC_0002
 # need:: VER_IPC_0003 VER_IPC_0004 VER_IPC_0005 VER_IPC_0006 VER_IPC_0007
 # need:: VER_IPC_0008 VER_IPC_0009 VER_IPC_0011 VER_IPC_0012 VER_IPC_0013
-# need:: VER_IPC_0019
+# need:: VER_IPC_0017 VER_IPC_0018 VER_IPC_0019
 # need:: VER_SIG_0001 VER_SIG_0002 VER_PROC_0011 VER_LIBC_0001 VER_LIBC_0003
 # need:: VER_LIBC_0004 VER_LIBC_0032
 # need:: VER_LIBC_0005 VER_LIBC_0006 VER_LIBC_0007 VER_LIBC_0008 VER_LIBC_0009
@@ -30,9 +33,8 @@
 """Headless QEMU serial-output assertion harness for Microkernel.
 
 Boots build/x86-64/microkernel-test.iso (or build/arm64/kernel-test.elf with
---arch arm64) with KVM acceleration when /dev/kvm is available and automatic TCG
-fallback, pipes the serial console to stdout, and asserts that an ordered list
-of regex patterns appears on the serial line. Exits 0 on success.
+--arch arm64), pipes the serial console to stdout, and asserts that an unordered
+set of regex patterns appears on the serial line. Exits 0 on success.
 
 Usage:
     test_runner.py [--arch x86-64|arm64]
@@ -41,17 +43,21 @@ Usage:
                    [--expect-file path] [--cov-out dir --wait-cov]
                    [--extra-qemu-arg '...']
 """
+from __future__ import annotations
+
 import argparse
 from pathlib import Path
 import re
 import shlex
 import shutil
 import signal
+import struct
 import subprocess
 import sys
 import tempfile
 import threading
 import time
+from typing import Iterable, Sequence
 
 _ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(_ROOT / "tools" / "coverage"))
@@ -67,6 +73,8 @@ _ZOMBIE_RE = re.compile(r"pid (\d+) became zombie \(exit (-?\d+)\)")
 _RIP_RE = re.compile(r"\b(?:rip|ELR)=(?:0x)?([0-9a-fA-F]+)\b")
 _CR2_RE = re.compile(r"(?:cr2\(fault addr\)|\bFAR)=(?:0x)?([0-9a-fA-F]+)")
 _FAIL_LINE_RE = re.compile(r"\[FAIL\]")
+_TAG_RE = re.compile(r"^@(\S+)(?:\s+|$)")
+_VALID_TAGS = frozenset({"x86-64", "arm64"})
 _CORE_SERVERS = frozenset(
     {
         "sysproc",
@@ -102,7 +110,255 @@ ARCH_QEMU_PROFILES = {
 }
 
 
-def build_cmd(args, work_dir: Path | None = None):
+def build_arg_parser() -> argparse.ArgumentParser:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--arch", choices=("x86-64", "arm64"), default="x86-64")
+    ap.add_argument("--iso", default="build/x86-64/microkernel-test.iso")
+    ap.add_argument("--kernel", default="build/arm64/kernel-test.elf")
+    ap.add_argument("--boot-tar", default=None)
+    ap.add_argument("--timeout", type=float, default=300.0)
+    ap.add_argument("--expect", action="append", default=[])
+    ap.add_argument("--expect-file", action="append", default=[])
+    ap.add_argument("--cov-out", default=None)
+    ap.add_argument("--wait-cov", action="store_true")
+    ap.add_argument("--extra-qemu-arg", action="append", default=[])
+    ap.add_argument(
+        "--qemu-arg",
+        action="append",
+        default=[],
+        dest="qemu_arg",
+        help="Alias for --extra-qemu-arg (repeatable).",
+    )
+    ap.add_argument(
+        "--no-fail-fast",
+        action="store_true",
+        help="Do not abort early on kernel exception, halt, or PANIC lines.",
+    )
+    ap.add_argument(
+        "--fail-on-fail",
+        action=argparse.BooleanOptionalAction,
+        default=True,
+        help="Abort on an unexpected Ring 3 [FAIL] line (default: enabled).",
+    )
+    ap.add_argument(
+        "--blk-img",
+        default=None,
+        help="Block image path. Default: fresh temporary test-blk.img."
+        " 'none' boots without a disk.",
+    )
+    ap.add_argument(
+        "-v",
+        "--verbose",
+        action="store_true",
+        help="Accepted for compatibility; serial output always streams.",
+    )
+    ap.add_argument(
+        "--dump",
+        type=float,
+        default=0.0,
+        metavar="SEC",
+        help="Boot for SEC seconds (or until fatal fault) and dump serial log.",
+    )
+    ap.add_argument("--cpu", default=None)
+    ap.add_argument("--smp", type=int, default=2)
+    ap.add_argument("--qemu", default=None)
+    ap.add_argument("--objcopy", default="llvm-objcopy")
+    ap.add_argument(
+        "--bootargs",
+        default="",
+        help="Kernel bootargs string for the /chosen bootargs property.",
+    )
+    ap.add_argument(
+        "--write-dtb",
+        type=Path,
+        default=None,
+        metavar="PATH",
+        help="Write the arm64 test DTB to PATH and exit without booting QEMU.",
+    )
+    return ap
+
+
+def parse_expect_line(
+    line: str, arch: str, source: str, lineno: int
+) -> str | None:
+    stripped = line.strip()
+    if not stripped or stripped.startswith("#"):
+        return None
+    rest = stripped
+    tags: list[str] = []
+    while rest.startswith("@"):
+        match = _TAG_RE.match(rest)
+        if match is None:
+            raise ValueError(f"{source}:{lineno}: invalid tag")
+        tags.append(match.group(1))
+        rest = rest[match.end():]
+    if len(tags) > 1:
+        raise ValueError(
+            f"{source}:{lineno}: only one architecture tag is allowed"
+        )
+    if tags:
+        tag = tags[0]
+        if tag not in _VALID_TAGS:
+            raise ValueError(f"{source}:{lineno}: unknown tag '@{tag}'")
+        if tag != arch:
+            return None
+    regex = rest.strip()
+    if not regex:
+        raise ValueError(f"{source}:{lineno}: empty expectation regex")
+    return regex
+
+
+def parse_expect_lines(
+    lines: Iterable[str], arch: str, source: str
+) -> list[str]:
+    result: list[str] = []
+    for lineno, line in enumerate(lines, 1):
+        pattern = parse_expect_line(line, arch, source, lineno)
+        if pattern is not None:
+            result.append(pattern)
+    return result
+
+
+def load_expect_file(path: str, arch: str) -> list[str]:
+    p = Path(path)
+    if not p.is_file():
+        print(
+            f"[test_runner] error: expect file not found: {path}\n"
+            "  Note: inside the container, use a path inside the repository "
+            "(mounted at /workspace), not host /tmp.",
+            file=sys.stderr,
+        )
+        raise SystemExit(2)
+    try:
+        with p.open("r", encoding="utf-8") as fh:
+            return parse_expect_lines(fh, arch, str(p))
+    except (OSError, ValueError) as exc:
+        print(f"[test_runner] error: {exc}", file=sys.stderr)
+        raise SystemExit(2)
+
+
+def prepare_block_image(
+    blk_img: str | None, work_dir: Path
+) -> Path | None:
+    if blk_img == "none":
+        return None
+    if blk_img is None:
+        blk_path = work_dir / "test-blk.img"
+    else:
+        blk_path = Path(blk_img)
+        if blk_path.exists():
+            return blk_path
+        blk_path.parent.mkdir(parents=True, exist_ok=True)
+    if not blk_path.exists():
+        blk_path.parent.mkdir(parents=True, exist_ok=True)
+        blk_path.write_bytes(b"\x00" * (2 * 1024 * 1024))
+    return blk_path
+
+
+def build_test_dtb(out: Path, bootargs: str = "") -> None:
+    """Build a minimal flat device tree blob for the raspi4b boot test.
+
+    The blob carries a 2 GiB ``/memory@0`` node (QEMU patches it to the machine
+    RAM), one ``/memreserve/`` entry, and one ``/reserved-memory`` child, plus
+    an optional ``/chosen`` ``bootargs`` string for interactive runs. The
+    ``/memreserve/`` list ends with the ``{0, 0}`` terminator entry of the DT
+    specification.
+    """
+
+    def pad4(data: bytes) -> bytes:
+        return data + b"\0" * (-len(data) % 4)
+
+    strings = b""
+
+    def string_offset(name: bytes) -> int:
+        nonlocal strings
+        off = strings.find(name)
+        if off < 0:
+            off = len(strings)
+            strings += name + b"\0"
+        return off
+
+    fdt_begin_node, fdt_end_node, fdt_prop, fdt_end = 1, 2, 3, 9
+    mem_rsv = [(0x3B400000, 0x100000), (0, 0)]
+    struct_block = b""
+
+    def prop(name: bytes, value: bytes) -> None:
+        nonlocal struct_block
+        struct_block += struct.pack(
+            ">III", fdt_prop, len(value), string_offset(name)
+        )
+        struct_block += pad4(value)
+
+    def begin_node(name: str) -> None:
+        nonlocal struct_block
+        struct_block += struct.pack(">I", fdt_begin_node)
+        struct_block += pad4(name.encode() + b"\0")
+
+    def end_node() -> None:
+        nonlocal struct_block
+        struct_block += struct.pack(">I", fdt_end_node)
+
+    begin_node("")
+    prop(b"#address-cells", struct.pack(">I", 2))
+    prop(b"#size-cells", struct.pack(">I", 1))
+    prop(b"compatible", b"raspberrypi,4-model-b\0brcm,bcm2711\0")
+    if bootargs:
+        begin_node("chosen")
+        prop(b"bootargs", bootargs.encode() + b"\0")
+        end_node()
+    begin_node("cpus")
+    prop(b"#address-cells", struct.pack(">I", 1))
+    prop(b"#size-cells", struct.pack(">I", 0))
+    for hw in range(4):
+        begin_node(f"cpu@{hw}")
+        prop(b"device_type", b"cpu\0")
+        prop(b"reg", struct.pack(">I", hw))
+        prop(b"enable-method", b"spin-table\0")
+        prop(b"cpu-release-addr", struct.pack(">II", 0, 0xD8 + 8 * hw))
+        prop(b"status", b"okay\0")
+        end_node()
+    end_node()
+    begin_node("memory@0")
+    prop(b"device_type", b"memory\0")
+    prop(b"reg", struct.pack(">III", 0, 0, 0x80000000))
+    end_node()
+    begin_node("reserved-memory")
+    prop(b"compatible", b"simple-bus\0")
+    begin_node("cma@3a000000")
+    prop(b"compatible", b"shared-dma-pool\0")
+    prop(b"reg", struct.pack(">III", 0, 0x3A000000, 0x02000000))
+    prop(b"no-map", b"")
+    end_node()
+    end_node()
+    struct_block += struct.pack(">I", fdt_end)
+    struct_block = pad4(struct_block)
+
+    header_size = 40
+    off_mem_rsvmap = header_size
+    off_struct = off_mem_rsvmap + 16 * len(mem_rsv)
+    off_strings = off_struct + len(struct_block)
+    totalsize = off_strings + len(strings)
+    header = struct.pack(
+        ">10I",
+        0xD00DFEED,
+        totalsize,
+        off_struct,
+        off_strings,
+        off_mem_rsvmap,
+        17,
+        16,
+        0,
+        len(strings),
+        len(struct_block),
+    )
+    blob = header + b"".join(
+        struct.pack(">QQ", base, size) for base, size in mem_rsv
+    )
+    blob += struct_block + strings
+    out.write_bytes(blob)
+
+
+def build_cmd(args, work_dir: Path) -> list[str]:
     profile = ARCH_QEMU_PROFILES.get(args.arch)
     if profile is None:
         raise SystemExit(f"test_runner: unsupported --arch '{args.arch}'")
@@ -124,26 +380,17 @@ def build_cmd(args, work_dir: Path | None = None):
     else:
         if cpu_model:
             cmd.extend(["-cpu", cpu_model])
-        # The raspi4b boot needs the raw .img binary, a DTB with the RAM and
-        # initrd reservation nodes, and the boot.tar bootfs window (the same
-        # preparation as the boot.arm64 CTest).
-        import sys as _sys
-
-        _sys.path.insert(0, str(_ROOT / "tests" / "boot"))
-        from test_arm64_boot import build_test_dtb
-
         kernel_path = Path(args.kernel)
-        stage_dir = work_dir if work_dir is not None else kernel_path.parent
-        kernel_img = stage_dir / f"{kernel_path.stem}.img"
+        kernel_img = work_dir / f"{kernel_path.stem}.img"
         subprocess.run(
-            ["llvm-objcopy", "-O", "binary", str(kernel_path),
+            [args.objcopy, "-O", "binary", str(kernel_path),
              str(kernel_img)],
             check=True,
             capture_output=True,
             text=True,
         )
-        dtb = stage_dir / "test-runner-arm64.dtb"
-        build_test_dtb(dtb)
+        dtb = work_dir / "test-runner-arm64.dtb"
+        build_test_dtb(dtb, bootargs=args.bootargs)
         boot_tar = Path(args.boot_tar)
         cmd.extend([
             "-kernel", str(kernel_img),
@@ -160,11 +407,8 @@ def build_cmd(args, work_dir: Path | None = None):
             "-netdev", "user,id=net0",
             "-device", "usb-net,port=1,netdev=net0",
         ])
-    if args.blk_img != "none":
-        blk_path = Path(args.blk_img)
-        if not blk_path.exists():
-            blk_path.parent.mkdir(parents=True, exist_ok=True)
-            blk_path.write_bytes(b"\x00" * (2 * 1024 * 1024))
+    blk_path = prepare_block_image(args.blk_img, work_dir)
+    if blk_path is not None:
         if args.arch == "x86-64":
             cmd.extend([
                 "-drive", f"id=hd0,file={blk_path},if=none,format=raw",
@@ -179,29 +423,14 @@ def build_cmd(args, work_dir: Path | None = None):
             "-netdev", "user,id=net0",
             "-device", "virtio-net-pci,netdev=net0,disable-legacy=on",
         ])
-    for extra in args.extra_qemu_arg:
+    extras = list(args.extra_qemu_arg) + list(getattr(args, "qemu_arg", []))
+    for extra in extras:
         cmd.extend(shlex.split(extra))
     return cmd
 
 
-def _load_expect_file(path: str) -> list[str]:
-    p = Path(path)
-    if not p.is_file():
-        print(
-            f"[test_runner] error: expect file not found: {path}\n"
-            "  Note: inside the container, use a path inside the repository "
-            "(mounted at /workspace), not host /tmp.",
-            file=sys.stderr,
-        )
-        raise SystemExit(2)
-    loaded = []
-    with p.open("r", encoding="utf-8") as fh:
-        for raw in fh:
-            line = raw.strip()
-            if not line or line.startswith("#"):
-                continue
-            loaded.append(line)
-    return loaded
+def is_expected_line(line: str, patterns: Sequence[re.Pattern[str]]) -> bool:
+    return any(pattern.search(line) for pattern in patterns)
 
 
 def _print_crash_diagnostics(
@@ -254,7 +483,7 @@ def _print_crash_diagnostics(
                     text=True,
                 )
                 if res.returncode == 0 and res.stdout.strip():
-                    print(f"[test_runner] llvm-addr2line ({kname}):")
+                    print(f"[test_runner] llvm-addr2line ({kernel_elf.name}):")
                     for ln in res.stdout.strip().splitlines():
                         print("    " + ln)
         else:
@@ -276,77 +505,47 @@ def _print_crash_diagnostics(
                 )
 
 
-def main() -> int:
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--arch", default="x86-64")
-    ap.add_argument("--iso", default="build/x86-64/microkernel-test.iso")
-    ap.add_argument("--kernel", default="build/arm64/kernel-test.elf")
-    ap.add_argument("--boot-tar", default=None)
-    ap.add_argument("--timeout", type=float, default=300.0)
-    ap.add_argument("--expect", action="append", default=[])
-    ap.add_argument("--expect-file", action="append", default=[])
-    ap.add_argument("--cov-out", default=None)
-    ap.add_argument("--wait-cov", action="store_true")
-    ap.add_argument("--extra-qemu-arg", action="append", default=[])
-    ap.add_argument(
-        "--no-fail-fast",
-        action="store_true",
-        help="Do not abort early on kernel exception, halt, or PANIC lines.",
-    )
-    ap.add_argument(
-        "--fail-on-fail",
-        action="store_true",
-        help="Abort early when any Ring 3 [FAIL] line appears on serial.",
-    )
-    ap.add_argument(
-        "--blk-img",
-        default=None,
-        help="Block device image (default: build/<arch>/test-blk.img).",
-    )
-    ap.add_argument(
-        "-v",
-        "--verbose",
-        action="store_true",
-        help="Stream serial output live (default on x86-64; for CLI parity).",
-    )
-    ap.add_argument(
-        "--dump",
-        type=float,
-        default=0.0,
-        metavar="SEC",
-        help="Boot for SEC seconds (or until fatal fault) and dump serial log.",
-    )
-    ap.add_argument("--cpu", default=None)
-    ap.add_argument("--smp", type=int, default=2)
-    ap.add_argument("--qemu", default=None)
-    args = ap.parse_args()
+def main(argv: list[str] | None = None) -> int:
+    ap = build_arg_parser()
+    args = ap.parse_args(argv)
+
+    if args.write_dtb is not None:
+        if args.arch != "arm64":
+            print(
+                "[test_runner] error: --write-dtb requires --arch arm64",
+                file=sys.stderr,
+            )
+            return 2
+        out = Path(args.write_dtb)
+        out.parent.mkdir(parents=True, exist_ok=True)
+        build_test_dtb(out, bootargs=args.bootargs)
+        print(f"[OK] boot.arm64 wrote DTB {out}")
+        return 0
+
     if args.boot_tar is None:
         args.boot_tar = str(Path(args.kernel).with_name("boot.tar"))
-    if args.blk_img is None:
-        args.blk_img = str(
-            _ROOT / "build" / args.arch / "test-blk.img"
-        )
+    if args.arch == "arm64":
+        kernel = Path(args.kernel)
+        if not kernel.is_file():
+            print(f"[FAIL] boot.arm64 missing kernel {kernel}")
+            return 1
+        boot_tar = Path(args.boot_tar)
+        if not boot_tar.is_file():
+            print(f"[FAIL] boot.arm64 missing boot.tar {boot_tar}")
+            return 1
 
     dump_only = args.dump > 0.0
-    expects = [] if dump_only else list(args.expect)
+    fail_fast = not args.no_fail_fast
+    fail_on_fail = args.fail_on_fail and fail_fast and not dump_only
+    expects: list[str] = []
     if not dump_only:
+        expects.extend(args.expect)
         for ef in args.expect_file:
-            expects.extend(_load_expect_file(ef))
-    if (
-        not dump_only
-        and not expects
-        and not args.expect_file
-        and args.arch == "arm64"
-    ):
-        # The arm64 boot suite mirrors the x86-64 qemu-expects.txt verdicts in
-        # tests/boot/test_arm64_boot.py, so that tuple is the default full
-        # expectation set for arm64 test_runner runs (coverage parity).
-        import sys as _sys
-
-        _sys.path.insert(0, str(_ROOT / "tests" / "boot"))
-        from test_arm64_boot import EXPECTATIONS as _ARM64_EXPECTATIONS
-
-        expects = list(_ARM64_EXPECTATIONS)
+            expects.extend(load_expect_file(ef, args.arch))
+        if not args.expect and not args.expect_file:
+            expects = load_expect_file(
+                str(_ROOT / "scripts" / "qemu-expects.txt"), args.arch
+            )
 
     if not dump_only and not expects:
         print("test_runner: no --expect patterns given", file=sys.stderr)
@@ -375,6 +574,7 @@ def main() -> int:
             combined = None
 
     tmp_ctx = tempfile.TemporaryDirectory(prefix="microkernel-runner-")
+    work_dir = Path(tmp_ctx.name)
     proc: subprocess.Popen[str] | None = None
     t: threading.Thread | None = None
     matched = [False] * len(patterns)
@@ -446,7 +646,7 @@ def main() -> int:
                 ):
                     success.set()
                     continue
-                if not args.no_fail_fast and not line_expected:
+                if fail_fast and not line_expected:
                     for fpat in _FATAL_PATTERNS:
                         if fpat.search(line):
                             if fatal_info["reason"] is None:
@@ -457,7 +657,7 @@ def main() -> int:
                                 halt_seen.set()
                             break
                     if (
-                        args.fail_on_fail
+                        fail_on_fail
                         and _FAIL_LINE_RE.search(line)
                         and fatal_info["reason"] is None
                     ):
@@ -469,7 +669,14 @@ def main() -> int:
             pass
 
     try:
-        cmd = build_cmd(args, Path(tmp_ctx.name))
+        try:
+            cmd = build_cmd(args, work_dir)
+        except (OSError, subprocess.CalledProcessError) as exc:
+            if args.arch == "arm64":
+                print(f"[FAIL] boot.arm64 image preparation failed: {exc}")
+            else:
+                print(f"[test_runner] error: {exc}", file=sys.stderr)
+            return 1
         print(f"[test_runner] {' '.join(cmd)}")
 
         proc = subprocess.Popen(
@@ -502,7 +709,7 @@ def main() -> int:
                 break
             if (
                 not dump_only
-                and not args.no_fail_fast
+                and fail_fast
                 and not args.wait_cov
                 and time.monotonic() - last_activity[0] >= 10.0
             ):

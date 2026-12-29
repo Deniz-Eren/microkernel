@@ -64,8 +64,8 @@ check of option macros ({need}`SWR_MEM_0005`).
 :tags: integration
 :verifies: SWR_MEM_0009
 
-CTest `boot.arm64` (`tests/boot/test_arm64_boot.py`) boots `kernel-test.elf` in
-QEMU `-M raspi4b`. `tests/kernel/arch/arm64/test_wx.c` checks higher-half
+CTest `boot.arm64` (`tests/test_runner.py --arch arm64`) boots `kernel-test.elf`
+in QEMU `-M raspi4b`. `tests/kernel/arch/arm64/test_wx.c` checks higher-half
 execution and `TTBR1_EL1` W^X PTE bits across `.text`, `.rodata`, `.data`,
 `kheap`, HHDM, and MMIO. Ring 3 `proctest` verifies `TTBR0_EL1` and
 copy-on-write isolation ({need}`SWR_MEM_0009`).

@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import argparse
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -27,6 +28,7 @@ from audit_lib import (  # noqa: E402
     OPTION_GROUP_MACROS,
     PosixManifest,
     detect_clang_include,
+    discover_posix_headers,
     extract_archive_symbols,
     extract_bin_utilities,
     extract_defined_macros,
@@ -86,81 +88,7 @@ NON_POSIX_COMPAT_SYMBOLS: frozenset[str] = frozenset(
     }
 )
 
-IMPLEMENTED_POSIX_HEADERS: tuple[str, ...] = (
-    "aio.h",
-    "arpa/inet.h",
-    "assert.h",
-    "complex.h",
-    "cpio.h",
-    "ctype.h",
-    "dirent.h",
-    "dlfcn.h",
-    "endian.h",
-    "errno.h",
-    "fcntl.h",
-    "fenv.h",
-    "float.h",
-    "fnmatch.h",
-    "glob.h",
-    "grp.h",
-    "iconv.h",
-    "inttypes.h",
-    "iso646.h",
-    "langinfo.h",
-    "libintl.h",
-    "limits.h",
-    "locale.h",
-    "math.h",
-    "monetary.h",
-    "net/if.h",
-    "netdb.h",
-    "netinet/in.h",
-    "netinet/tcp.h",
-    "nl_types.h",
-    "poll.h",
-    "pthread.h",
-    "pwd.h",
-    "regex.h",
-    "sched.h",
-    "semaphore.h",
-    "setjmp.h",
-    "signal.h",
-    "stdalign.h",
-    "stdarg.h",
-    "stdatomic.h",
-    "stdbool.h",
-    "stddef.h",
-    "stdint.h",
-    "stdio.h",
-    "stdlib.h",
-    "stdnoreturn.h",
-    "string.h",
-    "strings.h",
-    "syslog.h",
-    "tar.h",
-    "termios.h",
-    "tgmath.h",
-    "threads.h",
-    "time.h",
-    "uchar.h",
-    "unistd.h",
-    "wchar.h",
-    "wctype.h",
-    "wordexp.h",
-    "sys/mman.h",
-    "sys/resource.h",
-    "sys/select.h",
-    "sys/socket.h",
-    "sys/stat.h",
-    "sys/statvfs.h",
-    "sys/time.h",
-    "sys/times.h",
-    "sys/types.h",
-    "sys/uio.h",
-    "sys/un.h",
-    "sys/utsname.h",
-    "sys/wait.h",
-)
+_IMPLEMENTED_HEADERS: tuple[str, ...] = ()
 
 _COMPILER = "clang"
 _TARGET = "x86_64-unknown-none-elf"
@@ -216,7 +144,7 @@ def _write_diff_report(
     bin_utilities: set[str],
 ) -> None:
     base_hdrs = manifest.base_headers()
-    impl_hdrs = set(IMPLEMENTED_POSIX_HEADERS) & base_hdrs
+    impl_hdrs = set(_IMPLEMENTED_HEADERS) & base_hdrs
     missing_hdrs = sorted(base_hdrs - impl_hdrs)
 
     base_ifaces = manifest.base_interfaces()
@@ -327,7 +255,7 @@ class PosixSymbolDiffTests(unittest.TestCase):
             _COMPILER,
             clang_inc,
             _SYSROOT,
-            IMPLEMENTED_POSIX_HEADERS,
+            _IMPLEMENTED_HEADERS,
             target=_TARGET,
         )
         archive_symbols = extract_archive_symbols(_NM, _LIBC)
@@ -376,7 +304,7 @@ class PosixSymbolDiffTests(unittest.TestCase):
                 _COMPILER,
                 clang_inc,
                 _SYSROOT,
-                IMPLEMENTED_POSIX_HEADERS,
+                _IMPLEMENTED_HEADERS,
                 target=_TARGET,
             )
             _write_diff_report(
@@ -391,9 +319,33 @@ class PosixSymbolDiffTests(unittest.TestCase):
             self.assertTrue(_REPORT.is_file())
 
 
+    def test_discover_posix_headers_filters_uapi_and_ports(self) -> None:
+        manifest = load_manifest(_MANIFEST)
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            sysroot = root / "sysroot"
+            clang_inc = root / "clang"
+            (sysroot / "sys").mkdir(parents=True)
+            (sysroot / "openssl").mkdir()
+            (sysroot / "sys" / "ipc.h").write_text("", encoding="utf-8")
+            (sysroot / "sys" / "mman.h").write_text("", encoding="utf-8")
+            (sysroot / "openssl" / "ssl.h").write_text(
+                "", encoding="utf-8"
+            )
+            clang_inc.mkdir()
+            (clang_inc / "stddef.h").write_text("", encoding="utf-8")
+            found = discover_posix_headers(sysroot, clang_inc, manifest)
+            self.assertNotIn("sys/ipc.h", found)
+            self.assertIn("sys/mman.h", found)
+            self.assertNotIn("openssl/ssl.h", found)
+            self.assertIn("stddef.h", found)
+            with self.assertRaises(FileNotFoundError):
+                discover_posix_headers(root / "missing", clang_inc, manifest)
+
+
 def main(argv: list[str] | None = None) -> int:
     global _COMPILER, _TARGET, _CLANG_INC, _SYSROOT, _NM, _LIBC, _MANIFEST
-    global _BIN_CMAKE, _BOOT_TAR, _REPORT
+    global _BIN_CMAKE, _BOOT_TAR, _REPORT, _IMPLEMENTED_HEADERS
     parser = argparse.ArgumentParser(
         description="Run Gate 2 POSIX.1-2024 AST and symbol diff check."
     )
@@ -419,6 +371,10 @@ def main(argv: list[str] | None = None) -> int:
     _BIN_CMAKE = Path(args.bin_cmake)
     _BOOT_TAR = Path(args.boot_tar) if args.boot_tar else None
     _REPORT = Path(args.report) if args.report else None
+    clang_inc = _CLANG_INC or detect_clang_include(_COMPILER)
+    _IMPLEMENTED_HEADERS = discover_posix_headers(
+        _SYSROOT, clang_inc, load_manifest(_MANIFEST)
+    )
 
     suite = unittest.defaultTestLoader.loadTestsFromTestCase(
         PosixSymbolDiffTests

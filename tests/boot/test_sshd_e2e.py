@@ -48,8 +48,8 @@ def _pick_free_port() -> int:
 
 def _build_arm64_boot(tmpdir: Path) -> tuple[Path, Path]:
     """Prepare the raw kernel image and the init=sh DTB for the arm64 boot."""
-    sys.path.insert(0, str(ROOT / "tests" / "boot"))
-    from test_arm64_boot import build_test_dtb
+    sys.path.insert(0, str(ROOT / "tests"))
+    from test_runner import build_test_dtb
 
     kernel_img = tmpdir / "kernel8.img"
     subprocess.run(

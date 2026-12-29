@@ -19,8 +19,8 @@ refer to
 system halted`, or `PANIC:` shows on serial, or when all non-server boot tests
 exit with missing expectations. On each error or timeout, it writes `nonzero
 exits`, `still alive` PIDs, `[FAIL]` lines, and `llvm-addr2line` output or Ring
-3 offset hints. Use `./scripts/env.sh test-fast '<regex>'` (sets
-`--fail-on-fail`) during debug tests to stop on the first `[FAIL]` line.
+3 offset hints. Unexpected `[FAIL]` lines stop the run by default. Use
+`./scripts/env.sh test-fast '<regex>'` during debug tests for a short run.
 
 `./scripts/build-agent.sh` writes the path to `$TEST_LOG` on error. Examine that
 output file before you change code:
@@ -68,6 +68,7 @@ query the two CPUs without kernel code changes:
 
 ```bash
 ./scripts/env.sh bash -c '
+truncate -s 2M build/x86-64/debug-blk.img
 python3 - << "PY"
 import os, socket, subprocess, time
 
@@ -80,7 +81,7 @@ p = subprocess.Popen([
     "-serial", "file:/tmp/qserial.log", "-display", "none",
     "-no-reboot", "-no-shutdown", "-monitor", f"unix:{mon},server,nowait",
     "-drive",
-    "id=hd0,file=/workspace/build/x86-64/test-blk.img,if=none,format=raw",
+    "id=hd0,file=/workspace/build/x86-64/debug-blk.img,if=none,format=raw",
     "-device", "virtio-blk-pci,drive=hd0,disable-legacy=on",
 ])
 time.sleep(10)

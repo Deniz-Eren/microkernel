@@ -227,7 +227,7 @@ case "${1:-shell}" in
                 MICROKERNEL_CONTAINER_TIMEOUT=3000
                 export MICROKERNEL_CONTAINER_TIMEOUT
             fi
-            crun python3 tests/boot/test_arm64_boot.py \
+            crun python3 tests/test_runner.py --arch arm64 \
                 --kernel "${BUILD_DIR}/kernel-test.elf" \
                 --qemu qemu-system-aarch64 --timeout 2400 "$@"
         else
@@ -337,7 +337,7 @@ case "${1:-shell}" in
         ensure_image
         if [ "$ARCH" = "arm64" ]; then
             FAST_TIMEOUT="${FAST_TIMEOUT:-480}"
-            crun python3 tests/boot/test_arm64_boot.py \
+            crun python3 tests/test_runner.py --arch arm64 \
                 --kernel "${BUILD_DIR}/kernel-test.elf" \
                 --qemu qemu-system-aarch64 \
                 --timeout "$FAST_TIMEOUT" --fail-on-fail "--expect=$PAT" \
@@ -387,7 +387,7 @@ case "${1:-shell}" in
                     cmake --build "${BDIR}" --target kernel.elf \
                         --target boot_tar
                 fi
-                python3 tests/boot/test_arm64_boot.py \
+                python3 tests/test_runner.py --arch arm64 \
                     --write-dtb "${BDIR}/run.dtb" --bootargs "init=sh"
                 llvm-objcopy -O binary "${BDIR}/kernel.elf" \
                     "${BDIR}/kernel8.img"
@@ -485,7 +485,6 @@ EOF
                     --arch arm64 \
                     --kernel "${CDIR}/kernel-test.elf" \
                     --boot-tar "${CDIR}/boot.tar" \
-                    --blk-img "${CDIR}/test-blk.img" \
                     --timeout 12600 \
                     --cov-out "${CDIR}/coverage/raw" \
                     --wait-cov
@@ -493,7 +492,6 @@ EOF
                 python3 tests/test_runner.py \
                     --arch "$ARCH" \
                     --iso "${CDIR}/microkernel-test.iso" \
-                    --blk-img "${CDIR}/test-blk.img" \
                     --timeout 420 \
                     --expect-file scripts/qemu-expects.txt \
                     --cov-out "${CDIR}/coverage/raw" \

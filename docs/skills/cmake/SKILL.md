@@ -88,8 +88,9 @@ Root `CMakeLists.txt` delegates each subsystem to its own `CMakeLists.txt` or
 
 `tests/test_runner.py` boots `build/x86-64/microkernel-test.iso` (or
 `build/arm64/kernel-test.elf` with `--arch arm64`) headless in QEMU. It reads
-serial output and checks regex patterns. Exit code 0 shows that all patterns
-matched before the timeout:
+serial output and checks regex patterns from `scripts/qemu-expects.txt` or
+`--expect`. The manifest supports `@x86-64` and `@arm64` line tags. Exit code 0
+shows that all patterns matched before the timeout:
 
 ```bash
 ./scripts/env.sh test --timeout 120 \

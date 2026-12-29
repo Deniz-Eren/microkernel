@@ -16,12 +16,7 @@ set(USBTEST_SRCS
 )
 
 if(MICROKERNEL_BUILD_USERLAND)
-    if(MICROKERNEL_ARCH STREQUAL "arm64")
-        # Link the arm64 USB protocol state machine test statically.
-        microkernel_add_user_executable(usbtest ${USBTEST_SRCS})
-    else()
-        microkernel_add_user_dynamic_executable(usbtest ${USBTEST_SRCS})
-    endif()
+    microkernel_add_user_executable(usbtest ${USBTEST_SRCS})
     target_include_directories(usbtest SYSTEM PRIVATE
         ${CMAKE_SOURCE_DIR}/servers/usbserv
     )

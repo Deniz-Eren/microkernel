@@ -32,6 +32,12 @@ a Changelog](https://keepachangelog.com).
 
 ### Changed
 
+- Unified the QEMU serial harness in `tests/test_runner.py` for `x86-64` and
+  `arm64` with one tagged `scripts/qemu-expects.txt` manifest, default
+  fail-on-fail, isolated temporary block images, and crash diagnostics.
+  Registered `boot.x86_64` in CTest, removed the direct QEMU run from
+  `scripts/build-agent.sh`, aligned `usbtest` static linking, and added the
+  `arm64-cov` preset (`TSK_0283`).
 - Reorganized `docs/records/ROADMAP.md` and `docs/records/TASKS.md` around the
   approved AIR review decisions. Added `RDM_0015` for foundational hardening and
   `RDM_0016` for verification, build, and documentation foundation, moved
