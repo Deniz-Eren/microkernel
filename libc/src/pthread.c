@@ -1178,7 +1178,7 @@ int pthread_rwlock_clockrdlock(pthread_rwlock_t *restrict rwlock,
             }
             continue;
         }
-        (void)__atomic_fetch_add(&rwlock->__waiters, 1u, __ATOMIC_RELAXED);
+        (void)__atomic_fetch_add(&rwlock->__waiters, 1u, __ATOMIC_SEQ_CST);
         long r = futex_wait(&rwlock->__state, cur, abstime, clock_id);
         (void)__atomic_fetch_sub(&rwlock->__waiters, 1u, __ATOMIC_RELAXED);
         if (r == -ETIMEDOUT) {
@@ -1226,7 +1226,7 @@ int pthread_rwlock_clockwrlock(pthread_rwlock_t *restrict rwlock,
                                         __ATOMIC_RELAXED)) {
             return 0;
         }
-        (void)__atomic_fetch_add(&rwlock->__waiters, 1u, __ATOMIC_RELAXED);
+        (void)__atomic_fetch_add(&rwlock->__waiters, 1u, __ATOMIC_SEQ_CST);
         long r = futex_wait(&rwlock->__state, expected, abstime, clock_id);
         (void)__atomic_fetch_sub(&rwlock->__waiters, 1u, __ATOMIC_RELAXED);
         if (r == -ETIMEDOUT) {
@@ -1254,8 +1254,8 @@ int pthread_rwlock_unlock(pthread_rwlock_t *rwlock) {
     }
     unsigned int cur = __atomic_load_n(&rwlock->__state, __ATOMIC_RELAXED);
     if (cur == RWLOCK_WRITER_BIT) {
-        __atomic_store_n(&rwlock->__state, 0u, __ATOMIC_RELEASE);
-        if (__atomic_load_n(&rwlock->__waiters, __ATOMIC_ACQUIRE) > 0u) {
+        __atomic_store_n(&rwlock->__state, 0u, __ATOMIC_SEQ_CST);
+        if (__atomic_load_n(&rwlock->__waiters, __ATOMIC_SEQ_CST) > 0u) {
             (void)futex_wake(&rwlock->__state, (unsigned int)INT_MAX);
         }
         return 0;
@@ -1264,9 +1264,9 @@ int pthread_rwlock_unlock(pthread_rwlock_t *rwlock) {
         return EPERM;
     }
     unsigned int prev =
-        __atomic_fetch_sub(&rwlock->__state, 1u, __ATOMIC_RELEASE);
+        __atomic_fetch_sub(&rwlock->__state, 1u, __ATOMIC_SEQ_CST);
     if (prev == 1u &&
-        __atomic_load_n(&rwlock->__waiters, __ATOMIC_ACQUIRE) > 0u) {
+        __atomic_load_n(&rwlock->__waiters, __ATOMIC_SEQ_CST) > 0u) {
         (void)futex_wake(&rwlock->__state, (unsigned int)INT_MAX);
     }
     return 0;
